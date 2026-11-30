@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDailyCalendarGrid } from "../src/components/CompletionCharts";
+import { buildDailyCalendarGrid, nextDailyCount } from "../src/components/CompletionCharts";
+
+describe("nextDailyCount", () => {
+  it("adds one repetition per tap and resets at the target", () => {
+    expect(nextDailyCount(0, 3)).toBe(1);
+    expect(nextDailyCount(1, 3)).toBe(2);
+    expect(nextDailyCount(2, 3)).toBe(3);
+    expect(nextDailyCount(3, 3)).toBe(0);
+  });
+});
 
 describe("buildDailyCalendarGrid", () => {
   it("keeps consecutive civil dates in separate weekday cells with their status", () => {
