@@ -1,7 +1,55 @@
 import type { FormEvent, ReactNode } from "react";
+import Link from "next/link";
 import { BrandMark } from "./BrandMark";
 
-type AuthFrameProps = { title: string; description?: string; children: ReactNode; footer?: ReactNode; onSubmit?: (event: FormEvent<HTMLFormElement>) => void };
-export function AuthFrame({ title, description, children, footer, onSubmit }: AuthFrameProps) { return <main className="paper-grain flex min-h-screen items-center justify-center px-4 py-8 sm:px-8 sm:py-14"><section className="w-full max-w-md"><BrandMark /><div className="mt-12 sm:mt-24"><p className="mb-5 text-sm font-semibold uppercase tracking-[.2em] text-[#ffb829]">Tu espacio Taskit</p><h1 className="display-type text-[clamp(2.8rem,13vw,3.75rem)] leading-[1.02] text-white sm:text-6xl">{title}</h1>{description && <p className="mt-6 text-base leading-7 text-[#d0d0d0] sm:text-lg sm:leading-8">{description}</p>}</div><form className="mt-8 space-y-5 sm:mt-12 sm:space-y-7" onSubmit={onSubmit}>{children}</form>{footer && <div className="mt-8 text-base text-[#b8b8b8] sm:mt-10">{footer}</div>}</section></main>; }
-type AuthFieldProps = { label: string; name: string; type?: string; placeholder?: string; required?: boolean };
-export function AuthField({ label, name, type = "text", placeholder, required }: AuthFieldProps) { return <label className="block text-base text-[#d0d0d0]">{label}<input name={name} type={type} placeholder={placeholder} required={required} className="mt-3 h-14 w-full rounded-xl border border-[#3b3b42] bg-[#0d0d10] px-4 text-base text-white outline-none placeholder:text-[#888] focus:border-[#8052ff] focus:ring-2 focus:ring-[#8052ff]/30" /></label>; }
+type AuthFrameProps = {
+  title: string;
+  description?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+};
+
+export function AuthFrame({
+  title,
+  description,
+  children,
+  footer,
+  onSubmit,
+}: AuthFrameProps) {
+  return (
+    <main className="auth-frame">
+      <aside className="auth-story" aria-label="La idea de Taskit">
+        <BrandMark href="/inicio" />
+        <div className="auth-story-copy">
+          <p>Un paso cada día</p>
+          <h2>Tu espacio para avanzar.</h2>
+          <span>
+            Menos ruido para tus días. Más sitio para lo que quieres cuidar.
+          </span>
+        </div>
+        <p className="auth-story-foot">A tu ritmo. Sin hacerlo todo hoy.</p>
+      </aside>
+
+      <section className="auth-content" aria-labelledby="auth-title">
+        <div className="auth-panel">
+          <div className="inline-flex lg:hidden">
+            <BrandMark href="/inicio" />
+          </div>
+          <div className="auth-intro">
+            <p className="auth-kicker">Tu espacio Taskit</p>
+            <h1 id="auth-title">{title}</h1>
+            {description && <p className="auth-description">{description}</p>}
+          </div>
+          <form className="auth-form" onSubmit={onSubmit}>
+            {children}
+          </form>
+          {footer && <div className="auth-footer">{footer}</div>}
+          <Link className="auth-back" href="/inicio">
+            <span aria-hidden="true">←</span> Volver a Taskit
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -1,3 +1,20 @@
-export function BrandMark() {
-  return <div className="flex items-center gap-3" aria-label="Taskit"><span className="size-4 bg-[#8052ff]" style={{ clipPath: "polygon(50% 0, 100% 100%, 0 100%)" }} /><span className="text-sm font-semibold tracking-[.08em] text-white">Taskit</span></div>;
+import Link from "next/link";
+
+export function BrandMark({ href = "/" }: { href?: string }) {
+  return (
+    <Link className="brand-mark flex items-center gap-3" href={href}>
+      <span className="brand-symbol" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path
+            d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeWidth="1.65"
+          />
+          <circle cx="12" cy="12" r="3.1" fill="currentColor" />
+        </svg>
+      </span>
+      <span className="brand-word">Taskit</span>
+    </Link>
+  );
 }

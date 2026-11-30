@@ -298,14 +298,14 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
       completedOnSelectedDate: (completionCounts.get(taskSelectedDateKey) ?? 0) >= task.targetCount,
       completedCountOnSelectedDate: completionCounts.get(taskSelectedDateKey) ?? 0,
       canCompleteSelectedDate: taskSelectedDateKey <= todayKey,
+      scheduledOnSelectedDate: isTaskScheduledOnDate(task, taskSelectedDateKey),
       selectedWeekStart,
       completedInSelectedWeek,
       canEditSelectedWeek,
     };
   });
-  const dashboardTasks = taskData.filter((task) => task.frequency === "WEEKLY"
-    ? addDays(task.selectedWeekStart, 7) > task.startDate
-    : isTaskScheduledOnDate(task, task.selectedDateKey));
+  const dashboardTasks = taskData.filter((task) => task.frequency !== "WEEKLY"
+    || addDays(task.selectedWeekStart, 7) > task.startDate);
   const projects: DashboardProject[] = projectTasks.flatMap((task) => {
     const timezone = normalizeTimezone(task.timezone);
     const todayKey = localDateKey(date, timezone);

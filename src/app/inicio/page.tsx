@@ -1,27 +1,238 @@
 import Link from "next/link";
+import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
 import { BrandMark } from "@/components/BrandMark";
+import CountUp from "@/components/reactbits/CountUp/CountUp";
+import { HeroAtmosphere } from "@/components/HeroAtmosphere";
+import Magnet from "@/components/reactbits/Magnet/Magnet";
+import ShinyText from "@/components/reactbits/ShinyText/ShinyText";
+import SplitText from "@/components/reactbits/SplitText/SplitText";
+import SpotlightCard from "@/components/reactbits/SpotlightCard/SpotlightCard";
+
+const benefits = [
+  {
+    number: "01",
+    title: "El día, sin ruido",
+    copy: "Una vista clara de lo que toca ahora. Lo demás puede esperar.",
+  },
+  {
+    number: "02",
+    title: "Ritmos que se sostienen",
+    copy: "Convierte una intención pequeña en algo que vuelve a ocurrir.",
+  },
+  {
+    number: "03",
+    title: "Progreso con perspectiva",
+    copy: "Mira el camino recorrido sin convertir cada día en un examen.",
+  },
+];
 
 export default function LandingPage() {
-  return <main className="paper-grain min-h-screen overflow-hidden bg-black">
-    <header className="mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-10 sm:py-8">
-      <BrandMark />
-      <nav className="flex items-center gap-4 text-sm sm:gap-8" aria-label="Acceso a tu cuenta">
-        <Link href="/sign-in" className="ghost-link hidden sm:inline">Iniciar sesión</Link>
-        <Link href="/sign-in" className="iris-button inline-flex min-h-11 items-center px-5 text-xs font-semibold uppercase tracking-[.08em]">Iniciar sesión</Link>
-      </nav>
-    </header>
-    <section className="mx-auto grid min-h-[calc(100vh-80px)] max-w-7xl items-center gap-8 px-4 pb-12 pt-8 sm:gap-12 sm:px-10 sm:pb-24 sm:pt-20 lg:min-h-[calc(100vh-108px)] lg:grid-cols-[.95fr_1.05fr] lg:gap-16">
-      <div className="relative z-10">
-        <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#ffb829] sm:text-sm">Tareas que encuentran su ritmo</p>
-        <h1 className="display-type mt-6 max-w-3xl text-[clamp(3rem,12vw,7rem)] leading-[.91] text-white sm:mt-7">Haz espacio para lo que importa<span className="text-[#8052ff]">.</span></h1>
-        <p className="mt-8 max-w-lg text-base leading-7 text-[#bdbdbd] sm:mt-10 sm:text-lg sm:leading-8">Taskit convierte tus intenciones en rutinas claras, sin ruido y sin perder de vista el día que tienes delante.</p>
-        <div className="mt-8 flex flex-wrap items-center gap-5 sm:mt-10"><Link href="/sign-in" className="iris-button inline-flex min-h-12 items-center px-6 text-sm font-semibold uppercase tracking-[.08em]">Entrar ahora</Link></div>
-      </div>
-      <div className="relative min-h-[220px] sm:min-h-[460px]" aria-hidden="true">
-        <span className="absolute left-[18%] top-[25%] size-2 rotate-45 bg-[#ffb829]"/><span className="absolute left-[42%] top-[12%] size-3 rotate-45 bg-[#8052ff]"/><span className="absolute left-[70%] top-[34%] size-2 rotate-45 bg-[#15846e]"/><span className="absolute left-[32%] top-[56%] size-2 rotate-45 bg-[#8052ff]"/><span className="absolute left-[61%] top-[65%] size-3 rotate-45 bg-[#ffb829]"/>
-        <div className="absolute left-[18%] top-[22%] size-48 rounded-[45%] border border-[#8052ff]/40 [transform:rotate(-24deg)] sm:left-[24%] sm:top-[30%] sm:size-56"/><div className="absolute left-[36%] top-[34%] size-40 rounded-[45%] border border-[#ffb829]/30 [transform:rotate(36deg)] sm:left-[38%] sm:top-[40%] sm:size-48"/>
-        <p className="absolute bottom-3 left-[18%] max-w-xs text-sm leading-6 text-[#9a9a9a] sm:bottom-10 sm:left-1/4">Una vista serena de tus tareas diarias y tus metas semanales.</p>
-      </div>
-    </section>
-  </main>;
+  return (
+    <main className="landing-page">
+      <header className="landing-header">
+        <div className="landing-header-inner">
+          <BrandMark href="/inicio" />
+          <nav aria-label="Acceso a tu cuenta">
+            <Link className="landing-login" href="/sign-in">
+              Iniciar sesión
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <section className="landing-hero" aria-label="Presentación de Taskit">
+        <HeroAtmosphere />
+        <div className="hero-copy">
+          <p className="hero-eyebrow">
+            <span className="eyebrow-mark" aria-hidden="true" />
+            <ShinyText
+              text="Tareas que encuentran su ritmo"
+              color="#d9b38c"
+              shineColor="#f8ebd6"
+              speed={5}
+              trigger="view"
+              className="hero-shine"
+            />
+          </p>
+          <SplitText
+            text="Un paso cada día."
+            tag="h1"
+            splitType="words"
+            trigger="load"
+            delay={75}
+            duration={0.9}
+            effect="rise"
+            className="hero-title"
+          />
+          <p className="hero-description">
+            Haz espacio para lo que importa. Taskit te ayuda a convertir tus
+            intenciones en rutinas claras, sin perder de vista el día que tienes
+            delante.
+          </p>
+          <div className="hero-actions">
+            <Magnet
+              padding={60}
+              magnetStrength={5}
+              maxOffset={7}
+              wrapperClassName="hero-magnet"
+            >
+              <Link className="button-primary hero-cta" href="/sign-in">
+                Empieza con calma
+                <span aria-hidden="true">↗</span>
+              </Link>
+            </Magnet>
+            <span className="hero-note">Tu espacio, a tu manera.</span>
+          </div>
+          <p className="hero-proof">
+            <span className="proof-number">
+              <CountUp
+                to={1}
+                duration={1.2}
+                trigger="view"
+                className="proof-count"
+              />
+            </span>
+            <span>paso pequeño también cuenta.</span>
+          </p>
+        </div>
+
+        <div className="hero-visual" aria-hidden="true">
+          <div className="visual-orbit orbit-one" aria-hidden="true" />
+          <div className="visual-orbit orbit-two" aria-hidden="true" />
+          <div className="day-card">
+            <div className="day-card-top">
+              <span className="day-overline">TU MARTES, CON ESPACIO</span>
+              <span className="day-dot" aria-hidden="true" />
+            </div>
+            <p className="day-date">Hoy, a tu ritmo</p>
+            <div className="day-progress">
+              <div>
+                <span>Un día con intención</span>
+                <span>2 de 3</span>
+              </div>
+              <div className="progress-line" aria-hidden="true">
+                <span />
+              </div>
+            </div>
+            <ul className="day-tasks">
+              <li className="day-task is-done">
+                <span className="task-check" aria-hidden="true">✓</span>
+                <span>Un momento para mí</span>
+                <span className="task-time">08:30</span>
+              </li>
+              <li className="day-task is-done">
+                <span className="task-check" aria-hidden="true">✓</span>
+                <span>Dar un paseo</span>
+                <span className="task-time">12:15</span>
+              </li>
+              <li className="day-task">
+                <span className="task-check" aria-hidden="true" />
+                <span>Leer unas páginas</span>
+                <span className="task-time">20:00</span>
+              </li>
+            </ul>
+            <div className="day-card-foot">
+              <span className="foot-spark" aria-hidden="true">✳</span>
+              <span>Lo importante no tiene que ser mucho.</span>
+            </div>
+          </div>
+          <p className="visual-caption">
+            Un lugar tranquilo para volver a empezar.
+          </p>
+        </div>
+      </section>
+
+      <AnimatedContent
+        trigger="scroll"
+        distance={22}
+        duration={0.7}
+        className="marketing-reveal"
+      >
+        <section className="landing-principles" aria-label="La idea de Taskit">
+          <p>Menos presión.</p>
+          <span aria-hidden="true">·</span>
+          <p>Más continuidad.</p>
+          <span aria-hidden="true">·</span>
+          <p>Un día a la vez.</p>
+        </section>
+      </AnimatedContent>
+
+      <section className="landing-benefits" aria-labelledby="benefits-title">
+        <AnimatedContent
+          trigger="scroll"
+          distance={24}
+          duration={0.7}
+          className="marketing-reveal"
+        >
+          <div className="section-intro">
+            <p className="section-kicker">Una forma más amable de avanzar</p>
+            <h2 id="benefits-title">
+              Lo pequeño también
+              <br className="desktop-break" /> cambia las cosas.
+            </h2>
+            <p className="section-description">
+              No hace falta tenerlo todo resuelto. Basta con encontrar el
+              siguiente paso.
+            </p>
+          </div>
+        </AnimatedContent>
+
+        <div className="benefit-grid">
+          {benefits.map((benefit, index) => (
+            <AnimatedContent
+              key={benefit.number}
+              trigger="scroll"
+              distance={20}
+              delay={index * 0.08}
+              duration={0.65}
+              className="marketing-reveal"
+            >
+              <SpotlightCard
+                className="benefit-card"
+                spotlightColor="#d9a36c"
+                intensity={0.12}
+                borderGlow={0.25}
+                spotlightSize={280}
+                proximity={50}
+              >
+                <span className="benefit-number">{benefit.number}</span>
+                <h3>{benefit.title}</h3>
+                <p>{benefit.copy}</p>
+                <span className="benefit-rule" aria-hidden="true" />
+              </SpotlightCard>
+            </AnimatedContent>
+          ))}
+        </div>
+      </section>
+
+      <AnimatedContent
+        trigger="scroll"
+        distance={24}
+        duration={0.7}
+        className="marketing-reveal"
+      >
+        <section className="landing-last-call" aria-labelledby="last-call-title">
+          <div className="last-call-glow" aria-hidden="true" />
+          <p className="section-kicker">Empieza donde estás</p>
+          <h2 id="last-call-title">Un paso es suficiente.</h2>
+          <p>Haz que tus días se parezcan un poco más a lo que quieres.</p>
+          <Magnet
+            padding={60}
+            magnetStrength={5}
+            maxOffset={7}
+            wrapperClassName="hero-magnet"
+          >
+            <Link className="button-primary" href="/sign-in">
+              Crear mi espacio <span aria-hidden="true">↗</span>
+            </Link>
+          </Magnet>
+        </section>
+      </AnimatedContent>
+
+      <footer className="landing-footer">
+        <BrandMark href="/inicio" />
+        <p>Un paso cada día.</p>
+      </footer>
+    </main>
+  );
 }

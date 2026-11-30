@@ -11,7 +11,6 @@ import {
   requireCurrentUser,
 } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
-import { isTaskScheduledOnDate } from "@/lib/task-logic";
 import { addDays, dateKeyToDbDate, dbDateToDateKey, getMondayWeekWindow as getDateKeyWeekWindow, localDateKey, weekdayOfDateKey } from "@/lib/task-time";
 import {
   addSubtaskSchema,
@@ -193,13 +192,8 @@ async function setTaskCompletionForInput(input: unknown, completed: boolean) {
   const date = dateKeyToDbDate(data.dateKey);
 
   if (completed) {
-    if (!isTaskScheduledOnDate({
-      frequency: task.frequency,
-      targetCount: task.targetCount,
-      scheduledWeekdays: task.scheduledWeekdays,
-      startDate: task.startDate,
-    }, data.dateKey)) {
-      throw new Error(`Task is not scheduled on ${data.dateKey}`);
+    if (data.dateKey < dbDateToDateKey(task.startDate)) {
+      throw new Error(`Task completion date ${data.dateKey} cannot be before the task start date`);
     }
     await prisma.taskCompletion.upsert({
       where: { taskId_date: { taskId: task.id, date } },
@@ -270,8 +264,8 @@ export async function setDailyCompletionCount(input: unknown) {
   if (data.dateKey > todayKey) {
     throw new Error(`Daily repetition date ${data.dateKey} cannot be in the future`);
   }
-  if (data.count > 0 && !isTaskScheduledOnDate({ frequency: task.frequency, targetCount: task.targetCount, scheduledWeekdays: task.scheduledWeekdays, startDate: task.startDate }, data.dateKey)) {
-    throw new Error(`Task is not scheduled on ${data.dateKey}`);
+  if (data.count > 0 && data.dateKey < dbDateToDateKey(task.startDate)) {
+    throw new Error(`Task completion date ${data.dateKey} cannot be before the task start date`);
   }
   const date = dateKeyToDbDate(data.dateKey);
   if (data.count === 0) {

@@ -189,6 +189,7 @@ describe("getDashboardData history", () => {
     ]);
 
     const data = await getDashboardData(new Date("2026-08-20T01:30:00.000Z"), "2026-07-09");
+    const daily = data.tasks.find((item) => item.id === "daily-1");
     const weekly = data.tasks.find((item) => item.id === "weekly-1");
 
     expect(data.progress.weekly).toMatchObject({ completed: 10, target: 2, percentage: 100 });
@@ -203,7 +204,11 @@ describe("getDashboardData history", () => {
       completed: 10,
       target: 2,
     });
-    expect(data.tasks.map((task) => task.id)).toEqual(["weekly-1"]);
+    expect(data.tasks.map((task) => task.id)).toEqual(["daily-1", "weekly-1"]);
+    expect(daily).toMatchObject({
+      scheduledOnSelectedDate: false,
+      canCompleteSelectedDate: true,
+    });
     expect(mocks.findWeeklyProgress).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         taskId: { in: ["weekly-1"] },

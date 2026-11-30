@@ -188,7 +188,7 @@ describe("updateTask", () => {
     vi.useRealTimers();
   });
 
-  it("validates the requested date when completing a routine", async () => {
+  it("completes an off-schedule weekday for a daily routine", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-20T12:00:00.000Z"));
     mocks.getOwnedTask.mockResolvedValueOnce({
@@ -201,11 +201,39 @@ describe("updateTask", () => {
       timezone: "America/New_York",
     });
 
-    await expect(completeTask({ taskId: "task-1", dateKey: "2026-08-19" })).rejects.toThrow(
-      "Task is not scheduled on 2026-08-19",
+    await expect(completeTask({ taskId: "task-1", dateKey: "2026-08-19" })).resolves.toEqual({
+      completed: true,
+    });
+    expect(mocks.upsert).toHaveBeenCalledWith({
+      where: { taskId_date: { taskId: "task-1", date: new Date("2026-08-19T00:00:00.000Z") } },
+      create: { taskId: "task-1", date: new Date("2026-08-19T00:00:00.000Z"), count: 1 },
+      update: { count: 1 },
+    });
+    vi.useRealTimers();
+  });
+
+  it("rejects completions before the task start date", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-20T12:00:00.000Z"));
+    mocks.getOwnedTask.mockResolvedValue({
+      id: "task-1",
+      userId: "user-1",
+      frequency: "DAILY",
+      targetCount: 1,
+      scheduledWeekdays: [],
+      startDate: new Date("2026-08-15T00:00:00.000Z"),
+      timezone: "America/New_York",
+    });
+
+    await expect(completeTask({ taskId: "task-1", dateKey: "2026-08-14" })).rejects.toThrow(
+      "cannot be before the task start date",
     );
+    await expect(setDailyCompletionCount({
+      taskId: "task-1",
+      dateKey: "2026-08-14",
+      count: 1,
+    })).rejects.toThrow("cannot be before the task start date");
     expect(mocks.upsert).not.toHaveBeenCalled();
-    expect(mocks.deleteMany).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
 
@@ -407,7 +435,12 @@ describe("updateTask", () => {
       taskId: "task-1",
       dateKey: "2026-08-19",
       count: 1,
-    })).rejects.toThrow("Task is not scheduled on 2026-08-19");
+    })).resolves.toEqual({ taskId: "task-1", dateKey: "2026-08-19", count: 1 });
+    expect(mocks.upsert).toHaveBeenCalledWith({
+      where: { taskId_date: { taskId: "task-1", date: new Date("2026-08-19T00:00:00.000Z") } },
+      create: { taskId: "task-1", date: new Date("2026-08-19T00:00:00.000Z"), count: 1 },
+      update: { count: 1 },
+    });
 
     vi.useRealTimers();
   });

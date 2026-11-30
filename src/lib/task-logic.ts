@@ -152,14 +152,14 @@ export function calculateProgress(
   date: DateLike,
 ): TaskProgress {
   const todayKey = toDateKey(date);
-  const scheduledCompletions = completionDates
-    .filter((completionDate) => isTaskScheduledOnDate(task, completionDate))
+  const completionDateKeys = completionDates
+    .filter((completionDate) => !task.startDate || toDateKey(completionDate) >= toDateKey(task.startDate))
     .map(toDateKey);
-  const dailyCount = countDatesInWindow(scheduledCompletions, {
+  const dailyCount = countDatesInWindow(completionDateKeys, {
     start: todayKey,
     end: addDays(todayKey, 1),
   });
-  const weeklyCount = countDatesInWindow(scheduledCompletions, getMondayWeekWindow(todayKey));
+  const weeklyCount = countDatesInWindow(completionDateKeys, getMondayWeekWindow(todayKey));
 
   return {
     daily: makeProgress(dailyCount, task.targetCount),

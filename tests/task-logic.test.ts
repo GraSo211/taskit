@@ -123,7 +123,7 @@ describe("task progress", () => {
     ).toMatchObject({ completed: 2, target: 3, percentage: 67, isComplete: false });
   });
 
-  it("counts only selected weekdays in daily weekly progress", () => {
+  it("counts off-schedule daily completions in weekly progress", () => {
     const progress = calculateProgress(
       { frequency: "DAILY", targetCount: 1, scheduledWeekdays: [1, 3, 5] },
       [
@@ -134,7 +134,7 @@ describe("task progress", () => {
       date,
     );
 
-    expect(progress.weekly).toMatchObject({ completed: 2, target: 3, percentage: 67 });
+    expect(progress.weekly).toMatchObject({ completed: 3, target: 3, percentage: 100 });
   });
 
   it("counts only scheduled days on or after the civil start date", () => {
