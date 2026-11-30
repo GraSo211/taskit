@@ -22,6 +22,27 @@ import {
   isValidDateKey,
   type DateKey,
 } from "@/lib/task-time";
+import {
+  addMonths,
+  currentMonthKey,
+  dueDateKeyForMonth,
+  installmentNumberForMonth,
+  isPaymentOverdue,
+  isValidMonthKey,
+  monthLabel,
+  paymentOccursInMonth,
+  sortPaymentItems,
+  summarizePayments,
+  todayKeyFor,
+} from "@/lib/payment-logic";
+import { ODS_PAYMENT_CATEGORIES } from "@/lib/payment-seed";
+import type {
+  PaymentAdminItem,
+  PaymentAdminPageData,
+  PaymentMonthItem,
+  PaymentPendingSummary,
+  PaymentsPageData,
+} from "@/lib/payment-types";
 import { isAllowedApplicationEmail } from "@/lib/allowlist";
 
 export { ALLOWED_APPLICATION_EMAIL, isAllowedApplicationEmail } from "@/lib/allowlist";
@@ -357,6 +378,16 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     }];
   });
 
+  const paymentMonthKey = currentMonthKey(date);
+  const paymentItems = await loadPaymentMonthItems(user.id, paymentMonthKey, todayKeyFor(date));
+  const paymentSummary = summarizePayments(paymentItems);
+  const payments: PaymentPendingSummary = {
+    monthKey: paymentMonthKey,
+    pendingCount: paymentSummary.totalCount - paymentSummary.paidCount,
+    pendingTotal: paymentSummary.pendingTotal,
+    totalCount: paymentSummary.totalCount,
+  };
+
   return {
     user,
     clockSnapshots,
@@ -375,6 +406,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     tasks: dashboardTasks,
     projects,
     events,
+    payments,
   };
 }
 
@@ -431,5 +463,128 @@ export async function getHistoryData() {
       startDate: dbDateToDateKey(task.startDate),
       deletedAt: task.deletedAt!.toISOString(),
     })) satisfies HistoryItem[],
+  };
+}
+
+function monthsBetween(startMonth: string, endMonth: string): number {
+  const [startYear, startMonthNumber] = startMonth.split("-").map(Number);
+  const [endYear, endMonthNumber] = endMonth.split("-").map(Number);
+  return (endYear - startYear) * 12 + (endMonthNumber - startMonthNumber);
+}
+
+export async function ensurePaymentCategories(userId: string) {
+  await prisma.paymentCategory.createMany({
+    data: ODS_PAYMENT_CATEGORIES.map((category) => ({
+      userId,
+      name: category.name,
+      position: category.position,
+    })),
+    skipDuplicates: true,
+  });
+}
+
+async function loadPaymentMonthItems(
+  userId: string,
+  monthKey: string,
+  todayKey: string,
+): Promise<PaymentMonthItem[]> {
+  const payments = await prisma.payment.findMany({
+    where: { userId, active: true },
+    include: {
+      category: true,
+      months: { where: { monthKey } },
+    },
+  });
+
+  return payments
+    .filter((payment) => paymentOccursInMonth(payment, monthKey))
+    .map((payment) => {
+      const month = payment.months[0] ?? null;
+      const amount = month?.amount ?? payment.amount;
+      const paid = month?.paidAt != null;
+      const dueDateKey = dueDateKeyForMonth(monthKey, payment.dueDay);
+      return {
+        id: payment.id,
+        title: payment.title,
+        categoryId: payment.categoryId,
+        categoryName: payment.category.name,
+        kind: payment.kind,
+        amount,
+        dueDay: payment.dueDay,
+        dueDateKey,
+        paid,
+        paidAt: month?.paidAt ? month.paidAt.toISOString() : null,
+        note: month?.note ?? null,
+        installmentsTotal: payment.installmentsTotal,
+        installmentNumber: installmentNumberForMonth(payment, monthKey),
+        overdue: isPaymentOverdue({ paid, dueDateKey }, todayKey),
+      } satisfies PaymentMonthItem;
+    });
+}
+
+export async function getPaymentsPageData(monthKey?: unknown): Promise<PaymentsPageData> {
+  const user = await requireCurrentUser();
+  await ensurePaymentCategories(user.id);
+
+  const selectedMonth = isValidMonthKey(monthKey) ? monthKey : currentMonthKey();
+  const todayKey = todayKeyFor();
+  const items = sortPaymentItems(await loadPaymentMonthItems(user.id, selectedMonth, todayKey));
+
+  return {
+    user: { name: user.name, email: user.email },
+    month: {
+      monthKey: selectedMonth,
+      monthLabel: monthLabel(selectedMonth),
+      isCurrentMonth: selectedMonth === currentMonthKey(),
+      todayKey,
+      previousMonthKey: addMonths(selectedMonth, -1),
+      nextMonthKey: addMonths(selectedMonth, 1),
+      items,
+      summary: summarizePayments(items),
+    },
+  };
+}
+
+export async function getPaymentAdminData(): Promise<PaymentAdminPageData> {
+  const user = await requireCurrentUser();
+  await ensurePaymentCategories(user.id);
+
+  const [categories, payments] = await Promise.all([
+    prisma.paymentCategory.findMany({
+      where: { userId: user.id },
+      orderBy: [{ position: "asc" }, { name: "asc" }],
+    }),
+    prisma.payment.findMany({
+      where: { userId: user.id },
+      include: { category: true },
+      orderBy: [{ category: { position: "asc" } }, { title: "asc" }],
+    }),
+  ]);
+
+  const currentMonth = currentMonthKey();
+
+  return {
+    user: { name: user.name, email: user.email },
+    categories: categories.map((category) => ({ id: category.id, name: category.name })),
+    payments: payments.map((payment) => ({
+      id: payment.id,
+      title: payment.title,
+      note: payment.note,
+      categoryId: payment.categoryId,
+      categoryName: payment.category.name,
+      kind: payment.kind,
+      amount: payment.amount,
+      dueDay: payment.dueDay,
+      startMonth: payment.startMonth,
+      installmentsTotal: payment.installmentsTotal,
+      active: payment.active,
+      remainingInstallments:
+        payment.kind === "INSTALLMENTS" && payment.installmentsTotal != null
+          ? Math.max(
+              0,
+              payment.installmentsTotal - Math.max(0, monthsBetween(payment.startMonth, currentMonth)),
+            )
+          : null,
+    } satisfies PaymentAdminItem)),
   };
 }

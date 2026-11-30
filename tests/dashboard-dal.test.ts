@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   findTasks: vi.fn(),
   findCompletions: vi.fn(),
   findWeeklyProgress: vi.fn(),
+  findPayments: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
@@ -14,6 +15,7 @@ vi.mock("@/lib/prisma", () => ({
     task: { findMany: mocks.findTasks },
     taskCompletion: { findMany: mocks.findCompletions },
     weeklyTaskProgress: { findMany: mocks.findWeeklyProgress },
+    payment: { findMany: mocks.findPayments },
   },
 }));
 
@@ -64,6 +66,7 @@ describe("getDashboardData history", () => {
     mocks.findWeeklyProgress.mockResolvedValue([
       { taskId: "weekly-1", weekStart: new Date("2026-08-17T00:00:00.000Z"), achievedCount: 2 },
     ]);
+    mocks.findPayments.mockResolvedValue([]);
   });
 
   it("returns 84 civil daily points, clamps to startDate, and keeps schedule separate", async () => {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { restoreTask } from "@/app/actions/tasks";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconHistory, IconHome } from "@/components/icons";
+import { IconCalendar, IconHistory, IconHome, IconWallet } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { HistoryItem } from "@/lib/dal";
 
@@ -12,7 +12,7 @@ type HistoryData = { user: { name: string; email: string }; history: HistoryItem
 
 export default function HistoryClient({ data }: { data: HistoryData }) {
   const router = useRouter(); const [message, setMessage] = useState(""); const [busyId, setBusyId] = useState<string | null>(null);
-  const navItems = [{ label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Historial", href: "/history", active: true, icon: <IconHistory className="size-5" /> }];
+  const navItems = [{ label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: true, icon: <IconHistory className="size-5" /> }];
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
   async function restore(item: HistoryItem) { setMessage(""); setBusyId(item.id); try { await restoreTask({ taskId: item.id }); router.refresh(); } catch { setMessage("No pudimos restaurar el elemento. Inténtalo de nuevo."); } finally { setBusyId(null); } }
   return <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading="Puedes recuperarlos" description="Proyectos y eventos que eliminaste. Restáuralos cuando quieras retomarlos.">

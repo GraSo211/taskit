@@ -18,6 +18,8 @@ model User {
   sessions      Session[]
   accounts      Account[]
   tasks         Task[]
+  paymentCategories PaymentCategory[]
+  payments      Payment[]
 }
 
 model Session {
@@ -171,4 +173,58 @@ model EventDayMark {
 
   @@id([taskId, date])
   @@index([taskId, date])
+}
+
+enum PaymentKind {
+  MONTHLY
+  INSTALLMENTS
+  ONE_TIME
+}
+
+model PaymentCategory {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int       @default(0)
+  createdAt DateTime  @default(now())
+  payments  Payment[]
+
+  @@unique([userId, name])
+  @@index([userId, position])
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId        String
+  category          PaymentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  title             String
+  note              String?
+  kind              PaymentKind     @default(MONTHLY)
+  amount            Int
+  dueDay            Int?
+  startMonth        String          @db.VarChar(7)
+  installmentsTotal Int?
+  active            Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  months            PaymentMonth[]
+
+  @@index([userId, active])
+  @@index([userId, categoryId])
+}
+
+model PaymentMonth {
+  paymentId String
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  monthKey  String   @db.VarChar(7)
+  amount    Int?
+  note      String?
+  paidAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([paymentId, monthKey])
 }
