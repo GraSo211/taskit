@@ -71,7 +71,7 @@ export default function PaymentAdmin({ data }: { data: PaymentAdminPageData }) {
     if (!busy) setEditor(null);
   }
 
-  return <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading="Administración de pagos" description="Organiza los pagos que aparecen en tu checklist mensual.">
+  return <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading="Administración de pagos" description="Organiza los pagos de tu checklist mensual. Puedes agregar tantos como necesites.">
     <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <Link href="/pagos" className="min-h-11 self-start py-3 text-sm text-[color:var(--text-secondary)] underline decoration-[color:var(--line-strong)] underline-offset-4 hover:text-[color:var(--text-primary)]">Volver a la checklist</Link>
       <button type="button" onClick={() => { setError(""); setMessage(""); setEditor("new"); }} className="iris-button min-h-11 px-5 text-sm font-semibold">Agregar pago</button>
@@ -80,7 +80,7 @@ export default function PaymentAdmin({ data }: { data: PaymentAdminPageData }) {
     <section className="mb-9 rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--canvas-raised)] p-5 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
       <div className="min-w-0">
         <h2 className="text-base font-medium text-[color:var(--text-primary)]">Importar gastos del ODS</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[color:var(--text-secondary)]">Carga 13 gastos reales —suscripciones, mascotas, servicios, tarjeta y cuotas— la primera vez. No duplica pagos por título.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[color:var(--text-secondary)]">Carga los 13 gastos de tu planilla de ejemplo —suscripciones, mascotas, servicios, tarjeta y cuotas—. No duplica pagos por título y no limita cuántos puedes agregar después.</p>
         {message && <p className="mt-3 text-sm text-[color:var(--secondary)]" role="status">{message}</p>}
         {error && <p className="mt-3 text-sm text-[color:var(--danger)]" role="alert">{error}</p>}
       </div>
