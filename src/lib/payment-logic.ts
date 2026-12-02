@@ -48,7 +48,7 @@ export function currentMonthKey(date = new Date()): string {
   return monthKeyFromDateKey(todayKeyFor(date));
 }
 
-function monthsElapsed(startMonth: string, monthKey: string): number {
+export function monthsElapsed(startMonth: string, monthKey: string): number {
   return monthIndex(monthKey) - monthIndex(startMonth);
 }
 

@@ -8,6 +8,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { IconCalendar, IconHistory, IconHome, IconWallet } from "@/components/icons";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import { signOut } from "@/lib/auth-client";
+import { isValidMonthKey, monthsElapsed } from "@/lib/payment-logic";
 import type { PaymentAdminItem, PaymentAdminPageData, PaymentKind } from "@/lib/payment-types";
 
 type EditorValue = PaymentAdminItem | "new";
@@ -139,6 +140,10 @@ function PaymentEditor({ data, payment, busy, error, onError, onClose, onSaved }
   const { dialogRef, onKeyDown } = useDialogKeyboard<HTMLDivElement>(close, titleRef);
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const [startMonth, setStartMonth] = useState(payment?.startMonth ?? currentMonth);
+  const [installmentsTotal, setInstallmentsTotal] = useState(payment?.installmentsTotal ?? 0);
+  const elapsed = isValidMonthKey(startMonth) ? monthsElapsed(startMonth, currentMonth) : 0;
+  const remaining = installmentsTotal > 0 ? Math.max(0, installmentsTotal - Math.max(0, elapsed)) : 0;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -149,13 +154,13 @@ function PaymentEditor({ data, payment, busy, error, onError, onClose, onSaved }
     const amount = Number(form.get("amount"));
     const dueDayRaw = String(form.get("dueDay") ?? "");
     const dueDay = dueDayRaw ? Number(dueDayRaw) : null;
-    const startMonth = String(form.get("startMonth") ?? "");
-    const installmentsTotal = kind === "INSTALLMENTS" ? Number(form.get("installmentsTotal")) : null;
-    if (!title || !category || !Number.isInteger(amount) || amount < 0 || !/^\d{4}-\d{2}$/.test(startMonth) || (dueDay !== null && (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31)) || (kind === "INSTALLMENTS" && (!installmentsTotal || !Number.isInteger(installmentsTotal) || installmentsTotal < 1))) {
+    const startMonthValue = String(form.get("startMonth") ?? "");
+    const installmentsTotalValue = kind === "INSTALLMENTS" ? Number(form.get("installmentsTotal")) : null;
+    if (!title || !category || !Number.isInteger(amount) || amount < 0 || !/^\d{4}-\d{2}$/.test(startMonthValue) || (dueDay !== null && (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31)) || (kind === "INSTALLMENTS" && (!installmentsTotalValue || !Number.isInteger(installmentsTotalValue) || installmentsTotalValue < 1))) {
       onError("Revisa el título, la categoría, el monto y los datos de inicio. El día debe estar entre 1 y 31.");
       return;
     }
-    const values = { title, categoryId: category, kind, amount, dueDay, startMonth, installmentsTotal, note: String(form.get("note") ?? "").trim() || null };
+    const values = { title, categoryId: category, kind, amount, dueDay, startMonth: startMonthValue, installmentsTotal: installmentsTotalValue, note: String(form.get("note") ?? "").trim() || null };
     setSaving(true);
     try {
       if (payment) await updatePayment({ paymentId: payment.id, ...values });
@@ -210,8 +215,12 @@ function PaymentEditor({ data, payment, busy, error, onError, onClose, onSaved }
         <label>Tipo<select value={kind} onChange={(event) => setKind(event.target.value as PaymentKind)} className={inputClass}><option value="MONTHLY">Mensual</option><option value="INSTALLMENTS">Cuotas</option><option value="ONE_TIME">Única vez</option></select></label>
         <label>Monto en pesos<input name="amount" type="number" min="0" step="1" required defaultValue={payment?.amount ?? ""} className={inputClass} /></label>
         <label>Día de vencimiento <span className="text-[color:var(--text-muted)]">(opcional)</span><input name="dueDay" type="number" min="1" max="31" step="1" defaultValue={payment?.dueDay ?? ""} className={inputClass} /></label>
-        <label>Mes de inicio<input name="startMonth" type="month" required defaultValue={payment?.startMonth ?? currentMonth} className={inputClass} /></label>
-        {kind === "INSTALLMENTS" && <label>Cantidad de cuotas<input name="installmentsTotal" type="number" min="1" step="1" required defaultValue={payment?.installmentsTotal ?? ""} className={inputClass} /></label>}
+        <label>Mes de inicio<input name="startMonth" type="month" required value={startMonth} onChange={(event) => setStartMonth(event.target.value)} className={inputClass} /></label>
+        {kind === "INSTALLMENTS" && <div>
+          <label>Cantidad de cuotas<input name="installmentsTotal" type="number" min="1" step="1" required value={installmentsTotal || ""} onChange={(event) => setInstallmentsTotal(Number(event.target.value))} className={inputClass} /></label>
+          <p className="mt-2 text-xs leading-5 text-[color:var(--text-muted)]">{elapsed >= 0 ? remaining > 0 ? `Quedan ${remaining} ${remaining === 1 ? "cuota" : "cuotas"} desde este mes.` : "El plan ya terminó: no aparece en la checklist." : `${installmentsTotal || 0} cuotas desde ${readableMonth(startMonth)}.`}</p>
+          {elapsed >= 0 && remaining > 1 && <button type="button" onClick={() => setInstallmentsTotal(Math.max(0, elapsed) + 1)} className="mt-1 min-h-11 rounded-full border border-[color:var(--line-strong)] px-3 text-xs text-[color:var(--text-secondary)] hover:border-[color:var(--accent)] hover:text-[color:var(--text-primary)]">Recortar cuotas futuras</button>}
+        </div>}
         <label className="sm:col-span-2">Nota <span className="text-[color:var(--text-muted)]">(opcional)</span><textarea name="note" rows={3} maxLength={500} defaultValue={payment?.note ?? ""} className={`${inputClass} py-3`} /></label>
         {error && <p className="sm:col-span-2 text-sm leading-6 text-[color:var(--danger)]" role="alert">{error}</p>}
         <div className="mt-2 flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">

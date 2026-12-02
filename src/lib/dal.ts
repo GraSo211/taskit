@@ -30,6 +30,7 @@ import {
   isPaymentOverdue,
   isValidMonthKey,
   monthLabel,
+  monthsElapsed,
   paymentOccursInMonth,
   sortPaymentItems,
   summarizePayments,
@@ -466,12 +467,6 @@ export async function getHistoryData() {
   };
 }
 
-function monthsBetween(startMonth: string, endMonth: string): number {
-  const [startYear, startMonthNumber] = startMonth.split("-").map(Number);
-  const [endYear, endMonthNumber] = endMonth.split("-").map(Number);
-  return (endYear - startYear) * 12 + (endMonthNumber - startMonthNumber);
-}
-
 export async function ensurePaymentCategories(userId: string) {
   await prisma.paymentCategory.createMany({
     data: ODS_PAYMENT_CATEGORIES.map((category) => ({
@@ -582,7 +577,7 @@ export async function getPaymentAdminData(): Promise<PaymentAdminPageData> {
         payment.kind === "INSTALLMENTS" && payment.installmentsTotal != null
           ? Math.max(
               0,
-              payment.installmentsTotal - Math.max(0, monthsBetween(payment.startMonth, currentMonth)),
+              payment.installmentsTotal - Math.max(0, monthsElapsed(payment.startMonth, currentMonth)),
             )
           : null,
     } satisfies PaymentAdminItem)),

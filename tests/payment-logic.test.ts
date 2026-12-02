@@ -9,6 +9,7 @@ import {
   isValidMonthKey,
   monthKeyFromDateKey,
   monthLabel,
+  monthsElapsed,
   paymentOccursInMonth,
   sortPaymentItems,
   summarizePayments,
@@ -56,6 +57,13 @@ describe("month keys", () => {
     expect(addMonths("2026-12", 1)).toBe("2027-01");
     expect(addMonths("2026-01", -1)).toBe("2025-12");
     expect(addMonths("2025-12", 24)).toBe("2027-12");
+  });
+
+  it("counts elapsed months in both directions", () => {
+    expect(monthsElapsed("2026-01", "2026-01")).toBe(0);
+    expect(monthsElapsed("2026-01", "2026-04")).toBe(3);
+    expect(monthsElapsed("2026-01", "2027-02")).toBe(13);
+    expect(monthsElapsed("2026-04", "2026-01")).toBe(-3);
   });
 
   it("uses Buenos Aires dates for the current month", () => {
