@@ -48,34 +48,10 @@ export function AppNavigation({
 
   return (
     <>
-      <div className="app-rail hidden lg:flex" role="complementary" aria-label="Accesos rápidos">
-        <BrandMark href="/" />
-        <RailLinks items={navigation} />
-        <button
-          type="button"
-          className="rail-signout"
-          onClick={onSignOut}
-          aria-label="Cerrar sesión"
-          title="Cerrar sesión"
-        >
-          <SignOutIcon />
-        </button>
-        <svg
-          className="rail-edge"
-          viewBox="0 0 20 1000"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M1 0 C14 170 6 300 11 500 C17 690 4 800 10 850 C14 920 8 960 14 1000"
-            fill="none"
-            stroke="var(--line-strong)"
-            strokeWidth="1.25"
-          />
-        </svg>
-      </div>
-
       <aside className="app-sidebar hidden lg:flex">
+        <div className="sidebar-brand">
+          <BrandMark href="/" />
+        </div>
         <div className="sidebar-heading">
           <p className="ui-label">Espacio</p>
           <span className="sidebar-status" aria-label="Espacio personal">
@@ -112,6 +88,19 @@ export function AppNavigation({
             <SignOutIcon />
           </button>
         </div>
+        <svg
+          className="rail-edge"
+          viewBox="0 0 20 1000"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M1 0 C14 170 6 300 11 500 C17 690 4 800 10 850 C14 920 8 960 14 1000"
+            fill="none"
+            stroke="var(--line-strong)"
+            strokeWidth="1.25"
+          />
+        </svg>
       </aside>
 
       <details
@@ -166,26 +155,6 @@ function NavLinks({ items }: { items: NavItem[] }) {
           <span className="nav-link-icon" aria-hidden="true">{item.icon}</span>
           <span className="nav-link-label">{navigationLabels[item.href] ?? item.label}</span>
           {item.badge && <span className="nav-link-badge">{item.badge}</span>}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-function RailLinks({ items }: { items: NavItem[] }) {
-  return (
-    <nav className="rail-links" aria-label="Módulos">
-      {items.map((item) => (
-        <Link
-          key={item.label}
-          href={item.href}
-          aria-label={navigationLabels[item.href] ?? item.label}
-          aria-current={item.active ? "page" : undefined}
-          title={navigationLabels[item.href] ?? item.label}
-          className="rail-link"
-          data-tooltip={navigationLabels[item.href] ?? item.label}
-        >
-          {item.icon}
         </Link>
       ))}
     </nav>
