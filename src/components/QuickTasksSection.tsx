@@ -28,6 +28,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
   const [addedConfirmation, setAddedConfirmation] = useState("");
   const carryEnabled = optimisticCarry !== null && optimisticCarry !== carryOver ? optimisticCarry : carryOver;
   const completedCount = tasks.filter((task) => task.completed).length;
+  const selectedDateLabel = selectedDateKey === todayKey ? "hoy" : `el ${new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedDateKey}T12:00:00`))}`;
 
   async function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,14 +80,14 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
   }
 
   return (
-    <section aria-labelledby="quick-tasks-heading" className="mt-12 border-t border-[color:var(--line)] pt-10">
+    <section aria-labelledby="quick-tasks-heading" className="mb-12 border-b border-[color:var(--line)] pb-10">
       <header className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-[.18em] text-[color:var(--secondary)]">Sin rutina</p>
         <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h2 id="quick-tasks-heading" className="display-type text-3xl text-[color:var(--text-primary)] sm:text-4xl">Del momento</h2>
           <span aria-live="polite" className="text-sm tabular-nums text-[color:var(--text-muted)]">{completedCount} de {tasks.length}</span>
         </div>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-[color:var(--text-secondary)]">Lo que surge y no forma parte de tu rutina.</p>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-[color:var(--text-secondary)]">Lo que surge y no forma parte de tu rutina. Tareas para {selectedDateLabel}.</p>
       </header>
 
       {error && <p role="alert" className="mb-4 rounded-[var(--radius-sm)] border border-[color:var(--danger)]/40 bg-[color:var(--surface)] px-4 py-3 text-sm text-[color:var(--danger)]">{error}</p>}

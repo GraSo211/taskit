@@ -79,7 +79,7 @@ Usa grano o resplandor solo como atmósfera decorativa. Si el efecto falla, el c
 
 ## Movimiento
 
-- Lenis sincroniza el scroll con una única llamada de `gsap.ticker`; no añadas un segundo `requestAnimationFrame` global.
+- Usa el scroll nativo. No añadas scroll suavizado (Lenis u otro): se desincroniza cuando el contenido cambia tras `router.refresh()` y rompe el final de la página.
 - GSAP y ScrollTrigger son para entradas breves y discretas, no para controlar el desplazamiento ni retrasar la lectura.
 - No fijes secciones, no hagas scroll-jacking y no animes continuamente contenido informativo.
 - Ante `prefers-reduced-motion: reduce`, usa desplazamiento nativo y muestra directamente los estados finales. Mantén cambios de color no espaciales.

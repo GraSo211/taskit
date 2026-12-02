@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
-import { SmoothScroll } from "@/components/SmoothScroll";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -28,9 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es-ES"
       className={`${geistSans.variable} ${instrumentSerif.variable} antialiased`}
     >
-      <body className="flex min-h-svh flex-col">
-        <SmoothScroll>{children}</SmoothScroll>
-      </body>
+      <body className="flex min-h-svh flex-col">{children}</body>
     </html>
   );
 }

@@ -49,6 +49,7 @@ function DailyLane({ tasks, quickTasks, carryOver, onToggle, onAdjust, onAdjustD
   const previousDateKey = shiftDate(selectedDateKey, -1); const nextDateKey = shiftDate(selectedDateKey, 1); const isToday = selectedDateKey === todayKey;
   const goTo = (dateKey: string) => router.push(`/daily?date=${dateKey}`);
   return <>
+    <QuickTasksSection tasks={quickTasks} selectedDateKey={selectedDateKey} todayKey={todayKey} carryOver={carryOver} />
     <section>
     <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div><h2 className="display-type text-4xl text-[color:var(--text-primary)]">Rutinas diarias</h2><p className="mt-3 text-base leading-6 text-[color:var(--text-secondary)]">Tareas para <span className="text-[color:var(--text-primary)]">{isToday ? "hoy" : readableDate(selectedDateKey)}</span>.</p></div>
@@ -61,7 +62,6 @@ function DailyLane({ tasks, quickTasks, carryOver, onToggle, onAdjust, onAdjustD
     </div>
     <div className="space-y-4">{tasks.length ? tasks.map((task) => <div key={task.id}><DailyTaskCard task={task} busy={busyTaskId === task.id} onToggle={onToggle} onAdjust={onAdjust} onEdit={onEdit} /><CompletionChart history={task.history} title={task.title} frequency={task.frequency} targetCount={task.targetCount} todayKey={task.todayKey} startDate={task.startDate} onToggle={(dateKey, completed) => onToggleDate(task, dateKey, completed)} onAdjust={(dateKey, count) => onAdjustDate(task, dateKey, count)} /></div>) : <Empty text="No hay tareas programadas para este día." />}</div>
     </section>
-    <QuickTasksSection tasks={quickTasks} selectedDateKey={selectedDateKey} todayKey={todayKey} carryOver={carryOver} />
   </>;
 }
 function DailyTaskCard({ task, busy, onToggle, onAdjust, onEdit }: { task: DashboardTask; busy: boolean; onToggle: (task: DashboardTask) => void; onAdjust: (task: DashboardTask, count: number) => void; onEdit: (task: DashboardTask) => void }) {
