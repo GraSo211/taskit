@@ -7,6 +7,7 @@ import Magnet from "@/components/reactbits/Magnet/Magnet";
 import ShinyText from "@/components/reactbits/ShinyText/ShinyText";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
 import SpotlightCard from "@/components/reactbits/SpotlightCard/SpotlightCard";
+import "@/app/views.css";
 
 const benefits = [
   {
@@ -28,7 +29,7 @@ const benefits = [
 
 export default function LandingPage() {
   return (
-    <main className="landing-page">
+    <main className="landing-page vw-landing">
       <header className="landing-header">
         <div className="landing-header-inner">
           <BrandMark href="/inicio" />
@@ -47,8 +48,8 @@ export default function LandingPage() {
             <span className="eyebrow-mark" aria-hidden="true" />
             <ShinyText
               text="Tareas que encuentran su ritmo"
-              color="#d9b38c"
-              shineColor="#f8ebd6"
+              color="#7B93FF"
+              shineColor="#F5F7FA"
               speed={5}
               trigger="view"
               className="hero-shine"
@@ -99,10 +100,10 @@ export default function LandingPage() {
         <div className="hero-visual" aria-hidden="true">
           <div className="visual-orbit orbit-one" aria-hidden="true" />
           <div className="visual-orbit orbit-two" aria-hidden="true" />
-          <div className="day-card">
-            <div className="day-card-top">
-              <span className="day-overline">TU MARTES, CON ESPACIO</span>
-              <span className="day-dot" aria-hidden="true" />
+            <div className="day-card ui-card">
+              <div className="day-card-top">
+                <span className="day-overline">TU MARTES, CON ESPACIO</span>
+                <span className="ui-chip ui-chip-accent">Hoy</span>
             </div>
             <p className="day-date">Hoy, a tu ritmo</p>
             <div className="day-progress">
@@ -117,17 +118,17 @@ export default function LandingPage() {
             <ul className="day-tasks">
               <li className="day-task is-done">
                 <span className="task-check" aria-hidden="true">✓</span>
-                <span>Un momento para mí</span>
+                <span>Un momento para mí <small className="ui-chip ui-chip-success">Hecho</small></span>
                 <span className="task-time">08:30</span>
               </li>
               <li className="day-task is-done">
                 <span className="task-check" aria-hidden="true">✓</span>
-                <span>Dar un paseo</span>
+                <span>Dar un paseo <small className="ui-chip ui-chip-success">Hecho</small></span>
                 <span className="task-time">12:15</span>
               </li>
               <li className="day-task">
                 <span className="task-check" aria-hidden="true" />
-                <span>Leer unas páginas</span>
+                <span>Leer unas páginas <small className="ui-chip ui-chip-warm">Pendiente</small></span>
                 <span className="task-time">20:00</span>
               </li>
             </ul>
@@ -189,7 +190,7 @@ export default function LandingPage() {
             >
               <SpotlightCard
                 className="benefit-card"
-                spotlightColor="#d9a36c"
+                 spotlightColor="#4163FF"
                 intensity={0.12}
                 borderGlow={0.25}
                 spotlightSize={280}

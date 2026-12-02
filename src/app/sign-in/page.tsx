@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthFrame } from "@/components/AuthFrame";
 import { formatAuthError, signIn } from "@/lib/auth-client";
+import "@/app/views.css";
 
 export default function SignInPage() {
   const router = useRouter();

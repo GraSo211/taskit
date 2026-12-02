@@ -36,29 +36,29 @@ export function DashboardShell({
         profile={{ name: userName }}
       />
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-10 sm:py-10 lg:px-16 lg:py-14">
-          <header className="mb-12 sm:mb-20">
-            <div className="dashboard-heading flex flex-wrap items-start justify-between gap-6">
+        <div className="dashboard-content mx-auto w-full px-6 py-7 sm:px-8 sm:py-9 xl:px-10">
+          <header className="dashboard-page-header ui-enter">
+            <div className="dashboard-heading flex flex-wrap items-end justify-between gap-6">
               <div className="min-w-0">
-                <p className="text-sm text-[color:var(--text-secondary)] sm:text-base">
+                <p className="dashboard-greeting">
                   {greeting}, {userName}
                 </p>
-                <h1 className="display-type dashboard-title mt-3 max-w-3xl text-[color:var(--text-primary)] sm:mt-4">
+                <h1 className="display-type dashboard-title">
                   {heading}
-                  <span className="text-[color:var(--accent)]">.</span>
+                  <span className="text-[color:var(--accent-soft)]">.</span>
                 </h1>
               </div>
               {onCreate && (
                 <button
                   type="button"
                   onClick={onCreate}
-                  className="iris-button min-h-12 px-5 text-sm font-semibold uppercase tracking-[.08em]"
+                  className="iris-button dashboard-create"
                 >
                   + {createLabel}
                 </button>
               )}
             </div>
-            <p className="mt-5 max-w-xl text-base leading-7 text-[color:var(--text-secondary)] sm:mt-7 sm:text-lg sm:leading-8">
+            <p className="dashboard-description">
               {description}
             </p>
           </header>

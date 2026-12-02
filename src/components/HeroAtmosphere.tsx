@@ -6,7 +6,7 @@ export function HeroAtmosphere() {
   return (
     <div className="hero-atmosphere" aria-hidden="true">
       <Aurora
-        colorStops={["#d9a36c", "#8fbab1", "#c78055"]}
+        colorStops={["#4163ff", "#5cc4a5", "#2743cc"]}
         amplitude={0.7}
         blend={0.55}
         speed={0.28}

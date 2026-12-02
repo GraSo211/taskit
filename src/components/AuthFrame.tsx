@@ -18,8 +18,8 @@ export function AuthFrame({
   onSubmit,
 }: AuthFrameProps) {
   return (
-    <main className="auth-frame">
-      <aside className="auth-story" aria-label="La idea de Taskit">
+    <main className="auth-frame vw-auth-frame">
+      <aside className="auth-story vw-auth-story" aria-label="La idea de Taskit">
         <BrandMark href="/inicio" />
         <div className="auth-story-copy">
           <p>Un paso cada día</p>
@@ -31,8 +31,8 @@ export function AuthFrame({
         <p className="auth-story-foot">A tu ritmo. Sin hacerlo todo hoy.</p>
       </aside>
 
-      <section className="auth-content" aria-labelledby="auth-title">
-        <div className="auth-panel">
+      <section className="auth-content vw-auth-content" aria-labelledby="auth-title">
+        <div className="auth-panel vw-auth-panel">
           <div className="inline-flex lg:hidden">
             <BrandMark href="/inicio" />
           </div>

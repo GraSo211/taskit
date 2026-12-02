@@ -80,11 +80,11 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
   }
 
   return (
-    <section aria-labelledby="quick-tasks-heading" className="mb-12 border-b border-[color:var(--line)] pb-10">
-      <header className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-[.18em] text-[color:var(--secondary)]">Sin rutina</p>
+    <section aria-labelledby="quick-tasks-heading" className="kb-quick-section ui-card-flat mb-8">
+      <header className="kb-quick-header mb-6">
+        <p className="ui-label">Sin rutina</p>
         <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 id="quick-tasks-heading" className="display-type text-3xl text-[color:var(--text-primary)] sm:text-4xl">Del momento</h2>
+          <h2 id="quick-tasks-heading" className="display-type kb-section-title text-[color:var(--text-primary)]">Del momento</h2>
           <span aria-live="polite" className="text-sm tabular-nums text-[color:var(--text-muted)]">{completedCount} de {tasks.length}</span>
         </div>
         <p className="mt-2 max-w-xl text-sm leading-6 text-[color:var(--text-secondary)]">Lo que surge y no forma parte de tu rutina. Tareas para {selectedDateLabel}.</p>
@@ -92,7 +92,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
 
       {error && <p role="alert" className="mb-4 rounded-[var(--radius-sm)] border border-[color:var(--danger)]/40 bg-[color:var(--surface)] px-4 py-3 text-sm text-[color:var(--danger)]">{error}</p>}
 
-      <div className="mb-5 flex flex-wrap items-start gap-3 rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--canvas-raised)] p-4">
+      <div className="kb-carry-setting ui-card-flat mb-5 flex flex-wrap items-start gap-3 p-4">
         <button
           type="button"
           role="switch"
@@ -114,7 +114,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
       </div>
 
       <form onSubmit={addTask} className="grid min-w-0 gap-3 rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--surface)] p-4 sm:grid-cols-[minmax(0,1fr)_9rem_10rem_auto] sm:items-end sm:p-5">
-        <label htmlFor="quick-task-new-title" className="min-w-0 text-xs font-medium text-[color:var(--text-secondary)]">
+        <label htmlFor="quick-task-new-title" className="kb-form-label min-w-0 text-xs font-medium text-[color:var(--text-secondary)]">
           Tarea
           <input
             id="quick-task-new-title"
@@ -123,10 +123,10 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
             disabled={busy}
             placeholder="¿Qué necesitas hacer?"
             maxLength={120}
-            className="mt-2 h-12 w-full min-w-0 rounded-[var(--radius-sm)] border border-[color:var(--line-strong)] bg-[color:var(--canvas)] px-3 text-sm text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)]"
+            className="ui-field mt-2 w-full min-w-0"
           />
         </label>
-        <label htmlFor="quick-task-new-time" className="text-xs font-medium text-[color:var(--text-secondary)]">
+        <label htmlFor="quick-task-new-time" className="kb-form-label text-xs font-medium text-[color:var(--text-secondary)]">
           Hora <span className="text-[color:var(--text-muted)]">(opcional)</span>
           <input
             id="quick-task-new-time"
@@ -134,10 +134,10 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
             value={time}
             onChange={(event) => { setTime(event.target.value); setAddedConfirmation(""); }}
             disabled={busy}
-            className="mt-2 h-12 w-full min-w-0 rounded-[var(--radius-sm)] border border-[color:var(--line-strong)] bg-[color:var(--canvas)] px-3 text-sm text-[color:var(--text-primary)]"
+            className="ui-field mt-2 w-full min-w-0"
           />
         </label>
-        <label htmlFor="quick-task-new-date" className="text-xs font-medium text-[color:var(--text-secondary)]">
+        <label htmlFor="quick-task-new-date" className="kb-form-label text-xs font-medium text-[color:var(--text-secondary)]">
           Día
           <input
             id="quick-task-new-date"
@@ -146,10 +146,10 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
             key={selectedDateKey}
             defaultValue={selectedDateKey}
             disabled={busy}
-            className="mt-2 h-12 w-full min-w-0 rounded-[var(--radius-sm)] border border-[color:var(--line-strong)] bg-[color:var(--canvas)] px-3 text-sm text-[color:var(--text-primary)]"
+            className="ui-field mt-2 w-full min-w-0"
           />
         </label>
-        <button type="submit" disabled={!title.trim() || busy} className="min-h-11 rounded-[var(--radius-pill)] bg-[color:var(--accent)] px-5 text-sm font-semibold text-[color:var(--canvas)] transition-colors hover:bg-[color:var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45">
+        <button type="submit" disabled={!title.trim() || busy} className="ui-button">
           {busy ? "Añadiendo…" : "Añadir"}
         </button>
       </form>
@@ -157,7 +157,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
 
       <div className="mt-4 space-y-3">
         {tasks.length ? tasks.map((task) => <QuickTaskRow key={task.id} task={task} dateKey={selectedDateKey} todayKey={todayKey} onError={setError} onClearError={() => setError("")} />) : (
-          <p className="rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--canvas-raised)] px-5 py-5 text-sm leading-6 text-[color:var(--text-secondary)]">
+          <p className="kb-empty rounded-[var(--radius-md)] px-5 py-5 text-sm leading-6 text-[color:var(--text-secondary)]">
             Todavía no hay tareas del momento. Añade aquí un primer paso para tenerlo a mano junto a tus rutinas.
           </p>
         )}
@@ -257,7 +257,7 @@ function QuickTaskRow({ task, dateKey, todayKey, onError, onClearError }: { task
   }
 
   return (
-    <article aria-busy={busy} className="min-w-0 rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--surface)] p-3 transition-colors hover:border-[color:var(--line-strong)] sm:p-4">
+    <article aria-busy={busy} className="ui-card kb-quick-row min-w-0 p-3 sm:p-4">
       <div className="flex min-w-0 items-start gap-3">
         <button
           type="button"
@@ -282,7 +282,7 @@ function QuickTaskRow({ task, dateKey, todayKey, onError, onClearError }: { task
                 disabled={busy}
                 maxLength={120}
                 required
-                className="mt-1 h-11 w-full min-w-0 rounded-[var(--radius-sm)] border border-[color:var(--line-strong)] bg-[color:var(--canvas)] px-3 text-sm text-[color:var(--text-primary)]"
+                className="ui-field mt-1 w-full min-w-0"
               />
             </label>
             <label htmlFor={`quick-task-edit-time-${task.id}`} className="text-xs font-medium text-[color:var(--text-secondary)]">
@@ -293,12 +293,12 @@ function QuickTaskRow({ task, dateKey, todayKey, onError, onClearError }: { task
                 value={editTime}
                 onChange={(event) => setEditTime(event.target.value)}
                 disabled={busy}
-                className="mt-1 h-11 w-full min-w-0 rounded-[var(--radius-sm)] border border-[color:var(--line-strong)] bg-[color:var(--canvas)] px-3 text-sm text-[color:var(--text-primary)]"
+                className="ui-field mt-1 w-full min-w-0"
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={!editTitle.trim() || busy} className="min-h-11 rounded-[var(--radius-sm)] bg-[color:var(--accent)] px-4 text-sm font-semibold text-[color:var(--canvas)] hover:bg-[color:var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45">{busy ? "Guardando…" : "Guardar"}</button>
-              <button type="button" disabled={busy} onClick={cancelEdit} className="min-h-11 rounded-[var(--radius-sm)] px-4 text-sm text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-raised)] disabled:opacity-50">Cancelar</button>
+              <button type="submit" disabled={!editTitle.trim() || busy} className="ui-button">{busy ? "Guardando…" : "Guardar"}</button>
+              <button type="button" disabled={busy} onClick={cancelEdit} className="ui-button-ghost">Cancelar</button>
             </div>
           </form>
         ) : (

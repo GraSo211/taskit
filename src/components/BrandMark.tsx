@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function BrandMark({ href = "/" }: { href?: string }) {
   return (
-    <Link className="brand-mark flex items-center gap-3" href={href}>
+    <Link className="brand-mark flex items-center gap-3" href={href} aria-label="Taskit, inicio">
       <span className="brand-symbol" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none">
           <path

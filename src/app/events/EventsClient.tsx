@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { createEvent, deleteEvent, setEventDayOutcome, updateEvent } from "@/app/actions/events";
 import { DashboardShell } from "@/components/DashboardShell";
@@ -13,12 +13,14 @@ import { IconCalendar, IconHome, IconWallet } from "@/components/icons";
 import { IconHistory } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import { nextLocalDateChange } from "@/lib/task-time";
+import "@/app/views.css";
+import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 
 type EventData = { user: { name: string; email: string }; events: EventViewModel[] };
 type Filter = "ALL" | "ACTIVE" | "COMPLETED" | "FAILED";
 
 export default function EventsClient({ data }: { data: EventData }) {
-  const router = useRouter(); const [editor, setEditor] = useState<EventViewModel | "new" | null>(null); const [filter, setFilter] = useState<Filter>("ALL"); const [message, setMessage] = useState("");
+  const router = useRouter(); const [editor, setEditor] = useState<EventViewModel | "new" | null>(null); const [filter, setFilter] = useState<Filter>("ALL"); const [message, setMessage] = useState(""); const [pendingDelete, setPendingDelete] = useState<EventViewModel | null>(null); const [removing, setRemoving] = useState(false);
   useEffect(() => {
     let timer: number | undefined;
     const refreshAtLocalDateChange = () => {
@@ -44,26 +46,45 @@ export default function EventsClient({ data }: { data: EventData }) {
   function refresh() { setMessage(""); router.refresh(); }
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
   async function save(values: Record<string, unknown>) { if (editor && editor !== "new") await updateEvent(editor.id, values); else await createEvent(values); setEditor(null); refresh(); }
-  async function remove(id: string) { if (!window.confirm("¿Mover este evento al historial? Podrás restaurarlo después.")) return; try { await deleteEvent(id); refresh(); } catch { setMessage("No pudimos eliminar el evento. Inténtalo de nuevo."); } }
+  async function remove() { if (!pendingDelete) return; setMessage(""); setRemoving(true); try { await deleteEvent(pendingDelete.id); setPendingDelete(null); refresh(); } catch { setMessage("No pudimos eliminar el evento. Inténtalo de nuevo."); } finally { setRemoving(false); } }
   async function mark(taskId: string, dateKey: string, outcome: EventDayOutcome | null) { try { await setEventDayOutcome({ taskId, dateKey, outcome }); refresh(); } catch { setMessage("No puedes editar fechas futuras ni días bloqueados."); } }
-  return <DashboardShell userName={data.user.name} navItems={navItems} onCreate={() => setEditor("new")} onSignOut={logout} createLabel="Nuevo evento" heading="Eventos que toman forma" description="Sigue un recorrido día a día, con claridad sobre lo que viene después.">
-    {message && <p className="mb-6 rounded-[var(--radius-sm)] border border-[color:var(--danger)]/40 bg-[color:var(--surface)] px-4 py-3 text-sm text-[color:var(--danger)]" role="alert">{message}</p>}
-    <section aria-labelledby="events-title">
-      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+  return <DashboardShell userName={data.user.name} navItems={navItems} onCreate={() => setEditor("new")} onSignOut={logout} createLabel="Nuevo evento" heading="Eventos" description="Sigue cada recorrido día a día, con una vista clara de lo que viene.">
+    <section className="vw-events ui-enter" aria-labelledby="events-title">
+      {message && !pendingDelete && <p className="vw-state-message" role="alert">{message}</p>}
+      <div className="vw-section-heading">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[.14em] text-[color:var(--secondary)]">Tu calendario</p>
-          <h2 id="events-title" className="display-type mt-3 text-4xl text-[color:var(--text-primary)] sm:text-5xl">Recorridos activos</h2>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-[color:var(--text-secondary)] sm:text-base">Cada cuadrado representa un día local de tu evento.</p>
+          <p className="ui-label vw-eyebrow">Tu calendario</p>
+          <h2 id="events-title">Recorridos activos</h2>
+          <p>Cada día tiene su estado y su fecha local.</p>
         </div>
-        <span className="text-sm tabular-nums text-[color:var(--accent-soft)]">{data.events.length} {data.events.length === 1 ? "evento" : "eventos"}</span>
+        <span className="ui-chip ui-chip-accent">{data.events.length} {data.events.length === 1 ? "evento" : "eventos"}</span>
       </div>
-      <div className="mt-7 flex flex-wrap gap-2" role="group" aria-label="Filtrar eventos">
-        {([ ["ALL", "Todos"], ["ACTIVE", "En curso"], ["COMPLETED", "Completados"], ["FAILED", "Con fallos"] ] as const).map(([value, label]) => <button key={value} type="button" className={`min-h-11 rounded-full border px-4 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent-soft)] ${filter === value ? "border-[color:var(--accent)] bg-[color:var(--surface-raised)] text-[color:var(--text-primary)]" : "border-[color:var(--line)] bg-transparent text-[color:var(--text-secondary)] hover:border-[color:var(--line-strong)] hover:bg-[color:var(--surface)]"}`} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+      <div className="vw-filter" role="group" aria-label="Filtrar eventos">
+        {([ ["ALL", "Todos"], ["ACTIVE", "En curso"], ["COMPLETED", "Completados"], ["FAILED", "Con fallos"] ] as const).map(([value, label]) => <button key={value} type="button" className="ui-button-ghost" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
       </div>
       <EventStatusLegend />
-      <div className="mt-8 space-y-5">
-        {events.length ? events.map((event) => <EventCard key={event.id} event={event} onEdit={() => setEditor(event)} onDelete={() => void remove(event.id)} onOutcome={mark} />) : <p className="rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--surface)] px-5 py-7 text-sm leading-7 text-[color:var(--text-secondary)]">{filter === "ALL" ? "Aún no tienes eventos. Crea el primero para empezar un recorrido." : "No hay eventos con este estado."}</p>}
+      <div className="vw-event-list">
+        {events.length ? events.map((event, index) => <div className="ui-enter" style={{ "--i": index } as CSSProperties} key={event.id}><EventCard event={event} onEdit={() => setEditor(event)} onDelete={() => { setMessage(""); setPendingDelete(event); }} onOutcome={mark} /></div>) : <p className="ui-card vw-empty">{filter === "ALL" ? "Aún no tienes eventos. Crea el primero para empezar un recorrido." : "No hay eventos con este estado."}</p>}
       </div>
-    </section>{editor && <EventEditor event={editor === "new" ? undefined : editor} onClose={() => setEditor(null)} onSave={save} />}
+    </section>
+    {editor && <EventEditor event={editor === "new" ? undefined : editor} onClose={() => setEditor(null)} onSave={save} />}
+    {pendingDelete && <EventDeleteDialog event={pendingDelete} error={message} busy={removing} onClose={() => setPendingDelete(null)} onConfirm={() => void remove()} />}
   </DashboardShell>;
+}
+
+function EventDeleteDialog({ event, error, busy, onClose, onConfirm }: { event: EventViewModel; error: string; busy: boolean; onClose: () => void; onConfirm: () => void }) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const { dialogRef, onKeyDown } = useDialogKeyboard<HTMLElement>(onClose, cancelRef);
+  return <div className="vw-dialog-backdrop" onMouseDown={(mouseEvent) => { if (mouseEvent.target === mouseEvent.currentTarget && !busy) onClose(); }}>
+    <section ref={dialogRef} onKeyDown={onKeyDown} className="vw-dialog vw-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-event-title" aria-describedby="delete-event-description" data-lenis-prevent>
+      <p className="ui-label">Mover al historial</p>
+      <h2 id="delete-event-title" className="display-type mt-2 text-2xl">¿Apartar este evento?</h2>
+      <p id="delete-event-description" className="mt-2 text-sm leading-6 text-[color:var(--text-secondary)]"><strong className="text-[color:var(--text-primary)]">{event.title}</strong> se guardará en el historial y podrás restaurarlo cuando quieras.</p>
+      {error && <p className="vw-state-message mt-4" role="alert">{error}</p>}
+      <div className="vw-dialog-actions">
+        <button ref={cancelRef} type="button" className="ui-button-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
+        <button type="button" className="ui-button vw-danger-action" onClick={onConfirm} disabled={busy}>{busy ? "Moviendo…" : "Mover al historial"}</button>
+      </div>
+    </section>
+  </div>;
 }
