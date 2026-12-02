@@ -121,7 +121,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver 
             value={title}
             onChange={(event) => { setTitle(event.target.value); setAddedConfirmation(""); }}
             disabled={busy}
-            placeholder="Hacer el ejercicio de la página 19"
+            placeholder="¿Qué necesitas hacer?"
             maxLength={120}
             className="mt-2 h-12 w-full min-w-0 rounded-[var(--radius-sm)] border border-[color:var(--line-strong)] bg-[color:var(--canvas)] px-3 text-sm text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)]"
           />
