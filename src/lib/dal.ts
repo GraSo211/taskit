@@ -110,6 +110,85 @@ export type DashboardEvent = {
   }>;
 };
 
+export type DashboardQuickTask = {
+  id: string;
+  title: string;
+  reminderTime: string | null;
+  dateKey: string;
+  startDate: string;
+  completed: boolean;
+  carried: boolean;
+  todayKey: string;
+};
+
+const QUICK_TASK_CARRY_DAYS = 7;
+
+export function selectQuickTasks(
+  records: ReadonlyArray<{
+    id: string;
+    title: string;
+    reminderTime: string | null;
+    timezone: string;
+    startDate: Date;
+    createdAt: Date;
+  }>,
+  completions: ReadonlyArray<{ taskId: string; date: Date }>,
+  options: { date: Date; selectedDateKey?: string; carryOver: boolean },
+): DashboardQuickTask[] {
+  const completionKeysByTask = new Map<string, Set<DateKey>>();
+  for (const completion of completions) {
+    const keys = completionKeysByTask.get(completion.taskId) ?? new Set<DateKey>();
+    keys.add(dbDateToDateKey(completion.date));
+    completionKeysByTask.set(completion.taskId, keys);
+  }
+
+  const selected = options.selectedDateKey;
+  return records
+    .flatMap((record) => {
+      const todayKey = localDateKey(options.date, normalizeTimezone(record.timezone));
+      const viewDateKey = selected ?? todayKey;
+      const startDateKey = dbDateToDateKey(record.startDate);
+      const completionKeys = completionKeysByTask.get(record.id) ?? new Set<DateKey>();
+      const carried =
+        startDateKey !== viewDateKey &&
+        options.carryOver &&
+        viewDateKey === todayKey &&
+        startDateKey < todayKey &&
+        startDateKey >= addDays(todayKey, -(QUICK_TASK_CARRY_DAYS - 1)) &&
+        ![...completionKeys].some((key) => key < todayKey);
+
+      if (startDateKey !== viewDateKey && !carried) return [];
+
+      return [{
+        task: {
+          id: record.id,
+          title: record.title,
+          reminderTime: record.reminderTime,
+          dateKey: viewDateKey,
+          startDate: startDateKey,
+          completed: completionKeys.has(viewDateKey),
+          carried,
+          todayKey,
+        } satisfies DashboardQuickTask,
+        createdAt: record.createdAt,
+      }];
+    })
+    .sort((left, right) => {
+      const leftTime = left.task.reminderTime;
+      const rightTime = right.task.reminderTime;
+      if (leftTime !== rightTime) {
+        if (leftTime === null) return -1;
+        if (rightTime === null) return 1;
+        return leftTime < rightTime ? -1 : 1;
+      }
+      if (left.task.startDate !== right.task.startDate) {
+        return left.task.startDate < right.task.startDate ? -1 : 1;
+      }
+      return left.createdAt.getTime() - right.createdAt.getTime();
+    })
+    .map(({ task }) => task);
+}
+
 const DAILY_HISTORY_LENGTH = 84;
 
 function isRoutineRecord<T extends { type: string; frequency: TaskFrequency | null }>(
@@ -284,6 +363,23 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     weeklyProgressRows.map((row) => [`${row.taskId}:${dbDateToDateKey(row.weekStart)}`, row.achievedCount]),
   );
 
+  const quickTaskRecords = tasks.filter((task) => task.type === "ONE_OFF");
+  const userPreferences = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { quickTaskCarryOver: true },
+  });
+  const quickTaskCarryOver = userPreferences?.quickTaskCarryOver ?? false;
+  const quickTaskCompletions = quickTaskRecords.length
+    ? await prisma.taskCompletion.findMany({
+        where: { taskId: { in: quickTaskRecords.map((task) => task.id) } },
+      })
+    : [];
+  const quickTasks = selectQuickTasks(quickTaskRecords, quickTaskCompletions, {
+    date,
+    selectedDateKey,
+    carryOver: quickTaskCarryOver,
+  });
+
   const taskData = eligibleSelectedDateTasks.map(({ task, timezone, todayKey }) => {
     const completionCounts = completionsByTask.get(task.id) ?? new Map<DateKey, number>();
     const completionDates = expandCompletionDates(completionCounts);
@@ -405,6 +501,8 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
       ),
     },
     tasks: dashboardTasks,
+    quickTasks,
+    quickTaskCarryOver,
     projects,
     events,
     payments,

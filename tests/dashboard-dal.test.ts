@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   findCompletions: vi.fn(),
   findWeeklyProgress: vi.fn(),
   findPayments: vi.fn(),
+  findUser: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
@@ -16,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({
     taskCompletion: { findMany: mocks.findCompletions },
     weeklyTaskProgress: { findMany: mocks.findWeeklyProgress },
     payment: { findMany: mocks.findPayments },
+    user: { findUnique: mocks.findUser },
   },
 }));
 
@@ -67,6 +69,7 @@ describe("getDashboardData history", () => {
       { taskId: "weekly-1", weekStart: new Date("2026-08-17T00:00:00.000Z"), achievedCount: 2 },
     ]);
     mocks.findPayments.mockResolvedValue([]);
+    mocks.findUser.mockResolvedValue({ quickTaskCarryOver: false });
   });
 
   it("returns 84 civil daily points, clamps to startDate, and keeps schedule separate", async () => {
@@ -290,6 +293,120 @@ describe("getDashboardData history", () => {
       completedCountOnSelectedDate: 1,
       canCompleteSelectedDate: true,
     });
+  });
+});
+
+describe("getDashboardData quick tasks", () => {
+  const quickTask = ({
+    id,
+    startDate,
+    reminderTime = null,
+  }: {
+    id: string;
+    startDate: string;
+    reminderTime?: string | null;
+  }) => ({
+    id,
+    userId: "user-1",
+    type: "ONE_OFF",
+    title: id,
+    description: null,
+    frequency: null,
+    targetCount: 1,
+    scheduledWeekdays: [],
+    reminderTime,
+    timezone: "UTC",
+    startDate: new Date(`${startDate}T00:00:00.000Z`),
+    isActive: true,
+    createdAt: new Date("2026-08-01T00:00:00.000Z"),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getSession.mockResolvedValue({
+      user: { id: "user-1", name: "User", email: "santigs211@gmail.com", image: null },
+    });
+    mocks.findTasks.mockResolvedValue([]);
+    mocks.findCompletions.mockResolvedValue([]);
+    mocks.findWeeklyProgress.mockResolvedValue([]);
+    mocks.findPayments.mockResolvedValue([]);
+    mocks.findUser.mockResolvedValue({ quickTaskCarryOver: false });
+  });
+
+  it("shows a one-off only on its own date and keeps it out of routines", async () => {
+    mocks.findTasks.mockResolvedValue([
+      quickTask({ id: "q-today", startDate: "2026-08-20" }),
+      quickTask({ id: "q-later", startDate: "2026-08-25" }),
+    ]);
+
+    const today = await getDashboardData(new Date("2026-08-20T12:00:00.000Z"));
+    expect(today.quickTasks.map(({ id }) => id)).toEqual(["q-today"]);
+    expect(today.quickTasks[0]).toMatchObject({
+      dateKey: "2026-08-20",
+      todayKey: "2026-08-20",
+      completed: false,
+      carried: false,
+    });
+    expect(today.quickTaskCarryOver).toBe(false);
+    expect(today.tasks).toEqual([]);
+
+    const later = await getDashboardData(new Date("2026-08-20T12:00:00.000Z"), "2026-08-25");
+    expect(later.quickTasks.map(({ id }) => id)).toEqual(["q-later"]);
+  });
+
+  it("sorts untimed tasks first and timed tasks ascending", async () => {
+    mocks.findTasks.mockResolvedValue([
+      quickTask({ id: "q-late", startDate: "2026-08-20", reminderTime: "09:00" }),
+      quickTask({ id: "q-none", startDate: "2026-08-20" }),
+      quickTask({ id: "q-early", startDate: "2026-08-20", reminderTime: "07:30" }),
+    ]);
+
+    const data = await getDashboardData(new Date("2026-08-20T12:00:00.000Z"));
+    expect(data.quickTasks.map(({ id }) => id)).toEqual(["q-none", "q-early", "q-late"]);
+  });
+
+  it("hides yesterday's pending one-off while carry-over is off", async () => {
+    mocks.findTasks.mockResolvedValue([quickTask({ id: "q-yesterday", startDate: "2026-08-19" })]);
+
+    const data = await getDashboardData(new Date("2026-08-20T12:00:00.000Z"));
+    expect(data.quickTasks).toEqual([]);
+  });
+
+  it("carries pending one-offs from the last 7 days and drops older ones", async () => {
+    mocks.findUser.mockResolvedValue({ quickTaskCarryOver: true });
+    mocks.findTasks.mockResolvedValue([
+      quickTask({ id: "q-old", startDate: "2026-08-13" }),
+      quickTask({ id: "q-edge", startDate: "2026-08-14" }),
+      quickTask({ id: "q-yesterday", startDate: "2026-08-19" }),
+      quickTask({ id: "q-today", startDate: "2026-08-20" }),
+    ]);
+
+    const data = await getDashboardData(new Date("2026-08-20T12:00:00.000Z"));
+
+    expect(data.quickTaskCarryOver).toBe(true);
+    expect(data.quickTasks.map(({ id, carried }) => ({ id, carried }))).toEqual([
+      { id: "q-edge", carried: true },
+      { id: "q-yesterday", carried: true },
+      { id: "q-today", carried: false },
+    ]);
+  });
+
+  it("does not carry a one-off that already has an earlier completion", async () => {
+    mocks.findUser.mockResolvedValue({ quickTaskCarryOver: true });
+    mocks.findTasks.mockResolvedValue([
+      quickTask({ id: "q-done-pending", startDate: "2026-08-19" }),
+      quickTask({ id: "q-done-today", startDate: "2026-08-19" }),
+    ]);
+    mocks.findCompletions.mockResolvedValue([
+      { taskId: "q-done-pending", date: new Date("2026-08-19T00:00:00.000Z") },
+      { taskId: "q-done-today", date: new Date("2026-08-20T00:00:00.000Z") },
+    ]);
+
+    const data = await getDashboardData(new Date("2026-08-20T12:00:00.000Z"));
+
+    expect(data.quickTasks.map(({ id, carried, completed }) => ({ id, carried, completed }))).toEqual([
+      { id: "q-done-today", carried: true, completed: true },
+    ]);
   });
 });
 

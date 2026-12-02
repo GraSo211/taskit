@@ -18,6 +18,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   tasks         Task[]
+  quickTaskCarryOver Boolean @default(false)
   paymentCategories PaymentCategory[]
   payments      Payment[]
 }
@@ -76,6 +77,7 @@ enum TaskType {
   ROUTINE
   PROJECT
   EVENT
+  ONE_OFF
 }
 
 enum EventMode {

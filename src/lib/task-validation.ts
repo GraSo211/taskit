@@ -132,6 +132,46 @@ export const eventDayMarkSchema = z.object({
   outcome: eventDayOutcomeSchema.nullable(),
 });
 
+const quickTaskReminderTimeSchema = z
+  .string()
+  .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "reminderTime must use HH:mm")
+  .optional()
+  .nullable();
+
+export const quickTaskDateKeySchema = z
+  .string()
+  .refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value), "dateKey must use YYYY-MM-DD")
+  .transform(validateDateKey);
+
+export const createQuickTaskSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  reminderTime: quickTaskReminderTimeSchema,
+  dateKey: quickTaskDateKeySchema.default(() => localDateKey(new Date(), "UTC")),
+  timezone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .transform(normalizeTimezone)
+    .default("UTC"),
+});
+
+export const updateQuickTaskSchema = z.object({
+  taskId: taskIdSchema,
+  title: z.string().trim().min(1).max(120),
+  reminderTime: quickTaskReminderTimeSchema,
+});
+
+export const deleteQuickTaskSchema = z.object({ taskId: taskIdSchema });
+
+export const quickTaskCompletionSchema = z.object({
+  taskId: taskIdSchema,
+  dateKey: quickTaskDateKeySchema,
+  completed: z.boolean(),
+});
+
+export const setQuickTaskCarryOverSchema = z.object({ enabled: z.boolean() });
+
 export const createTaskSchema = z.union([projectTaskSchema, routineTaskSchema]);
 export const updateTaskSchema = z.union([projectTaskUpdateSchema, routineTaskSchema.extend({ taskId: taskIdSchema })]);
 
