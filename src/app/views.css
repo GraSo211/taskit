@@ -6,6 +6,8 @@
   gap: 1.5rem;
   min-width: 0;
 }
+.vw-events { grid-template-columns: minmax(0, 1fr); }
+.vw-events > * { min-width: 0; }
 
 .vw-section-heading {
   display: flex;
@@ -33,16 +35,19 @@
 .vw-eyebrow { color: var(--accent-soft); }
 .vw-filter { display: flex; flex-wrap: wrap; gap: .5rem; }
 .vw-filter button[aria-pressed="true"] { border-color: rgb(65 99 255 / 38%); background: rgb(65 99 255 / 16%); color: var(--accent-soft); }
-.vw-event-list { display: grid; gap: 1rem; }
+.vw-event-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.vw-event-list > * { min-width: 0; }
 .vw-empty { padding: 1.5rem; color: var(--text-secondary); line-height: 1.65; }
-.vw-event-card { min-width: 0; padding: 1rem; }
-.vw-archived-events { display: grid; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
-.vw-archived-event-list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
-.vw-archived-event-card { border-color: var(--line); background: var(--canvas-raised); padding: .85rem 1rem; box-shadow: none; }
-.vw-archived-event-card h3 { color: var(--text-secondary); font-size: .95rem; font-weight: 600; overflow-wrap: anywhere; }
-.vw-archived-event-description { margin-top: .3rem; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
-.vw-archived-event-dates { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .55rem; color: var(--text-muted); font-size: .72rem; line-height: 1.5; }
-.vw-archived-event-dates time { color: var(--text-secondary); }
+.vw-event-card { width: 100%; max-width: 100%; min-width: 0; padding: 1rem; }
+.vw-finalized-events { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+.vw-finalized-events .vw-section-heading h2 { color: var(--text-secondary); font-size: 1.2rem; }
+.vw-finalized-event-list { gap: .75rem; }
+.vw-finalized-event > .vw-event-card { border-color: var(--line); box-shadow: none; opacity: .78; filter: saturate(.55); }
+.vw-finalized-event .vw-event-card h2 { color: var(--text-secondary); }
+.vw-finalized-event .vw-event-card header > div > p { color: var(--text-muted); }
+.vw-finalized-event .vw-event-progress { color: var(--text-muted); }
+.vw-finalized-event:hover > .vw-event-card,
+.vw-finalized-event:focus-within > .vw-event-card { transform: none; border-color: var(--line-strong); box-shadow: none; opacity: .96; filter: saturate(.85); }
 .vw-event-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--text-muted); font-size: .75rem; }
 .vw-event-status { white-space: nowrap; }
 .vw-event-status-pending { background: rgb(244 188 137 / 13%); color: var(--warm); }
