@@ -8,9 +8,10 @@ import { signOut } from "@/lib/auth-client";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProgressWidget } from "@/components/board/ProgressWidget";
 import { CompletionChart, type TaskHistory } from "@/components/CompletionCharts";
-import { IconCalendar, IconCheck, IconHistory, IconHome, IconWallet } from "@/components/icons";
+import { IconCalendar, IconCheck, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { QuickTasksSection, type QuickTask } from "@/components/QuickTasksSection";
 import { playCompletionSound } from "@/lib/completion-sound";
+import { nextCompletionCount } from "@/lib/board-logic";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import type { PaymentPendingSummary } from "@/lib/payment-types";
 import type { SubtaskTreeNode } from "@/lib/subtask-logic";
@@ -25,7 +26,7 @@ type View = "overview" | "daily" | "weekly";
 const weekdays = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 type BoardStatus = "pending" | "active" | "done";
 type BoardItem =
-  | { key: string; id: string; title: string; type: "DAILY" | "WEEKLY"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; task: DashboardTask }
+  | { key: string; id: string; title: string; type: "DAILY"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; task: DashboardTask }
   | { key: string; id: string; title: string; type: "PROJECT"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: false; project: DashboardProject }
   | { key: string; id: string; title: string; type: "QUICK"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; quickTask: QuickTask };
 
@@ -37,20 +38,38 @@ export default function DashboardClient({ data, view }: { data: DashboardData; v
   async function adjustWeekly(task: DashboardTask, count: number) { if (!task.canEditSelectedWeek || weeklyBusy === task.id) return; const nextCount = Math.max(0, count); setMessage(""); setWeeklyBusy(task.id); try { await setWeeklyCompletionCount({ taskId: task.id, weekStart: task.selectedWeekStart, count: nextCount }); if (nextCount > task.completedInSelectedWeek) playCompletionSound(); router.refresh(); } catch { setMessage("No pudimos actualizar las repeticiones. Inténtalo de nuevo."); } finally { setWeeklyBusy(null); } }
   async function adjustDailyAtDate(task: DashboardTask, dateKey: string, count: number) { if (dateKey > task.todayKey || dailyBusy === task.id) return; const nextCount = Math.max(0, count); setMessage(""); setDailyBusy(task.id); try { await setDailyCompletionCount({ taskId: task.id, dateKey, count: nextCount }); if (nextCount >= task.targetCount && nextCount > 0) playCompletionSound(); router.refresh(); } catch { setMessage("No pudimos actualizar las repeticiones. Inténtalo de nuevo."); } finally { setDailyBusy(null); } }
   async function adjustDaily(task: DashboardTask, count: number) { return adjustDailyAtDate(task, task.selectedDateKey, count); }
+  async function adjustBoardDaily(item: Extract<BoardItem, { type: "DAILY" }>, count: number) {
+    if (boardBusy) return;
+    const nextCount = Math.min(item.target, Math.max(0, count));
+    setBoardBusy(item.key);
+    setMessage("");
+    try {
+      await setDailyCompletionCount({ taskId: item.id, dateKey: item.task.todayKey, count: nextCount });
+      if (nextCount >= item.target && nextCount > item.count) playCompletionSound();
+      router.refresh();
+    } catch {
+      setMessage("No pudimos actualizar las repeticiones. Inténtalo de nuevo.");
+    } finally {
+      setBoardBusy(null);
+    }
+  }
   async function moveBoardItem(item: BoardItem, destination: BoardStatus) {
     if (!item.draggable || item.status === destination || boardBusy) return;
     setBoardBusy(item.key);
     setMessage("");
-    const count = destination === "pending" ? 0 : destination === "active" ? 1 : Math.max(1, item.target);
     try {
       if (item.type === "QUICK") {
         await setQuickTaskCompletion({ taskId: item.id, dateKey: item.quickTask.dateKey, completed: destination === "done" });
+        if (destination === "done") playCompletionSound();
       } else if (item.type === "DAILY") {
+        const count = nextCompletionCount(item.count, item.target, destination);
         await setDailyCompletionCount({ taskId: item.id, dateKey: item.task.todayKey, count });
-      } else {
-        await setWeeklyCompletionCount({ taskId: item.id, weekStart: item.task.selectedWeekStart, count });
+        if (destination === "done" && count < item.target) {
+          setMessage(`Sumaste una repetición. Te faltan ${item.target - count}.`);
+        } else if (destination === "done") {
+          playCompletionSound();
+        }
       }
-      if (destination === "done") playCompletionSound();
       router.refresh();
     } catch {
       setMessage("No pudimos mover la tarea. Inténtalo de nuevo.");
@@ -59,29 +78,28 @@ export default function DashboardClient({ data, view }: { data: DashboardData; v
     }
   }
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
-  const navItems = [{ label: "Resumen", href: "/", active: view === "overview", icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: view === "daily", icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: view === "weekly", icon: <IconCalendar className="size-5" /> }, { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> }];
-  const overview = <KanbanBoard data={data} busyKey={boardBusy} onCreate={() => setEditor("new")} onEdit={setEditor} onMove={moveBoardItem} />;
+  const navItems = [{ label: "Resumen", href: "/", active: view === "overview", icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: view === "daily", icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: view === "weekly", icon: <IconCalendar className="size-5" /> }, { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> }, { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> }];
+  const overview = <KanbanBoard data={data} busyKey={boardBusy} onCreate={() => setEditor("new")} onEdit={setEditor} onMove={moveBoardItem} onAdjustDaily={adjustBoardDaily} />;
   const content = view === "overview" ? overview : view === "daily" ? <DailyLane tasks={daily} quickTasks={data.quickTasks} carryOver={data.quickTaskCarryOver} onToggle={toggle} onAdjust={adjustDaily} onAdjustDate={adjustDailyAtDate} busyTaskId={dailyBusy} onToggleDate={(task, dateKey, completed) => toggleAtDate(task, dateKey, completed)} onEdit={setEditor} router={router} clockSnapshots={data.clockSnapshots} /> : <WeeklyLane tasks={weekly} onAdjust={adjustWeekly} busyTaskId={weeklyBusy} onEdit={setEditor} router={router} clockSnapshots={data.clockSnapshots} />;
   const headings: Record<View, [string, string]> = { overview: ["Un paso cada día", "Pequeñas acciones, repetidas con calma, construyen la vida que quieres."], daily: ["Hoy cuenta", "Elige un paso pequeño y hazlo tuyo."], weekly: ["Mira más lejos", "Tus metas semanales toman forma con constancia."] };
   return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} navItems={navItems} createLabel="Nueva tarea" heading={headings[view][0]} description={headings[view][1]}>{message && <p role="alert" className="kb-board-alert">{message}</p>}{content}{editor && <TaskEditor task={editor === "new" ? undefined : editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); router.refresh(); }} />}</DashboardShell>;
 }
 
-function KanbanBoard({ data, busyKey, onCreate, onEdit, onMove }: { data: DashboardData; busyKey: string | null; onCreate: () => void; onEdit: (task: DashboardTask) => void; onMove: (item: BoardItem, destination: BoardStatus) => void }) {
+function KanbanBoard({ data, busyKey, onCreate, onEdit, onMove, onAdjustDaily }: { data: DashboardData; busyKey: string | null; onCreate: () => void; onEdit: (task: DashboardTask) => void; onMove: (item: BoardItem, destination: BoardStatus) => void; onAdjustDaily: (item: Extract<BoardItem, { type: "DAILY" }>, count: number) => void }) {
   const [filter, setFilter] = useState("");
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [overStatus, setOverStatus] = useState<BoardStatus | null>(null);
   const todayKey = data.clockSnapshots[0]?.dateKey ?? data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? new Date().toISOString().slice(0, 10);
   const items: BoardItem[] = [
-    ...data.tasks.map((task): BoardItem => {
-      const daily = task.frequency === "DAILY";
-      const count = daily ? task.completedCountOnSelectedDate : task.completedInSelectedWeek;
+    ...data.tasks.filter((task) => task.frequency === "DAILY").map((task): BoardItem => {
+      const count = task.completedCountOnSelectedDate;
       const target = Math.max(1, task.targetCount);
-      const complete = daily ? task.completedOnSelectedDate : count >= target;
+      const complete = count >= target;
       return {
-        key: `routine-${task.id}`, id: task.id, title: task.title, type: daily ? "DAILY" : "WEEKLY",
+        key: `routine-${task.id}`, id: task.id, title: task.title, type: "DAILY",
         status: complete ? "done" : count > 0 ? "active" : "pending", count, target,
         dateLabel: task.reminderTime ?? readableDate(task.startDate),
-        draggable: daily ? task.canCompleteSelectedDate : task.canEditSelectedWeek,
+        draggable: task.canCompleteSelectedDate,
         task,
       };
     }),
@@ -119,7 +137,7 @@ function KanbanBoard({ data, busyKey, onCreate, onEdit, onMove }: { data: Dashbo
     if (destination === "active") return item.type !== "QUICK" && item.target > 1;
     return true;
   }
-  function closeMenu(event: MouseEvent<HTMLButtonElement>) {
+  function closeMenu(event: MouseEvent<HTMLElement>) {
     event.currentTarget.closest("details")?.removeAttribute("open");
   }
 
@@ -184,23 +202,33 @@ function KanbanBoard({ data, busyKey, onCreate, onEdit, onMove }: { data: Dashbo
                 draggable={item.draggable && !isBusy}
                 aria-busy={isBusy}
                 inert={isBusy}
-                title={item.type === "PROJECT" ? "El progreso depende de sus subtareas; no se puede mover desde aquí." : !item.draggable ? "Esta tarea no se puede editar en la fecha seleccionada." : undefined}
+                title={item.type === "PROJECT" ? "El progreso depende de sus tareas; no se puede mover desde aquí." : !item.draggable ? "Esta tarea no se puede editar en la fecha seleccionada." : undefined}
                 onDragStart={(event) => dragStart(event, item)}
                 onDragEnd={() => { setDraggingKey(null); setOverStatus(null); }}>
                 <div className="kb-card-top">
-                  <span className={`ui-chip ${item.status === "done" ? "ui-chip-success" : item.status === "active" ? "ui-chip-accent" : "ui-chip-warm"}`}>{item.type === "DAILY" ? "Diaria" : item.type === "WEEKLY" ? "Semanal" : item.type === "PROJECT" ? "Proyecto" : "Rápida"}</span>
+                  <span className={`ui-chip ${item.status === "done" ? "ui-chip-success" : item.status === "active" ? "ui-chip-accent" : "ui-chip-warm"}`}>{item.type === "DAILY" ? "Diaria" : item.type === "PROJECT" ? "Proyecto" : "Rápida"}</span>
                   <details className="kb-menu">
                     <summary aria-label={`Acciones de ${item.title}`} aria-disabled={isBusy}>⋯</summary>
                     <div className="kb-menu-panel">
                       {item.draggable && statuses.filter((option) => canMoveTo(item, option.key)).map((option) => <button key={option.key} type="button" disabled={isBusy || item.status === option.key} aria-label={`Mover ${item.title} a ${option.title}`} onClick={(event) => { closeMenu(event); onMove(item, option.key); }}>{option.title}</button>)}
-                      {item.type === "DAILY" || item.type === "WEEKLY" ? <button type="button" disabled={isBusy} onClick={(event) => { closeMenu(event); onEdit(item.task); }}>Editar</button> : item.type === "QUICK" ? <a href="/daily" title="Abre Diarias para editar esta tarea">Editar</a> : null}
+                      {item.type === "DAILY" ? <button type="button" disabled={isBusy} onClick={(event) => { closeMenu(event); onEdit(item.task); }}>Editar</button> : item.type === "QUICK" ? <a href="/daily" title="Abre Diarias para editar esta tarea">Editar</a> : <a href={`/projects/${item.project.id}`} onClick={closeMenu}>Abrir proyecto</a>}
                     </div>
                   </details>
                 </div>
                 <div className="kb-card-body">
-                  {item.type === "DAILY" || item.type === "WEEKLY" ?
+                  {item.type === "DAILY" ?
                     <button className="kb-card-title kb-card-title-button" type="button" disabled={isBusy} onClick={() => onEdit(item.task)}>{item.title}</button> :
-                    <a className="kb-card-title" href="/daily">{item.title}</a>}                  <div className="kb-progress-copy"><span>Progreso</span><strong>{item.count}<span>/{item.target}</span></strong></div>
+                    <a className="kb-card-title" href={item.type === "PROJECT" ? `/projects/${item.project.id}` : "/daily"}>{item.title}</a>}
+                  <div className="kb-progress-copy">
+                    <span>Progreso</span>
+                    {item.type === "DAILY" && item.target > 1 ?
+                      <div className="kb-stepper" role="group" aria-label={`Repeticiones de ${item.title}`}>
+                        <button type="button" disabled={isBusy || item.count <= 0} aria-label={`Restar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count - 1)}>−</button>
+                        <span className="kb-stepper-count" aria-live="polite">{item.count}/{item.target}</span>
+                        <button type="button" disabled={isBusy || item.count >= item.target} aria-label={`Sumar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count + 1)}>+</button>
+                      </div> :
+                      <strong>{item.count}<span>/{item.target}</span></strong>}
+                  </div>
                   <div className="kb-progress-track" role="progressbar" aria-label={`Progreso de ${item.title}`} aria-valuemin={0} aria-valuemax={Math.max(1, item.target)} aria-valuenow={Math.min(item.count, item.target)}>
                     <span style={{ width: `${item.target ? Math.min(100, (item.count / item.target) * 100) : 0}%` }} />
                   </div>

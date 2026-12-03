@@ -65,4 +65,15 @@ describe("task schedule validation", () => {
       }),
     ).toThrow();
   });
+
+  it("allows creating a project without initial subtasks", () => {
+    const parsed = createTaskSchema.parse({
+      title: "Empty project",
+      type: "PROJECT",
+      startDate: "2026-08-19",
+    });
+    const task = normalizeTaskData(parsed);
+
+    expect(task).toMatchObject({ type: "PROJECT", frequency: null, targetCount: 1, subtasks: [] });
+  });
 });

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { setPaymentMonth } from "@/app/actions/payments";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconCheck, IconHistory, IconHome, IconWallet } from "@/components/icons";
+import { IconCalendar, IconCheck, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { PaymentMonthItem, PaymentsPageData } from "@/lib/payment-types";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
@@ -22,6 +22,7 @@ export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) 
     { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
     { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
     { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
+    { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> },
     { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
     { label: "Pagos", href: "/pagos", active: true, icon: <IconWallet className="size-5" /> },
     { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },

@@ -74,12 +74,14 @@ export async function createTask(input: unknown) {
         reminderTime: data.reminderTime || null,
         timezone: data.timezone,
         startDate: dateKeyToDbDate(data.startDate),
-        subtasks: {
-          create: data.subtasks.map((subtask, position) => ({
-            title: subtask.title,
-            position,
-          })),
-        },
+        ...(data.subtasks.length ? {
+          subtasks: {
+            create: data.subtasks.map((subtask, position) => ({
+              title: subtask.title,
+              position,
+            })),
+          },
+        } : {}),
       },
     });
 
@@ -342,6 +344,7 @@ async function persistDerivedSubtaskCompletion(
 }
 
 function revalidateProjectViews() {
+  revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/projects");
   revalidatePath("/history");

@@ -44,9 +44,15 @@
 .kb-card-title { display: -webkit-box; min-height: 44px; overflow: hidden; color: var(--text-primary); font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; text-decoration: none; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .kb-card-title-button { width: 100%; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
 .kb-card-title-button:hover { color: var(--accent-soft); }
+.kb-card-title:not(.kb-card-title-button):hover { color: var(--accent-soft); }
 .kb-progress-copy { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--text-muted); font-size: 11px; }
 .kb-progress-copy strong { color: var(--text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .kb-progress-copy strong span { color: var(--text-muted); font-weight: 500; }
+.kb-stepper { display: flex; min-height: 44px; align-items: center; gap: .15rem; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas-raised); padding: 2px; }
+.kb-stepper button { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--accent-soft); font: inherit; font-size: 20px; cursor: pointer; transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out; }
+.kb-stepper button:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-raised); color: var(--text-primary); }
+.kb-stepper button:disabled { color: var(--text-muted); cursor: not-allowed; opacity: .4; }
+.kb-stepper-count { min-width: 3rem; color: var(--text-primary); font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .kb-progress-track { height: 3px; overflow: hidden; border-radius: 99px; background: var(--line-strong); }
 .kb-progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--warm); transition: width 240ms ease-out; }
 .kb-status-active .kb-progress-track span { background: var(--accent); }
@@ -118,7 +124,7 @@
   .kb-quick-section > form { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kb-card, .kb-column, .kb-progress-track span { transition: none; }
+  .kb-card, .kb-column, .kb-progress-track span, .kb-stepper button { transition: none; }
   .kb-card:hover { transform: none; }
   .kb-card.ui-enter { animation: none; }
 }

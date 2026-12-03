@@ -509,6 +509,76 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
   };
 }
 
+export type ProjectSummary = {
+  id: string;
+  title: string;
+  description: string | null;
+  startDate: string;
+  completed: boolean;
+  progress: ReturnType<typeof calculateProjectProgress>;
+  subtasks: SubtaskTreeNode[];
+};
+
+function toProjectSummary(task: {
+  id: string;
+  title: string;
+  description: string | null;
+  startDate: Date;
+  subtasks?: SubtaskRow[] | null;
+}): ProjectSummary {
+  const subtasks = projectSubtaskTree((task.subtasks ?? []) as SubtaskRow[]);
+  const progress = calculateProjectProgress(subtasks);
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    startDate: dbDateToDateKey(task.startDate),
+    completed: progress.isComplete,
+    progress,
+    subtasks,
+  };
+}
+
+export async function getProjectsData(): Promise<{
+  user: Awaited<ReturnType<typeof requireCurrentUser>>;
+  projects: ProjectSummary[];
+}> {
+  const user = await requireCurrentUser();
+  const tasks = await prisma.task.findMany({
+    where: { userId: user.id, type: "PROJECT", isActive: true, deletedAt: null },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: { subtasks: { orderBy: { position: "asc" } } },
+  });
+
+  return { user, projects: tasks.map(toProjectSummary) };
+}
+
+export type ProjectDetail = ProjectSummary & {
+  timezone: string;
+  reminderTime: string | null;
+};
+
+export async function getProjectDetailData(projectId: string): Promise<{
+  user: Awaited<ReturnType<typeof requireCurrentUser>>;
+  project: ProjectDetail;
+} | null> {
+  const user = await requireCurrentUser();
+  const task = await prisma.task.findFirst({
+    where: { id: projectId, userId: user.id, type: "PROJECT", deletedAt: null },
+    include: { subtasks: { orderBy: [{ parentId: "asc" }, { position: "asc" }] } },
+  });
+  if (!task) return null;
+
+  return {
+    user,
+    project: {
+      ...toProjectSummary(task),
+      timezone: normalizeTimezone(task.timezone),
+      reminderTime: task.reminderTime,
+    },
+  };
+}
+
 export async function getOwnedTask(taskId: string, userId: string) {
   return prisma.task.findFirst({ where: { id: taskId, userId, deletedAt: null } });
 }

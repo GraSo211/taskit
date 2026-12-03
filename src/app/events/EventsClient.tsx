@@ -9,7 +9,7 @@ import { EventEditor } from "@/components/EventEditor";
 import { EventStatusLegend } from "@/components/EventStatusLegend";
 import type { EventDayOutcome } from "@/lib/event-logic";
 import type { EventViewModel } from "@/components/EventGrid";
-import { IconCalendar, IconHome, IconWallet } from "@/components/icons";
+import { IconCalendar, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { IconHistory } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import { nextLocalDateChange } from "@/lib/task-time";
@@ -44,7 +44,7 @@ export default function EventsClient({ data }: { data: EventData }) {
   const events = data.events.filter((event) => filter === "ALL" || filter === "ACTIVE" && isActive(event) || filter === "COMPLETED" && event.days.length > 0 && event.days.every((day) => day.status === "COMPLETED") || filter === "FAILED" && event.days.some((day) => day.status === "FAILED"));
   const activeEvents = events.filter(isActive);
   const finalizedEvents = events.filter((event) => !isActive(event));
-  const navItems = [{ label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Eventos", href: "/events", active: true, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> }];
+  const navItems = [{ label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> }, { label: "Eventos", href: "/events", active: true, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> }];
   function refresh() { setMessage(""); router.refresh(); }
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
   async function save(values: Record<string, unknown>) { if (editor && editor !== "new") await updateEvent(editor.id, values); else await createEvent(values); setEditor(null); refresh(); }

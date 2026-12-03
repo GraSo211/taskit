@@ -56,7 +56,7 @@ const projectTaskFieldsSchema = commonTaskFieldsSchema.extend({
   frequency: taskFrequencySchema.nullish(),
   targetCount: z.coerce.number().int().min(1).max(1).default(1),
   scheduledWeekdays: scheduledWeekdaysSchema,
-  subtasks: z.array(subtaskInputSchema).min(1),
+  subtasks: z.array(subtaskInputSchema).default([]),
 });
 
 function withUniqueSubtaskIds<T extends typeof projectTaskFieldsSchema>(schema: T) {

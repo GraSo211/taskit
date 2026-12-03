@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { createPayment, createPaymentCategory, importOdsPayments, setPaymentActive, updatePayment } from "@/app/actions/payments";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconHistory, IconHome, IconWallet } from "@/components/icons";
+import { IconCalendar, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import { signOut } from "@/lib/auth-client";
 import { isValidMonthKey, monthsElapsed } from "@/lib/payment-logic";
@@ -24,6 +24,7 @@ export default function PaymentAdmin({ data }: { data: PaymentAdminPageData }) {
     { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
     { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
     { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
+    { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> },
     { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
     { label: "Pagos", href: "/pagos", active: true, icon: <IconWallet className="size-5" /> },
     { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
