@@ -36,6 +36,13 @@
 .vw-event-list { display: grid; gap: 1rem; }
 .vw-empty { padding: 1.5rem; color: var(--text-secondary); line-height: 1.65; }
 .vw-event-card { min-width: 0; padding: 1rem; }
+.vw-archived-events { display: grid; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.vw-archived-event-list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
+.vw-archived-event-card { border-color: var(--line); background: var(--canvas-raised); padding: .85rem 1rem; box-shadow: none; }
+.vw-archived-event-card h3 { color: var(--text-secondary); font-size: .95rem; font-weight: 600; overflow-wrap: anywhere; }
+.vw-archived-event-description { margin-top: .3rem; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.vw-archived-event-dates { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .55rem; color: var(--text-muted); font-size: .72rem; line-height: 1.5; }
+.vw-archived-event-dates time { color: var(--text-secondary); }
 .vw-event-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--text-muted); font-size: .75rem; }
 .vw-event-status { white-space: nowrap; }
 .vw-event-status-pending { background: rgb(244 188 137 / 13%); color: var(--warm); }

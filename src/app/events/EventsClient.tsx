@@ -12,6 +12,7 @@ import type { EventViewModel } from "@/components/EventGrid";
 import { IconCalendar, IconHome, IconWallet } from "@/components/icons";
 import { IconHistory } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
+import type { HistoryItem } from "@/lib/dal";
 import { nextLocalDateChange } from "@/lib/task-time";
 import "@/app/views.css";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
@@ -19,7 +20,7 @@ import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 type EventData = { user: { name: string; email: string }; events: EventViewModel[] };
 type Filter = "ALL" | "ACTIVE" | "COMPLETED" | "FAILED";
 
-export default function EventsClient({ data }: { data: EventData }) {
+export default function EventsClient({ data, archived }: { data: EventData; archived: HistoryItem[] }) {
   const router = useRouter(); const [editor, setEditor] = useState<EventViewModel | "new" | null>(null); const [filter, setFilter] = useState<Filter>("ALL"); const [message, setMessage] = useState(""); const [pendingDelete, setPendingDelete] = useState<EventViewModel | null>(null); const [removing, setRemoving] = useState(false);
   useEffect(() => {
     let timer: number | undefined;
@@ -66,11 +67,36 @@ export default function EventsClient({ data }: { data: EventData }) {
       <div className="vw-event-list">
         {events.length ? events.map((event, index) => <div className="ui-enter" style={{ "--i": index } as CSSProperties} key={event.id}><EventCard event={event} onEdit={() => setEditor(event)} onDelete={() => { setMessage(""); setPendingDelete(event); }} onOutcome={mark} /></div>) : <p className="ui-card vw-empty">{filter === "ALL" ? "Aún no tienes eventos. Crea el primero para empezar un recorrido." : "No hay eventos con este estado."}</p>}
       </div>
+      {archived.length > 0 && <section className="vw-archived-events" aria-labelledby="archived-events-title">
+        <div className="vw-section-heading">
+          <div>
+            <p className="ui-label vw-eyebrow">Historial</p>
+            <h2 id="archived-events-title">Eventos que apartaste</h2>
+            <p>Fuera de tu calendario, solo como referencia.</p>
+          </div>
+          <span className="ui-chip">{archived.length} {archived.length === 1 ? "evento" : "eventos"}</span>
+        </div>
+        <ul className="vw-archived-event-list">
+          {archived.map((item) => <li key={item.id}>
+            <article className="ui-card vw-archived-event-card">
+              <h3>{item.title}</h3>
+              {item.description && <p className="vw-archived-event-description">{item.description}</p>}
+              <p className="vw-archived-event-dates">
+                <span>Inicio: <time dateTime={item.startDate}>{readableDate(item.startDate)}</time></span>
+                <span>Apartado: <time dateTime={item.deletedAt}>{readableDateTime(item.deletedAt)}</time></span>
+              </p>
+            </article>
+          </li>)}
+        </ul>
+      </section>}
     </section>
     {editor && <EventEditor event={editor === "new" ? undefined : editor} onClose={() => setEditor(null)} onSave={save} />}
     {pendingDelete && <EventDeleteDialog event={pendingDelete} error={message} busy={removing} onClose={() => setPendingDelete(null)} onConfirm={() => void remove()} />}
   </DashboardShell>;
 }
+
+function readableDate(dateKey: string) { return new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${dateKey}T12:00:00`)); }
+function readableDateTime(iso: string) { return new Intl.DateTimeFormat("es", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); }
 
 function EventDeleteDialog({ event, error, busy, onClose, onConfirm }: { event: EventViewModel; error: string; busy: boolean; onClose: () => void; onConfirm: () => void }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
