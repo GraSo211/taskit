@@ -23,10 +23,15 @@ export async function telegramApi<T = unknown>(
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error(`telegram ${method} failed`, response.status, detail.slice(0, 300));
+      return null;
+    }
     const data = (await response.json()) as { ok?: boolean; result?: T };
     return data.ok ? (data.result ?? null) : null;
-  } catch {
+  } catch (error) {
+    console.error(`telegram ${method} request failed`, error);
     return null;
   }
 }

@@ -249,8 +249,9 @@ export async function runNotificationTick(now = new Date()): Promise<TickResult>
   for (const preference of preferences) {
     try {
       await runForUser(preference, now, tick);
-    } catch {
+    } catch (error) {
       tick.errors += 1;
+      console.error(`notification tick failed for user ${preference.userId}`, error);
     }
   }
   return tick;

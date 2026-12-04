@@ -166,9 +166,10 @@ export async function POST(request: Request) {
       }
     }
     if (update.callback_query) await handleCallback(update.callback_query);
-  } catch {
-    // Telegram retries on non-2xx; keep the webhook quiet and log through the
-    // platform instead of failing the whole delivery.
+  } catch (error) {
+    // Return 200 so Telegram does not retry forever, but keep the failure
+    // visible in the platform logs.
+    console.error("telegram webhook failed", error);
   }
 
   return NextResponse.json({ ok: true });
