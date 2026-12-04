@@ -34,3 +34,25 @@ Las tareas y sus cumplimientos pertenecen al usuario autenticado; el acceso de a
 Esta limpieza no se ejecuta automáticamente ni forma parte del despliegue. Después de confirmar el login de Google y verificar que la cuenta permitida tiene un account `google` enlazado, realiza un backup y revisa primero todas las filas candidatas. Si procede, elimina únicamente los accounts de transición `providerId = 'credential'` de la cuenta confirmada; no elimines la fila `User`, sus tareas, ni accounts `google`. Ejecuta cualquier cambio destructivo solo con aprobación explícita y un procedimiento reversible probado contra una copia de la base de datos.
 
 Si el formulario muestra un error `DATABASE_URL`, `P1001`, `P2021` o `P2022`, PostgreSQL no está disponible o la migración no se ha aplicado. Comprueba que `DATABASE_URL` apunte a la base correcta, ejecuta `docker compose up -d postgres` y vuelve a ejecutar `npm run prisma:migrate -- --name init`. No se incluye ningún secreto en el repositorio.
+
+## Notificaciones push y Telegram
+
+Canales y variables necesarias (ver `.env.example`):
+
+```bash
+npx web-push generate-vapid-keys   # NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY
+openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
+```
+
+- **Push**: el usuario activa el permiso desde *Ajustes → Notificaciones*. El service worker está en `public/sw.js`. iOS exige instalar la web como PWA, y todavía no hay manifest/iconos.
+- **Telegram**: crea el bot con BotFather, define `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME`, y registra el webhook:
+
+  ```bash
+  curl -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+    -H "content-type: application/json" \
+    -d '{"url":"https://<tu-dominio>/api/telegram/webhook","secret_token":"'$TELEGRAM_WEBHOOK_SECRET'"}'
+  ```
+
+- **Scheduler**: llama cada 5–10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET` (cron externo o Vercel Cron en plan Pro). Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
+
+El motor de reglas es puro y está en `src/lib/notification-logic.ts` (tests en `tests/notification-logic.test.ts`); el envío y la deduplicación viven en `src/lib/notification-worker.ts`.

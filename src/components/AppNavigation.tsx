@@ -36,6 +36,16 @@ export function AppNavigation({
           icon: <IconCalendar className="size-5" />,
         },
       ];
+  const settingsNavigation = navigation.some((item) => item.href === "/settings/notifications")
+    ? navigation
+    : [
+        ...navigation,
+        {
+          label: "Ajustes",
+          href: "/settings/notifications",
+          icon: <SettingsIcon />,
+        },
+      ];
   const mobileNavRef = useRef<HTMLDetailsElement>(null);
 
   function handleMobileKeyDown(event: KeyboardEvent<HTMLDetailsElement>) {
@@ -58,7 +68,7 @@ export function AppNavigation({
             Personal
           </span>
         </div>
-        <NavLinks items={navigation} />
+        <NavLinks items={settingsNavigation} />
         <svg className="sidebar-doodle" viewBox="0 0 180 72" fill="none" aria-hidden="true">
           <path
             d="M5 57c20-5 24-32 43-31 16 1 11 31 27 32 17 2 16-39 34-40 16-1 14 30 31 31 13 1 20-10 35-12"
@@ -124,7 +134,7 @@ export function AppNavigation({
         </summary>
         <div className="mobile-nav-drawer">
           <p className="ui-label mobile-drawer-label">Espacio</p>
-          <NavLinks items={navigation} />
+          <NavLinks items={settingsNavigation} />
           {profile?.name && (
             <p className="mobile-profile-name">{profile.name}</p>
           )}
@@ -165,6 +175,15 @@ function SignOutIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10M14 8l4 4-4 4m4-4H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" strokeWidth="1.7" />
+      <path d="m19.4 13.5 1-1.5-1-1.5-1.8-.2a6.8 6.8 0 0 0-.7-1.7l.8-1.6-1.8-1-1.4 1.1a6.7 6.7 0 0 0-1.9-.5L12 4.8h-2l-.6 1.8a6.7 6.7 0 0 0-1.8.7L6 6.5 4.6 8l.8 1.7a6.8 6.8 0 0 0-.6 1.8l-1.7.7v2l1.8.6a6.7 6.7 0 0 0 .7 1.8l-.8 1.6 1.6 1.4 1.7-.8a6.8 6.8 0 0 0 1.8.6l.7 1.7h2l.6-1.8a6.8 6.8 0 0 0 1.8-.7l1.6.8 1.4-1.6-.8-1.7a6.8 6.8 0 0 0 .6-1.8l1.7-.6v-2l-1.8-.6Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
     </svg>
   );
 }

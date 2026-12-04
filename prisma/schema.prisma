@@ -8,19 +8,24 @@ datasource db {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  tasks         Task[]
-  quickTaskCarryOver Boolean @default(false)
-  paymentCategories PaymentCategory[]
-  payments      Payment[]
+  id                     String                  @id
+  name                   String
+  email                  String                  @unique
+  emailVerified          Boolean                 @default(false)
+  image                  String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  sessions               Session[]
+  accounts               Account[]
+  tasks                  Task[]
+  quickTaskCarryOver     Boolean                 @default(false)
+  paymentCategories      PaymentCategory[]
+  payments               Payment[]
+  notificationPreference NotificationPreference?
+  telegramLink           TelegramLink?
+  telegramLinkTokens     TelegramLinkToken[]
+  pushSubscriptions      PushSubscription[]
+  notifications          NotificationLog[]
 }
 
 model Session {
@@ -96,30 +101,30 @@ enum EventDayOutcome {
 }
 
 model Task {
-  id                String           @id @default(cuid())
-  userId            String
-  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type              TaskType         @default(ROUTINE)
-  frequency         TaskFrequency?
-  targetCount       Int              @default(1)
-  scheduledWeekdays Int[]            @default([])
-  title             String
-  description       String?
-  reminderTime      String?
-  timezone          String           @default("UTC")
-  startDate         DateTime         @db.Date
-  isActive          Boolean          @default(true)
-  deletedAt         DateTime?
-  completed         Boolean          @default(false)
-  eventMode         EventMode?
-  eventDuration     Int?
+  id                 String               @id @default(cuid())
+  userId             String
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type               TaskType             @default(ROUTINE)
+  frequency          TaskFrequency?
+  targetCount        Int                  @default(1)
+  scheduledWeekdays  Int[]                @default([])
+  title              String
+  description        String?
+  reminderTime       String?
+  timezone           String               @default("UTC")
+  startDate          DateTime             @db.Date
+  isActive           Boolean              @default(true)
+  deletedAt          DateTime?
+  completed          Boolean              @default(false)
+  eventMode          EventMode?
+  eventDuration      Int?
   eventFailurePolicy EventFailurePolicy?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  completions       TaskCompletion[]
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  completions        TaskCompletion[]
   weeklyProgress     WeeklyTaskProgress[]
-  subtasks          TaskSubtask[]
-  eventDayMarks     EventDayMark[]
+  subtasks           TaskSubtask[]
+  eventDayMarks      EventDayMark[]
 
   @@index([userId, isActive])
   @@index([userId, deletedAt])
@@ -220,13 +225,89 @@ model Payment {
 
 model PaymentMonth {
   paymentId String
-  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  monthKey  String   @db.VarChar(7)
+  payment   Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  monthKey  String    @db.VarChar(7)
   amount    Int?
   note      String?
   paidAt    DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@id([paymentId, monthKey])
+}
+
+enum NotificationType {
+  DAILY_DUE
+  UPCOMING
+  OVERDUE
+  OVERDUE_DIGEST
+  WEEKLY
+  INACTIVITY
+}
+
+model NotificationPreference {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timezone        String   @default("UTC")
+  pushEnabled     Boolean  @default(true)
+  telegramEnabled Boolean  @default(true)
+  dailyDue        Boolean  @default(true)
+  upcoming        Boolean  @default(true)
+  overdue         Boolean  @default(true)
+  weekly          Boolean  @default(true)
+  inactivity      Boolean  @default(true)
+  leadMinutes     Int      @default(120)
+  quietStart      String   @default("23:00")
+  quietEnd        String   @default("07:00")
+  maxPerDay       Int      @default(5)
+  inactivityDays  Int      @default(3)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model TelegramLink {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chatId    String   @unique
+  username  String?
+  createdAt DateTime @default(now())
+}
+
+model TelegramLinkToken {
+  token     String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model NotificationLog {
+  id           String           @id @default(cuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         NotificationType
+  taskId       String           @default("")
+  slotKey      String
+  channels     String           @default("")
+  title        String
+  body         String
+  snoozedUntil DateTime?
+  sentAt       DateTime         @default(now())
+
+  @@unique([userId, type, taskId, slotKey])
+  @@index([userId, sentAt])
 }
