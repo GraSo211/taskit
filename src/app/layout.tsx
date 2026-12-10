@@ -9,10 +9,44 @@ const poppins = Poppins({
   display: "swap",
 });
 
+function resolveSiteUrl(): URL {
+  const candidates = [
+    process.env.BETTER_AUTH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL &&
+      `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`,
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      return new URL(candidate);
+    } catch {
+      // Valor no válido: probamos el siguiente.
+    }
+  }
+  return new URL("http://localhost:3001");
+}
+
+const title = "Taskit — un paso cada día";
+const description =
+  "Un espacio tranquilo para cuidar tus tareas, rutinas y metas, un paso cada día.";
+
 export const metadata: Metadata = {
-  title: "Taskit — un paso cada día",
-  description:
-    "Un espacio tranquilo para cuidar tus tareas, rutinas y metas, un paso cada día.",
+  metadataBase: resolveSiteUrl(),
+  title: { default: title, template: "%s · Taskit" },
+  description,
+  applicationName: "Taskit",
+  openGraph: {
+    type: "website",
+    siteName: "Taskit",
+    locale: "es_ES",
+    title,
+    description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

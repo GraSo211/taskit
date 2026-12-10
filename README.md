@@ -1,4 +1,22 @@
-# Taskit MVP
+# Taskit
+
+**Un paso cada día.** Espacio personal para cuidar tareas, rutinas, eventos, pagos mensuales y proyectos con tablero, sin convertir la productividad en presión.
+
+## Stack
+
+Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 + PostgreSQL · Better Auth (solo Google OAuth) · GSAP / Motion / Lenis · Vitest. El sistema visual está en `DESIGN.md`.
+
+## Qué incluye
+
+- Vistas diaria, semanal, historial y panel con gráficas de cumplimiento.
+- Tareas con subtareas, tareas rápidas, rutinas y repeticiones de un paso en el tablero.
+- Proyectos y eventos con borrado lógico e historial consultable.
+- Pagos mensuales con cuotas editables.
+- Avisos por push web y Telegram (ver más abajo).
+
+## Metadatos y vista previa al compartir
+
+`src/app/layout.tsx` define título, descripción, Open Graph y Twitter Card (`summary_large_image`). La imagen que se muestra al copiar el enlace se genera en `src/app/opengraph-image.tsx` (1200×630). La URL base sale de `BETTER_AUTH_URL` (o `VERCEL_PROJECT_PRODUCTION_URL` en Vercel), así que debe ser la URL pública en producción.
 
 ## Puesta en marcha
 
@@ -53,6 +71,6 @@ openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
     -d '{"url":"https://<tu-dominio>/api/telegram/webhook","secret_token":"'$TELEGRAM_WEBHOOK_SECRET'"}'
   ```
 
-- **Scheduler**: llama cada 5–10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET` (cron externo o Vercel Cron en plan Pro). Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
+- **Scheduler**: llama cada 5–10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET` (el workflow `.github/workflows/notify-tick.yml` lo hace cada 10 minutos si defines los secrets `APP_URL` y `CRON_SECRET` en el repo; también sirve un cron externo). Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
 
 El motor de reglas es puro y está en `src/lib/notification-logic.ts` (tests en `tests/notification-logic.test.ts`); el envío y la deduplicación viven en `src/lib/notification-worker.ts`.
