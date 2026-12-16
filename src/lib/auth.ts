@@ -1,5 +1,6 @@
 import { APIError, betterAuth } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
+import { mcp } from "better-auth/plugins";
 import type { GoogleProfile } from "better-auth/social-providers";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { nextCookies } from "better-auth/next-js";
@@ -111,5 +112,8 @@ export const auth = betterAuth({
   hooks: {
     before: allowlistedEmailBeforeSignIn,
   },
-  plugins: [nextCookies()],
+  // mcp() turns Taskit into an OAuth 2.1 authorization server for MCP clients
+  // (Claude custom connectors). Sign-in still goes through Google and the
+  // allowlist above; nextCookies() must stay last.
+  plugins: [mcp({ loginPage: "/sign-in" }), nextCookies()],
 });

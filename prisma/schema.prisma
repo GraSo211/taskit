@@ -26,6 +26,9 @@ model User {
   telegramLinkTokens     TelegramLinkToken[]
   pushSubscriptions      PushSubscription[]
   notifications          NotificationLog[]
+  oauthApplications      OauthApplication[]
+  oauthAccessTokens      OauthAccessToken[]
+  oauthConsents          OauthConsent[]
 }
 
 model Session {
@@ -310,4 +313,59 @@ model NotificationLog {
 
   @@unique([userId, type, taskId, slotKey])
   @@index([userId, sentAt])
+}
+
+// OAuth 2.1 provider tables used by Better Auth's MCP plugin, so Claude (or
+// another MCP client) can sign in with the allowlisted Google account.
+model OauthApplication {
+  id           String             @id
+  name         String
+  icon         String?
+  metadata     String?
+  clientId     String             @unique
+  clientSecret String?
+  redirectUrls String
+  type         String
+  disabled     Boolean?           @default(false)
+  userId       String?
+  user         User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime
+  updatedAt    DateTime
+  accessTokens OauthAccessToken[]
+  consents     OauthConsent[]
+
+  @@index([userId])
+}
+
+model OauthAccessToken {
+  id                    String           @id
+  accessToken           String           @unique
+  refreshToken          String           @unique
+  accessTokenExpiresAt  DateTime
+  refreshTokenExpiresAt DateTime
+  clientId              String
+  application           OauthApplication @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  userId                String?
+  user                  User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scopes                String
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@index([clientId])
+  @@index([userId])
+}
+
+model OauthConsent {
+  id           String           @id
+  clientId     String
+  application  OauthApplication @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scopes       String
+  createdAt    DateTime
+  updatedAt    DateTime
+  consentGiven Boolean
+
+  @@index([clientId])
+  @@index([userId])
 }
