@@ -36,6 +36,11 @@
 .td-count { display: flex; align-items: center; padding-left: .4rem; }
 .td-count button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); font-size: 20px; cursor: pointer; }
 .td-count button:hover { background: var(--surface-raised); color: var(--text-primary); }
+.td-postpone { min-height: 44px; flex: 0 0 auto; border: 0; border-radius: var(--radius-sm); background: none; padding: 0 .6rem; color: var(--text-secondary); font-size: 13px; cursor: pointer; }
+.td-postpone:hover { background: var(--surface-raised); color: var(--text-primary); }
+.td-moved { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--text-secondary); font-size: 13px; }
+.td-moved span { min-width: 0; overflow-wrap: anywhere; }
+.td-moved:not(:empty) { margin-bottom: .5rem; }
 .td-empty { margin: .75rem 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
 .td-done { margin-top: .75rem; }
 .td-done summary { display: flex; min-height: 44px; align-items: center; color: var(--text-secondary); font-size: 13px; cursor: pointer; }

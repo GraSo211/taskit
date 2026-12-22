@@ -39,13 +39,13 @@ export async function telegramApi<T = unknown>(
 export async function sendTelegramMessage(
   chatId: string,
   text: string,
-  buttons?: TelegramButton[],
+  rows?: TelegramButton[][],
 ): Promise<boolean> {
   const result = await telegramApi("sendMessage", {
     chat_id: chatId,
     text,
     disable_web_page_preview: true,
-    ...(buttons?.length ? { reply_markup: { inline_keyboard: [buttons] } } : {}),
+    ...(rows?.length ? { reply_markup: { inline_keyboard: rows } } : {}),
   });
   return result !== null;
 }
@@ -58,11 +58,13 @@ export async function editTelegramMessage(
   chatId: string,
   messageId: number,
   text: string,
+  rows?: TelegramButton[][],
 ): Promise<void> {
   await telegramApi("editMessageText", {
     chat_id: chatId,
     message_id: messageId,
     text,
     disable_web_page_preview: true,
+    ...(rows?.length ? { reply_markup: { inline_keyboard: rows } } : {}),
   });
 }

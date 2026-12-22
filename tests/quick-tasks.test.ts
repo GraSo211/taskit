@@ -22,6 +22,7 @@ vi.mock("@/lib/prisma", () => ({
     task: { create: mocks.createTask, update: mocks.updateTask, delete: mocks.deleteTask },
     taskCompletion: { upsert: mocks.upsert, deleteMany: mocks.deleteMany },
     user: { update: mocks.updateUser },
+    $transaction: (work: Promise<unknown>[]) => Promise.all(work),
   },
 }));
 
@@ -205,5 +206,21 @@ describe("setQuickTaskCarryOver", () => {
       data: { quickTaskCarryOver: true },
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/daily");
+  });
+});
+
+describe("moving a quick task to another day", () => {
+  it("changes the day and leaves it pending", async () => {
+    await updateQuickTask({ taskId: "quick-1", title: "Pan", reminderTime: "09:00", dateKey: "2999-01-02" });
+    expect(mocks.deleteMany).toHaveBeenCalledWith({ where: { taskId: "quick-1" } });
+    expect(mocks.updateTask).toHaveBeenCalledWith({
+      where: { id: "quick-1" },
+      data: { title: "Pan", reminderTime: "09:00", startDate: new Date("2999-01-02T00:00:00.000Z") },
+    });
+  });
+
+  it("rejects past days", async () => {
+    await expect(updateQuickTask({ taskId: "quick-1", title: "Pan", dateKey: "2020-01-02" })).rejects.toThrow("in the past");
+    expect(mocks.updateTask).not.toHaveBeenCalled();
   });
 });

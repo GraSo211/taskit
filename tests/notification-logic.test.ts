@@ -5,6 +5,7 @@ import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   isQuietHours,
   zonedTimeToUtc,
+  type EventMarkRow,
   type NotifiableTask,
   type NotificationPreferences,
 } from "@/lib/notification-logic";
@@ -36,6 +37,7 @@ function collect(
   options: {
     completions?: { taskId: string; dateKey: string; count: number }[];
     weeklyProgress?: { taskId: string; weekStart: string; achievedCount: number }[];
+    eventMarks?: EventMarkRow[];
     preferences?: Partial<NotificationPreferences>;
   } = {},
 ) {
@@ -44,6 +46,7 @@ function collect(
     tasks,
     completions: options.completions ?? [],
     weeklyProgress: options.weeklyProgress ?? [],
+    eventMarks: options.eventMarks,
     preferences: { ...DEFAULT_NOTIFICATION_PREFERENCES, timezone: TZ, ...options.preferences },
   });
 }
@@ -131,11 +134,11 @@ describe("collectNotificationCandidates", () => {
     const abandoned = task({ startDate: dateKeyToDbDate("2026-06-29") });
     const first = collect("2026-07-01T07:00:00Z", [abandoned]);
     expect(first.map((c) => c.type)).toContain("INACTIVITY");
-    expect(first.find((c) => c.type === "INACTIVITY")?.slotKey).toBe("b1");
+    expect(first.find((c) => c.type === "INACTIVITY")?.slotKey).toBe("2026-06-29:b1");
 
     const longer = task({ startDate: dateKeyToDbDate("2026-06-26") });
     const second = collect("2026-07-01T07:00:00Z", [longer]);
-    expect(second.find((c) => c.type === "INACTIVITY")?.slotKey).toBe("b2");
+    expect(second.find((c) => c.type === "INACTIVITY")?.slotKey).toBe("2026-06-26:b2");
   });
 
   it("respects the type toggles", () => {
@@ -161,5 +164,52 @@ describe("collectNotificationCandidates", () => {
     const digest = evening.find((c) => c.type === "OVERDUE_DIGEST");
     expect(digest?.slotKey).toBe("2026-07-02");
     expect(digest?.body).toContain("Leer");
+  });
+});
+
+describe("streaks, events and carried tasks", () => {
+  const inactivityKey = (now: string, completions: { taskId: string; dateKey: string; count: number }[]) =>
+    collect(now, [task()], { completions }).find((c) => c.type === "INACTIVITY")?.slotKey;
+
+  it("announces a new streak even if an earlier one used the same bucket", () => {
+    const first = inactivityKey("2026-05-04T07:00:00Z", [{ taskId: "t1", dateKey: "2026-05-01", count: 1 }]);
+    const second = inactivityKey("2026-07-04T07:00:00Z", [{ taskId: "t1", dateKey: "2026-07-01", count: 1 }]);
+    expect(first).toBe("2026-05-01:b1");
+    expect(second).toBe("2026-07-01:b1");
+  });
+
+  const event = task({
+    type: "EVENT", frequency: null, reminderTime: "09:00", startDate: dateKeyToDbDate("2026-07-01"),
+    eventMode: "MANUAL", eventDuration: 3, eventFailurePolicy: "STOP",
+  });
+  const mark = (dateKey: string) => ({ taskId: "t1", dateKey, outcome: "COMPLETED" as const });
+
+  it("asks for each day of a manual event until it is ticked", () => {
+    const pending = collect("2026-07-02T08:00:00Z", [event], { eventMarks: [mark("2026-07-01")] });
+    expect(pending.map((c) => [c.type, c.slotKey, c.completable])).toEqual([["OVERDUE", "2026-07-02", true]]);
+    // 20:30 local, so the digest would be there too.
+    expect(collect("2026-07-02T18:30:00Z", [event], { eventMarks: [mark("2026-07-01"), mark("2026-07-02")] })).toEqual([]);
+  });
+
+  it("goes quiet once the event is over or blocked by a failed day", () => {
+    expect(collect("2026-07-02T18:30:00Z", [event])).toEqual([]);
+    expect(collect("2026-07-05T18:30:00Z", [{ ...event, eventFailurePolicy: "CONTINUE" }])).toEqual([]);
+  });
+
+  it("announces automatic events but never calls them overdue", () => {
+    const automatic = { ...event, eventMode: "AUTOMATIC" as const };
+    expect(collect("2026-07-01T06:00:00Z", [automatic]).map((c) => [c.type, c.completable])).toEqual([["UPCOMING", false]]);
+    expect(collect("2026-07-01T18:30:00Z", [automatic])).toEqual([]);
+  });
+
+  it("forgets a one-off task completed on a later day", () => {
+    const oneOff = task({ type: "ONE_OFF", frequency: null, startDate: dateKeyToDbDate("2026-07-01") });
+    expect(collect("2026-07-02T18:30:00Z", [oneOff], { completions: [{ taskId: "t1", dateKey: "2026-07-02", count: 1 }] })).toEqual([]);
+  });
+
+  it("warns the day before when the lead time is 24 hours", () => {
+    const oneOff = task({ type: "ONE_OFF", frequency: null, startDate: dateKeyToDbDate("2026-07-02") });
+    const [notice] = collect("2026-07-01T07:00:00Z", [oneOff], { preferences: { leadMinutes: 1440 } });
+    expect(notice).toMatchObject({ type: "UPCOMING", body: "«Leer» es mañana a las 08:00." });
   });
 });

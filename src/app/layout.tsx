@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import "./globals.css";
 
@@ -35,6 +35,7 @@ export const metadata: Metadata = {
   title: { default: title, template: "%s · Taskit" },
   description,
   applicationName: "Taskit",
+  appleWebApp: { capable: true, title: "Taskit", statusBarStyle: "black" },
   openGraph: {
     type: "website",
     siteName: "Taskit",
@@ -47,6 +48,12 @@ export const metadata: Metadata = {
     title,
     description,
   },
+};
+
+// "cover" is what gives env(safe-area-inset-*) a value on notched phones.
+export const viewport: Viewport = {
+  themeColor: "#1A1C21",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

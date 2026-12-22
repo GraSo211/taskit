@@ -19,6 +19,8 @@ const preferencesSchema = z.object({
     overdue: z.boolean(),
     weekly: z.boolean(),
     inactivity: z.boolean(),
+    payments: z.boolean(),
+    weeklySummary: z.boolean(),
   }),
   leadMinutes: z.number().int().min(15).max(10080),
   quietStart: clock,
@@ -41,6 +43,8 @@ export async function saveNotificationPreferences(input: unknown) {
     overdue: data.types.overdue,
     weekly: data.types.weekly,
     inactivity: data.types.inactivity,
+    payments: data.types.payments,
+    weeklySummary: data.types.weeklySummary,
     leadMinutes: data.leadMinutes,
     quietStart: data.quietStart,
     quietEnd: data.quietEnd,
@@ -99,6 +103,13 @@ export async function savePushSubscription(input: unknown) {
     update: { userId: user.id, p256dh: data.keys.p256dh, auth: data.keys.auth },
   });
 
+  return { ok: true as const };
+}
+
+export async function removePushSubscription(input: unknown) {
+  const { endpoint } = pushSubscriptionSchema.pick({ endpoint: true }).parse(input);
+  const user = await requireCurrentUser();
+  await prisma.pushSubscription.deleteMany({ where: { userId: user.id, endpoint } });
   return { ok: true as const };
 }
 

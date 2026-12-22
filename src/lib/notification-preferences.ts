@@ -22,6 +22,8 @@ export type NotificationSettingsView = {
     overdue: boolean;
     weekly: boolean;
     inactivity: boolean;
+    payments: boolean;
+    weeklySummary: boolean;
   };
   telegramLinked: boolean;
   pushSubscriptions: number;
@@ -45,6 +47,8 @@ type PreferenceRow = {
   overdue: boolean;
   weekly: boolean;
   inactivity: boolean;
+  payments: boolean;
+  weeklySummary: boolean;
   leadMinutes: number;
   quietStart: string;
   quietEnd: string;
@@ -60,6 +64,8 @@ export function toPreferences(row: PreferenceRow): NotificationPreferences {
     overdue: row.overdue,
     weekly: row.weekly,
     inactivity: row.inactivity,
+    payments: row.payments,
+    weeklySummary: row.weeklySummary,
     leadMinutes: row.leadMinutes,
     quietStart: row.quietStart,
     quietEnd: row.quietEnd,
@@ -115,6 +121,8 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
       overdue: preference.overdue,
       weekly: preference.weekly,
       inactivity: preference.inactivity,
+      payments: preference.payments,
+      weeklySummary: preference.weeklySummary,
     },
     telegramLinked: Boolean(telegramLink),
     pushSubscriptions,

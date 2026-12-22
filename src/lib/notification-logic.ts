@@ -1,3 +1,4 @@
+import { projectEvent, type EventDayOutcome, type EventFailurePolicy, type EventMode } from "./event-logic";
 import { isTaskScheduledOnDate, type TaskFrequency } from "./task-logic";
 import {
   addDays,
@@ -16,7 +17,9 @@ export type NotificationType =
   | "OVERDUE"
   | "OVERDUE_DIGEST"
   | "WEEKLY"
-  | "INACTIVITY";
+  | "INACTIVITY"
+  | "PAYMENT_DUE"
+  | "WEEKLY_SUMMARY";
 
 export type NotificationPreferences = {
   timezone: string;
@@ -25,6 +28,8 @@ export type NotificationPreferences = {
   overdue: boolean;
   weekly: boolean;
   inactivity: boolean;
+  payments: boolean;
+  weeklySummary: boolean;
   leadMinutes: number;
   quietStart: string;
   quietEnd: string;
@@ -39,6 +44,8 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   overdue: true,
   weekly: true,
   inactivity: true,
+  payments: true,
+  weeklySummary: true,
   leadMinutes: 120,
   quietStart: "23:00",
   quietEnd: "07:00",
@@ -48,6 +55,9 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 
 /** Local hour of the daily digest; the spec fixed it, no per-user setting yet. */
 export const DIGEST_MINUTES = 20 * 60;
+
+/** How far back a missed streak is counted; the worker must load this many days. */
+export const STREAK_LOOKBACK_DAYS = 90;
 
 export type NotifiableTask = {
   id: string;
@@ -60,9 +70,13 @@ export type NotifiableTask = {
   timezone: string;
   startDate: Date;
   isActive: boolean;
+  eventMode?: EventMode | null;
+  eventDuration?: number | null;
+  eventFailurePolicy?: EventFailurePolicy | null;
 };
 
 export type CompletionRow = { taskId: string; dateKey: DateKey; count: number };
+export type EventMarkRow = { taskId: string; dateKey: DateKey; outcome: EventDayOutcome };
 export type WeeklyProgressRow = { taskId: string; weekStart: DateKey; achievedCount: number };
 
 export type NotificationCandidate = {
@@ -73,6 +87,10 @@ export type NotificationCandidate = {
   body: string;
   url: string;
   timezone: string;
+  /** Whether "Hecho" makes sense for the task behind this notice. */
+  completable?: boolean;
+  /** Payments that can be settled straight from the notice. */
+  payments?: { id: string; title: string }[];
 };
 
 export function parseClock(value: string | null | undefined): number | null {
@@ -163,6 +181,8 @@ export function collectNotificationCandidates(input: {
   tasks: readonly NotifiableTask[];
   completions: readonly CompletionRow[];
   weeklyProgress: readonly WeeklyProgressRow[];
+  /** Every mark of each event: a partial list would read as failed days. */
+  eventMarks?: readonly EventMarkRow[];
   preferences: NotificationPreferences;
 }): NotificationCandidate[] {
   const { now, preferences } = input;
@@ -182,6 +202,11 @@ export function collectNotificationCandidates(input: {
     weeklyByTask.set(row.taskId, byWeek);
   }
 
+  const eventMarksByTask = new Map<string, EventMarkRow[]>();
+  for (const row of input.eventMarks ?? []) {
+    eventMarksByTask.set(row.taskId, [...(eventMarksByTask.get(row.taskId) ?? []), row]);
+  }
+
   const candidates: NotificationCandidate[] = [];
   const pendingToday: string[] = [];
 
@@ -190,7 +215,7 @@ export function collectNotificationCandidates(input: {
     const timezone = normalizeTimezone(task.timezone);
     const todayKey = localDateKey(now, timezone);
     const startKey = dbDateToDateKey(task.startDate);
-    if (todayKey < startKey) continue;
+    const started = todayKey >= startKey;
 
     const clock = parseClock(task.reminderTime);
     if (clock === null) continue;
@@ -200,10 +225,10 @@ export function collectNotificationCandidates(input: {
     const scheduleTask = { ...task, frequency: task.frequency ?? "DAILY" };
     const scheduledToday = isTaskScheduledOnDate(scheduleTask, todayKey);
 
-    const base = { timezone, url: "/dashboard", taskId: task.id };
+    const base = { timezone, url: "/dashboard", taskId: task.id, completable: true };
 
     // Daily routine at its reminder time.
-    if (task.frequency === "DAILY" && scheduledToday && now >= dueAt) {
+    if (task.frequency === "DAILY" && started && scheduledToday && now >= dueAt) {
       const doneToday = done.get(todayKey) ?? 0;
       if (doneToday < task.targetCount) {
         pendingToday.push(task.title);
@@ -220,20 +245,23 @@ export function collectNotificationCandidates(input: {
 
       // Long-running miss: warn once the streak reaches the threshold, then
       // every `inactivityDays` again (bucket keeps it stateless in the log).
+      // The key also names the last completed day, or a later streak would
+      // reuse the buckets of an earlier one and never be sent.
       if (preferences.inactivity && doneToday < task.targetCount) {
         let missed = 0;
-        for (let offset = 0; offset < 90; offset += 1) {
+        let anchor = "old";
+        for (let offset = 0; offset < STREAK_LOOKBACK_DAYS; offset += 1) {
           const key = addDays(todayKey, -offset);
-          if (key < startKey) break;
+          if (key < startKey) { anchor = startKey; break; }
           if (!isTaskScheduledOnDate(scheduleTask, key)) continue;
-          if ((done.get(key) ?? 0) >= task.targetCount) break;
+          if ((done.get(key) ?? 0) >= task.targetCount) { anchor = key; break; }
           missed += 1;
         }
         if (missed >= inactivityDays) {
           candidates.push({
             ...base,
             type: "INACTIVITY",
-            slotKey: `b${Math.floor(missed / inactivityDays)}`,
+            slotKey: `${anchor}:b${Math.floor(missed / inactivityDays)}`,
             title: `«${task.title}» lleva días sin hacerse`,
             body: `Llevas ${missed} días sin completar «${task.title}». ¿La retomas hoy?`,
           });
@@ -242,7 +270,7 @@ export function collectNotificationCandidates(input: {
     }
 
     // Weekly routine on its scheduled days while the week is still short.
-    if (task.frequency === "WEEKLY" && now >= dueAt) {
+    if (task.frequency === "WEEKLY" && started && now >= dueAt) {
       const weekdays = task.scheduledWeekdays.length ? task.scheduledWeekdays : [1];
       if (weekdays.includes(weekdayOfDateKey(todayKey)) && preferences.weekly) {
         const weekKey = getMondayWeekWindow(todayKey).start;
@@ -261,32 +289,67 @@ export function collectNotificationCandidates(input: {
 
     // Time-bound tasks: events and one-off tasks with an hour. Projects are
     // derived from subtasks, so they have no "due" moment of their own.
-    if ((task.type === "EVENT" || task.type === "ONE_OFF") && !(done.get(startKey) ?? 0)) {
-      const pending = now >= dueAt;
-      const recent = todayKey <= addDays(startKey, 7);
-      if (pending && recent) pendingToday.push(task.title);
-      if (!pending && now >= new Date(startAt.getTime() - leadMs) && now < startAt && preferences.upcoming) {
-        const hours = Math.round(preferences.leadMinutes / 60);
-        candidates.push({
-          ...base,
-          type: "UPCOMING",
-          slotKey: startKey,
-          title: `Próximo: ${task.title}`,
-          body:
-            startKey === todayKey
-              ? `«${task.title}» empieza a las ${task.reminderTime} (en ${hours === 0 ? "menos de 1 h" : `${hours} h`}).`
-              : `«${task.title}» es mañana a las ${task.reminderTime}.`,
-        });
-      }
-      if (pending && recent && preferences.overdue) {
-        candidates.push({
-          ...base,
-          type: "OVERDUE",
-          slotKey: startKey,
-          title: `Vencida: ${task.title}`,
-          body: `«${task.title}» tenía hora a las ${task.reminderTime} y sigue pendiente.`,
-        });
-      }
+    if (task.type !== "EVENT" && task.type !== "ONE_OFF") continue;
+    const upcoming = now >= new Date(startAt.getTime() - leadMs) && now < startAt;
+    let pending: boolean;
+    let settled: boolean;
+    let slotKey: DateKey;
+    let completable: boolean;
+
+    if (task.type === "EVENT") {
+      // Each day of a manual event is ticked on its own; automatic ones complete
+      // themselves, so they are announced but never overdue.
+      const mode = task.eventMode ?? "MANUAL";
+      const marks = eventMarksByTask.get(task.id) ?? [];
+      const today = projectEvent(
+        {
+          startDate: startKey,
+          duration: task.eventDuration ?? 1,
+          timezone,
+          mode,
+          failurePolicy: task.eventFailurePolicy ?? "STOP",
+        },
+        marks,
+        todayKey,
+      ).days.find((day) => day.dateKey === todayKey);
+      settled = marks.some((mark) => mark.dateKey === startKey);
+      pending = mode === "MANUAL" && today?.status === "PENDING" && now >= dueAt;
+      slotKey = todayKey;
+      completable = mode === "MANUAL" && started;
+    } else {
+      // A task carried over from another day is completed on the day it was ticked.
+      settled = done.size > 0;
+      pending = !settled && started && now >= dueAt && todayKey <= addDays(startKey, 7);
+      slotKey = startKey;
+      completable = true;
+    }
+
+    if (pending) pendingToday.push(task.title);
+    if (!settled && upcoming && preferences.upcoming) {
+      const hours = Math.round(preferences.leadMinutes / 60);
+      candidates.push({
+        ...base,
+        completable,
+        type: "UPCOMING",
+        slotKey: startKey,
+        title: `Próximo: ${task.title}`,
+        body:
+          startKey === todayKey
+            ? `«${task.title}» empieza a las ${task.reminderTime} (en ${hours === 0 ? "menos de 1 h" : `${hours} h`}).`
+            : startKey === addDays(todayKey, 1)
+              ? `«${task.title}» es mañana a las ${task.reminderTime}.`
+              : `«${task.title}» es el ${startKey.slice(8)}/${startKey.slice(5, 7)} a las ${task.reminderTime}.`,
+      });
+    }
+    if (pending && preferences.overdue) {
+      candidates.push({
+        ...base,
+        completable,
+        type: "OVERDUE",
+        slotKey,
+        title: `Vencida: ${task.title}`,
+        body: `«${task.title}» tenía hora a las ${task.reminderTime} y sigue pendiente.`,
+      });
     }
   }
 
