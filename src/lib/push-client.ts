@@ -12,8 +12,21 @@ export function isPushSupported(): boolean {
   );
 }
 
-// shortcut: iOS (16.4+) exige PWA instalada en la pantalla de inicio para web push;
-// no hay manifest ni iconos todavía, así que en iOS Safari normal esto no funcionará.
+/** iOS (16.4+) solo ofrece web push cuando la web está añadida a la pantalla de inicio. */
+export function needsInstallForPush(): boolean {
+  if (typeof window === "undefined" || isPushSupported()) return false;
+  // iPadOS se presenta como Mac, pero es el único "Mac" con pantalla táctil.
+  return /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+/** El endpoint de la suscripción de este dispositivo, si tiene una. */
+export async function getDevicePushEndpoint(): Promise<string | null> {
+  if (!isPushSupported()) return null;
+  const registration = await navigator.serviceWorker.getRegistration("/sw.js");
+  return (await registration?.pushManager.getSubscription())?.endpoint ?? null;
+}
+
 export async function subscribeToPush(): Promise<PushSubscriptionPayload> {
   if (!isPushSupported()) throw new Error("Push no soportado en este navegador");
 

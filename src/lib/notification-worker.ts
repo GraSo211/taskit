@@ -2,14 +2,21 @@ import { sendNotification, setVapidDetails } from "web-push";
 
 import { prisma } from "@/lib/prisma";
 import {
+  buildWeeklySummary,
+  collectPaymentCandidates,
+  paymentNoticeMonths,
+  paymentOccurrences,
+} from "@/lib/notification-digests";
+import {
   collectNotificationCandidates,
   isQuietHours,
   notificationSlotKey,
+  STREAK_LOOKBACK_DAYS,
   zonedTimeToUtc,
   type NotificationCandidate,
 } from "@/lib/notification-logic";
 import { toPreferences } from "@/lib/notification-preferences";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { sendTelegramMessage, type TelegramButton } from "@/lib/telegram";
 import {
   addDays,
   dateKeyToDbDate,
@@ -18,8 +25,12 @@ import {
   localDateKey,
 } from "@/lib/task-time";
 
-const LOOKBACK_DAYS = 14;
-const LOG_LOOKBACK_MS = 2 * 24 * 60 * 60 * 1000;
+// Long enough to cover every notice that stays due for several days.
+const LOG_LOOKBACK_MS = 15 * 24 * 60 * 60 * 1000;
+
+// They have their own rhythm (a few a month, one a week): a day full of routine
+// reminders must not swallow them, nor the other way around.
+const OUTSIDE_DAILY_CAP: ReadonlySet<string> = new Set(["PAYMENT_DUE", "WEEKLY_SUMMARY"]);
 
 export type TickResult = {
   users: number;
@@ -81,6 +92,20 @@ async function deliverPush(
   return delivered;
 }
 
+function noticeButtons(candidate: NotificationCandidate, logId: string): TelegramButton[][] {
+  const snooze = { text: "Posponer 1h", callback_data: `snooze:${logId}` };
+  if (candidate.payments) {
+    return [
+      ...candidate.payments.map((payment) => [
+        { text: `Pagado: ${payment.title}`.slice(0, 60), callback_data: `pay:${logId}:${payment.id}` },
+      ]),
+      [snooze],
+    ];
+  }
+  if (!candidate.taskId) return [];
+  return [candidate.completable ? [{ text: "Hecho", callback_data: `done:${logId}` }, snooze] : [snooze]];
+}
+
 async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult): Promise<void> {
   const tasks = await prisma.task.findMany({
     where: { userId: preference.userId, isActive: true, deletedAt: null },
@@ -95,9 +120,11 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
       timezone: true,
       startDate: true,
       isActive: true,
+      eventMode: true,
+      eventDuration: true,
+      eventFailurePolicy: true,
     },
   });
-  if (!tasks.length) return;
 
   const [telegramLink, subscriptions] = await Promise.all([
     preference.telegramEnabled
@@ -118,9 +145,11 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
 
   const taskIds = tasks.map((task) => task.id);
   const todayKey = localDateKey(now, preference.timezone);
-  const lookbackKey = addDays(todayKey, -LOOKBACK_DAYS);
+  const lookbackKey = addDays(todayKey, -STREAK_LOOKBACK_DAYS);
 
-  const [completionRows, weeklyRows, logs] = await Promise.all([
+  const paymentMonths = paymentNoticeMonths(now);
+
+  const [completionRows, weeklyRows, eventMarkRows, payments, logs] = await Promise.all([
     prisma.taskCompletion.findMany({
       where: { taskId: { in: taskIds }, date: { gte: dateKeyToDbDate(lookbackKey) } },
       select: { taskId: true, date: true, count: true },
@@ -129,6 +158,27 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
       where: { taskId: { in: taskIds }, weekStart: { gte: dateKeyToDbDate(getMondayWeekWindow(lookbackKey).start) } },
       select: { taskId: true, weekStart: true, achievedCount: true },
     }),
+    prisma.eventDayMark.findMany({
+      where: { taskId: { in: taskIds } },
+      select: { taskId: true, date: true, outcome: true },
+    }),
+    prisma.payment.findMany({
+      where: { userId: preference.userId, active: true },
+      select: {
+        id: true,
+        title: true,
+        kind: true,
+        amount: true,
+        dueDay: true,
+        startMonth: true,
+        installmentsTotal: true,
+        months: {
+          where: { monthKey: { in: paymentMonths } },
+          select: { monthKey: true, amount: true, paidAt: true },
+        },
+      },
+      orderBy: { title: "asc" },
+    }),
     prisma.notificationLog.findMany({
       where: { userId: preference.userId, sentAt: { gte: new Date(now.getTime() - LOG_LOOKBACK_MS) } },
       select: { id: true, type: true, taskId: true, slotKey: true, snoozedUntil: true, sentAt: true },
@@ -136,21 +186,36 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
   ]);
 
   const preferences = toPreferences(preference);
-  const candidates = collectNotificationCandidates({
-    now,
-    tasks,
-    completions: completionRows.map((row) => ({
-      taskId: row.taskId,
-      dateKey: dbDateToDateKey(row.date),
-      count: row.count,
-    })),
-    weeklyProgress: weeklyRows.map((row) => ({
-      taskId: row.taskId,
-      weekStart: dbDateToDateKey(row.weekStart),
-      achievedCount: row.achievedCount,
-    })),
-    preferences,
-  });
+  const completions = completionRows.map((row) => ({
+    taskId: row.taskId,
+    dateKey: dbDateToDateKey(row.date),
+    count: row.count,
+  }));
+  const weeklyProgress = weeklyRows.map((row) => ({
+    taskId: row.taskId,
+    weekStart: dbDateToDateKey(row.weekStart),
+    achievedCount: row.achievedCount,
+  }));
+  const occurrences = paymentOccurrences(payments, paymentMonths);
+  const summary = preferences.weeklySummary
+    ? buildWeeklySummary({ now, timezone: preferences.timezone, tasks, completions, weeklyProgress, payments: occurrences })
+    : null;
+  const candidates = [
+    ...(preferences.payments ? collectPaymentCandidates(now, occurrences) : []),
+    ...(summary ? [summary] : []),
+    ...collectNotificationCandidates({
+      now,
+      tasks,
+      completions,
+      weeklyProgress,
+      eventMarks: eventMarkRows.map((row) => ({
+        taskId: row.taskId,
+        dateKey: dbDateToDateKey(row.date),
+        outcome: row.outcome,
+      })),
+      preferences,
+    }),
+  ];
   tick.candidates += candidates.length;
   if (!candidates.length) return;
 
@@ -158,7 +223,7 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
     logs.map((log) => [notificationSlotKey(log.type, log.taskId, log.slotKey), log]),
   );
   const dayStart = zonedTimeToUtc(todayKey, 0, preference.timezone);
-  let sentToday = logs.filter((log) => log.sentAt >= dayStart).length;
+  let sentToday = logs.filter((log) => log.sentAt >= dayStart && !OUTSIDE_DAILY_CAP.has(log.type)).length;
 
   for (const candidate of candidates) {
     const key = notificationSlotKey(candidate.type, candidate.taskId, candidate.slotKey);
@@ -167,7 +232,8 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
       tick.skipped += 1;
       continue;
     }
-    if (sentToday >= preference.maxPerDay) {
+    const capped = !OUTSIDE_DAILY_CAP.has(candidate.type);
+    if (capped && sentToday >= preference.maxPerDay) {
       tick.skipped += 1;
       continue;
     }
@@ -207,16 +273,10 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
     const delivered: string[] = [];
 
     if (channels.includes("TELEGRAM") && telegramLink) {
-      const buttons = candidate.taskId
-        ? [
-            { text: "Hecho", callback_data: `done:${logId}` },
-            { text: "Posponer 1h", callback_data: `snooze:${logId}` },
-          ]
-        : undefined;
       const ok = await sendTelegramMessage(
         telegramLink.chatId,
         `${candidate.title}\n${candidate.body}`,
-        buttons,
+        noticeButtons(candidate, logId),
       );
       if (ok) delivered.push("TELEGRAM");
     }
@@ -236,7 +296,7 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
       where: { id: logId },
       data: { channels: delivered.join(",") },
     });
-    sentToday += 1;
+    if (capped) sentToday += 1;
     tick.sent += 1;
   }
 }

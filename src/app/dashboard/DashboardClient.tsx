@@ -5,7 +5,7 @@ import { startTransition, useEffect, useOptimistic, useRef, useState, type CSSPr
 import { useRouter } from "next/navigation";
 import { createTask, setDailyCompletionCount, setWeeklyCompletionCount, updateTask } from "@/app/actions/tasks";
 import { setEventDayOutcome } from "@/app/actions/events";
-import { createQuickTask, setQuickTaskCompletion } from "@/app/actions/quick-tasks";
+import { createQuickTask, setQuickTaskCompletion, updateQuickTask } from "@/app/actions/quick-tasks";
 import { signOut } from "@/lib/auth-client";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProgressWidget } from "@/components/board/ProgressWidget";
@@ -91,6 +91,11 @@ export default function DashboardClient({ data: serverData, view }: { data: Dash
     const patch: DashboardPatch | null = isToday ? { kind: "quickAdd", task: { id: `temp-${tempId.current}`, title: task.title, reminderTime: task.reminderTime, dateKey: task.dateKey, startDate: task.dateKey, completed: false, carried: false, todayKey: task.dateKey } } : null;
     return mutate(patch, () => createQuickTask(task), "No pudimos añadir la tarea. Inténtalo de nuevo.");
   }
+  function moveQuickTask(task: QuickTask, dateKey: string) {
+    // Undoing brings it back to this list, so only leaving it can be predicted.
+    const patch: DashboardPatch | null = dateKey === task.dateKey ? null : { kind: "quickMove", taskId: task.id };
+    return mutate(patch, () => updateQuickTask({ taskId: task.id, title: task.title, reminderTime: task.reminderTime, dateKey }), "No pudimos mover la tarea. Inténtalo de nuevo.");
+  }
   function moveBoardItem(item: BoardItem, destination: BoardStatus) {
     if (!item.draggable || item.status === destination) return;
     if (item.type === "QUICK") setQuickCompleted(item.quickTask, destination === "done");
@@ -103,7 +108,7 @@ export default function DashboardClient({ data: serverData, view }: { data: Dash
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
   const navItems = [{ label: "Resumen", href: "/", active: view === "overview" || view === "today", icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: view === "daily", icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: view === "weekly", icon: <IconCalendar className="size-5" /> }, { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> }, { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> }];
   const overview = <KanbanBoard data={data} onCreate={() => setEditor("new")} onEdit={setEditor} onMove={moveBoardItem} onAdjustDaily={(item, count) => setDailyCount(item.task, item.task.todayKey, Math.min(item.target, count))} />;
-  const content = view === "today" ? <TodayView data={data} onCount={setTodayCount} onAdd={addQuickTask} onEditRoutine={setEditor} />
+  const content = view === "today" ? <TodayView data={data} onCount={setTodayCount} onAdd={addQuickTask} onMove={moveQuickTask} onEditRoutine={setEditor} />
     : view === "overview" ? overview
     : view === "daily" ? <DailyLane tasks={daily} quickTasks={data.quickTasks} carryOver={data.quickTaskCarryOver} onQuickToggle={(task) => setQuickCompleted(task, !task.completed)} onToggle={(task) => toggleAtDate(task, task.selectedDateKey, task.completedOnSelectedDate)} onAdjust={(task, count) => setDailyCount(task, task.selectedDateKey, count)} onAdjustDate={setDailyCount} onToggleDate={toggleAtDate} onEdit={setEditor} router={router} clockSnapshots={data.clockSnapshots} />
     : <WeeklyLane tasks={weekly} onAdjust={setWeeklyCount} onEdit={setEditor} router={router} clockSnapshots={data.clockSnapshots} />;

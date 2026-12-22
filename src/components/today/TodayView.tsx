@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { IconCheck, IconPlus } from "@/components/icons";
 import { QuickTaskEditForm } from "@/components/QuickTasksSection";
-import type { DashboardData, DashboardTask } from "@/lib/dashboard-types";
-import { localDateKey } from "@/lib/task-time";
+import type { DashboardData, DashboardTask, QuickTask } from "@/lib/dashboard-types";
+import { addDays, localDateKey } from "@/lib/task-time";
 import { buildToday, nextTapCount, type TodayItem } from "@/lib/today-logic";
 import "./today.css";
 
@@ -15,10 +15,12 @@ type TodayViewProps = {
   data: DashboardData;
   onCount: (item: TodayItem, count: number) => void;
   onAdd: (task: NewQuickTask) => Promise<boolean>;
+  onMove: (task: QuickTask, dateKey: string) => Promise<boolean>;
   onEditRoutine: (task: DashboardTask) => void;
 };
 
-export function TodayView({ data, onCount, onAdd, onEditRoutine }: TodayViewProps) {
+export function TodayView({ data, onCount, onAdd, onMove, onEditRoutine }: TodayViewProps) {
+  const [moved, setMoved] = useState<QuickTask | null>(null);
   const { day, week } = useMemo(() => buildToday(data), [data]);
   const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clockSnapshots[0]?.dateKey;
   // Only what was already done on arrival is tucked away. Anything ticked now stays
@@ -30,7 +32,16 @@ export function TodayView({ data, onCount, onAdd, onEditRoutine }: TodayViewProp
   const tucked = day.filter((item) => item.done && doneOnArrival.has(arrivalKey(item)));
   const doneCount = day.filter((item) => item.done).length;
   const allDone = day.length > 0 && doneCount === day.length;
-  const row = (item: TodayItem) => <TodayRow key={item.key} item={item} onCount={onCount} onEditRoutine={onEditRoutine} />;
+  async function postpone(task: QuickTask) {
+    // Tomorrow counted from now: the page may have been open since yesterday.
+    const today = localDateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (await onMove(task, addDays(today, 1))) setMoved(task);
+  }
+  async function undoPostpone(task: QuickTask) {
+    setMoved(null);
+    if (!(await onMove(task, task.todayKey))) setMoved(task);
+  }
+  const row = (item: TodayItem) => <TodayRow key={item.key} item={item} onCount={onCount} onPostpone={postpone} onEditRoutine={onEditRoutine} />;
 
   return <div className="td">
     <QuickCapture onAdd={onAdd} />
@@ -41,6 +52,10 @@ export function TodayView({ data, onCount, onAdd, onEditRoutine }: TodayViewProp
         {day.length > 0 && <p aria-live="polite">{doneCount} de {day.length} hechas</p>}
       </div>
       {day.length > 0 && <div className="td-progress" aria-hidden="true"><span style={{ transform: `scaleX(${doneCount / day.length})` }} /></div>}
+      <div role="status" className="td-moved">{moved && <>
+        <span>«{moved.title}» pasa a mañana.</span>
+        <button type="button" className="td-link" onClick={() => void undoPostpone(moved)}>Deshacer</button>
+      </>}</div>
       {open.length > 0 && <ul className="td-list">{open.map(row)}</ul>}
       {day.length === 0 && <p className="td-empty">No tienes nada para hoy. Escribe arriba lo primero que quieras hacer.</p>}
       {allDone && <p className="td-empty">Todo hecho por hoy.</p>}
@@ -62,7 +77,7 @@ export function TodayView({ data, onCount, onAdd, onEditRoutine }: TodayViewProp
   </div>;
 }
 
-function TodayRow({ item, onCount, onEditRoutine }: { item: TodayItem; onCount: TodayViewProps["onCount"]; onEditRoutine: TodayViewProps["onEditRoutine"] }) {
+function TodayRow({ item, onCount, onPostpone, onEditRoutine }: { item: TodayItem; onCount: TodayViewProps["onCount"]; onPostpone: (task: QuickTask) => void; onEditRoutine: TodayViewProps["onEditRoutine"] }) {
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLButtonElement>(null);
   const saving = item.id.startsWith("temp-");
@@ -95,6 +110,8 @@ function TodayRow({ item, onCount, onEditRoutine }: { item: TodayItem; onCount: 
       : <button ref={titleRef} type="button" className="td-text" disabled={saving} title="Editar"
         onClick={() => item.kind === "QUICK" ? setEditing(true) : onEditRoutine(item.task)}>{text}</button>}
     {item.time && <time className="td-time" dateTime={item.time}>{item.time}</time>}
+    {item.kind === "QUICK" && !item.done && <button type="button" className="td-postpone" disabled={saving} aria-label={`Pasar ${item.title} a mañana`}
+      onClick={() => onPostpone(item.quickTask)}>Mañana</button>}
     {multi && <span className="td-count">
       {item.count > 0 && !item.done && <button type="button" aria-label={`Quitar una repetición de ${item.title}`} onClick={() => onCount(item, item.count - 1)}>−</button>}
       <span aria-live="polite">{item.count}/{item.target}</span>

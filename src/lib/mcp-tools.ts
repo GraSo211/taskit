@@ -250,9 +250,9 @@ const quickTaskTools = [
   defineTool({
     name: "editar_tarea_rapida",
     title: "Editar una tarea rápida",
-    description: "Cambia el título o la hora de aviso de una tarea rápida.",
+    description: "Cambia el título, la hora de aviso o el día de una tarea rápida. Al cambiarla de día vuelve a quedar pendiente.",
     annotations: UPDATE,
-    input: z.strictObject({ taskId: id("de la tarea rápida"), title: title.optional(), reminderTime: reminderTime.optional() }),
+    input: z.strictObject({ taskId: id("de la tarea rápida"), title: title.optional(), reminderTime: reminderTime.optional(), dateKey: dateKey.optional().describe("Nuevo día, YYYY-MM-DD; hoy o posterior") }),
     run: async ({ taskId, ...changes }) => {
       const task = await ownedTask(taskId, "ONE_OFF", "Tarea rápida no encontrada");
       return updateQuickTask({ taskId, title: task.title, reminderTime: task.reminderTime, ...given(changes) });
@@ -688,6 +688,8 @@ const notificationTools = [
         overdue: z.boolean(),
         weekly: z.boolean(),
         inactivity: z.boolean(),
+        payments: z.boolean().describe("Pagos por vencer: la víspera, el día y al quedar vencidos"),
+        weeklySummary: z.boolean().describe("Resumen de la semana, los domingos"),
       }).partial().describe("Tipos de aviso a activar o desactivar"),
       leadMinutes: z.number().int().min(15).max(10080).describe("Minutos de anticipación"),
       quietStart: time.describe("Inicio del horario silencioso, HH:MM"),

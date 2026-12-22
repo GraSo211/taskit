@@ -3,6 +3,10 @@ import type { PaymentMonthItem, PaymentMonthSummary } from "@/lib/payment-types"
 
 export const PAYMENTS_TIMEZONE = "America/Argentina/Buenos_Aires";
 
+export function formatARS(amount: number): string {
+  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount);
+}
+
 const MONTH_KEY_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 export function isValidMonthKey(value: unknown): value is string {

@@ -51,13 +51,26 @@ export async function updateQuickTask(input: {
   taskId: string;
   title: string;
   reminderTime?: string | null;
+  dateKey?: string;
 }): Promise<{ id: string }> {
   const data = updateQuickTaskSchema.parse(input);
   const { task } = await assertOwnedQuickTask(data.taskId);
-  await prisma.task.update({
-    where: { id: task.id },
-    data: { title: data.title, reminderTime: data.reminderTime || null },
-  });
+  const fields = { title: data.title, reminderTime: data.reminderTime || null };
+  if (data.dateKey === undefined) {
+    await prisma.task.update({ where: { id: task.id }, data: fields });
+  } else {
+    if (data.dateKey < localDateKey(new Date(), task.timezone)) {
+      throw new Error(`Quick task date ${data.dateKey} cannot be in the past`);
+    }
+    // A moved task is pending again, so an old completion must not hide it.
+    await prisma.$transaction([
+      prisma.taskCompletion.deleteMany({ where: { taskId: task.id } }),
+      prisma.task.update({
+        where: { id: task.id },
+        data: { ...fields, startDate: dateKeyToDbDate(data.dateKey) },
+      }),
+    ]);
+  }
   revalidatePath("/");
   revalidatePath("/daily");
   return { id: task.id };

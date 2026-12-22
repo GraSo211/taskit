@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: undefined,
+      icon: "/icons/icon-192.png",
       data: { url },
     }),
   );

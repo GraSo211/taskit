@@ -71,6 +71,7 @@ export type DashboardPatch =
   | { kind: "weekly"; taskId: string; count: number }
   | { kind: "quick"; taskId: string; completed: boolean }
   | { kind: "quickAdd"; task: QuickTask }
+  | { kind: "quickMove"; taskId: string }
   | { kind: "event"; taskId: string; dateKey: string; completed: boolean };
 
 /** Predicts what the server will return, so the screen can change on the tap itself. */
@@ -78,6 +79,8 @@ export function applyDashboardPatch(data: DashboardData, patch: DashboardPatch):
   switch (patch.kind) {
     case "quickAdd":
       return { ...data, quickTasks: [...data.quickTasks, patch.task] };
+    case "quickMove":
+      return { ...data, quickTasks: data.quickTasks.filter((task) => task.id !== patch.taskId) };
     case "quick":
       return {
         ...data,

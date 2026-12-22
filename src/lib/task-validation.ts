@@ -160,6 +160,7 @@ export const updateQuickTaskSchema = z.object({
   taskId: taskIdSchema,
   title: z.string().trim().min(1).max(120),
   reminderTime: quickTaskReminderTimeSchema,
+  dateKey: quickTaskDateKeySchema.optional(),
 });
 
 export const deleteQuickTaskSchema = z.object({ taskId: taskIdSchema });

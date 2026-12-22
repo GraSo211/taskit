@@ -13,7 +13,9 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 + PostgreSQL �
 - Tareas con subtareas, tareas rápidas, rutinas y repeticiones de un paso en el tablero.
 - Proyectos y eventos con borrado lógico e historial consultable.
 - Pagos mensuales con cuotas editables.
-- Avisos por push web y Telegram (ver más abajo).
+- Avisos por push web y Telegram: tareas, pagos por vencer y resumen de los domingos (ver más abajo).
+- Captura desde Telegram: escribe «comprar pan mañana 18:00» al bot, o `/hoy` para ver y marcar la lista.
+- Instalable en el móvil (`src/app/manifest.ts`).
 
 ## Metadatos y vista previa al compartir
 
@@ -69,7 +71,7 @@ npx web-push generate-vapid-keys   # NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVAT
 openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
 ```
 
-- **Push**: el usuario activa el permiso desde *Ajustes → Notificaciones*. El service worker está en `public/sw.js`. iOS exige instalar la web como PWA, y todavía no hay manifest/iconos.
+- **Push**: el usuario activa el permiso desde *Ajustes → Notificaciones*. El service worker está en `public/sw.js`. En iPhone y iPad hay que añadir antes la web a la pantalla de inicio (iOS 16.4 o posterior).
 - **Telegram**: crea el bot con BotFather, define `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME`, y registra el webhook:
 
   ```bash
@@ -80,4 +82,8 @@ openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
 
 - **Scheduler**: llama cada 5–10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET` (el workflow `.github/workflows/notify-tick.yml` lo hace cada 10 minutos si defines los secrets `APP_URL` y `CRON_SECRET` en el repo; también sirve un cron externo). Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
 
-El motor de reglas es puro y está en `src/lib/notification-logic.ts` (tests en `tests/notification-logic.test.ts`); el envío y la deduplicación viven en `src/lib/notification-worker.ts`.
+- **Pagos**: un aviso a las 10:00 (hora de Buenos Aires) el día antes, el mismo día y al vencer. Solo para pagos con día de vencimiento.
+- **Resumen semanal**: los domingos a las 19:00 en tu zona horaria. Ni los pagos ni el resumen cuentan para el máximo diario.
+- **Mensajes al bot**: `src/lib/telegram-bot.ts` responde y `src/lib/quick-capture.ts` interpreta el día y la hora, que solo se buscan al principio o al final del texto.
+
+Las reglas son puras y están en `src/lib/notification-logic.ts` y `src/lib/notification-digests.ts`; el envío y la deduplicación viven en `src/lib/notification-worker.ts`.

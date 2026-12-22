@@ -161,6 +161,7 @@ export function QuickTaskEditForm({ task, onClose }: { task: QuickTask; onClose:
   const router = useRouter();
   const [title, setTitle] = useState(task.title);
   const [time, setTime] = useState(task.reminderTime || "");
+  const [date, setDate] = useState(task.startDate);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -186,7 +187,7 @@ export function QuickTaskEditForm({ task, onClose }: { task: QuickTask; onClose:
     event.preventDefault();
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
-    void run(() => updateQuickTask({ taskId: task.id, title: cleanTitle, reminderTime: time || null }), "No pudimos guardar los cambios. Inténtalo de nuevo.");
+    void run(() => updateQuickTask({ taskId: task.id, title: cleanTitle, reminderTime: time || null, ...(date && date !== task.startDate ? { dateKey: date } : {}) }), "No pudimos guardar los cambios. Inténtalo de nuevo.");
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
@@ -205,6 +206,10 @@ export function QuickTaskEditForm({ task, onClose }: { task: QuickTask; onClose:
       <label className="text-xs font-medium text-[color:var(--text-secondary)]">
         Hora <span className="text-[color:var(--text-muted)]">(opcional)</span>
         <input type="time" value={time} onChange={(event) => setTime(event.target.value)} disabled={busy} className="ui-field mt-1 w-full min-w-0" />
+      </label>
+      <label className="text-xs font-medium text-[color:var(--text-secondary)]">
+        Día
+        <input type="date" value={date} min={date === task.startDate ? undefined : task.todayKey} onChange={(event) => setDate(event.target.value)} disabled={busy} required className="ui-field mt-1 w-full min-w-0" />
       </label>
       {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}
       <div className="flex flex-wrap gap-2">

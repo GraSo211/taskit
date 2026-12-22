@@ -246,6 +246,8 @@ enum NotificationType {
   OVERDUE_DIGEST
   WEEKLY
   INACTIVITY
+  PAYMENT_DUE
+  WEEKLY_SUMMARY
 }
 
 model NotificationPreference {
@@ -259,6 +261,8 @@ model NotificationPreference {
   overdue         Boolean  @default(true)
   weekly          Boolean  @default(true)
   inactivity      Boolean  @default(true)
+  payments        Boolean  @default(true)
+  weeklySummary   Boolean  @default(true)
   leadMinutes     Int      @default(120)
   quietStart      String   @default("23:00")
   quietEnd        String   @default("07:00")

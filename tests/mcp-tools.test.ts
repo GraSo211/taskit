@@ -124,12 +124,12 @@ describe("partial updates", () => {
   it("changes a single notification type", async () => {
     mocks.prefFindUnique.mockResolvedValue({
       timezone: TZ, pushEnabled: true, telegramEnabled: false, dailyDue: true, upcoming: true, overdue: false, weekly: true,
-      inactivity: true, leadMinutes: 60, quietStart: "22:00", quietEnd: "08:00", maxPerDay: 4, inactivityDays: 5,
+      inactivity: true, payments: true, weeklySummary: true, leadMinutes: 60, quietStart: "22:00", quietEnd: "08:00", maxPerDay: 4, inactivityDays: 5,
     });
     await call("configurar_notificaciones", { types: { weekly: false } });
     expect(mocks.prefUpsert.mock.calls[0][0].update).toEqual({
       timezone: TZ, pushEnabled: true, telegramEnabled: false, dailyDue: true, upcoming: true, overdue: false, weekly: false,
-      inactivity: true, leadMinutes: 60, quietStart: "22:00", quietEnd: "08:00", maxPerDay: 4, inactivityDays: 5,
+      inactivity: true, payments: true, weeklySummary: true, leadMinutes: 60, quietStart: "22:00", quietEnd: "08:00", maxPerDay: 4, inactivityDays: 5,
     });
   });
 });

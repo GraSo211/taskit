@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore, useState, type FormEvent } from "react";
+import { useEffect, useSyncExternalStore, useState, type FormEvent } from "react";
 import {
   createTelegramLink,
-  removePushSubscriptions,
+  removePushSubscription,
   saveNotificationPreferences,
   savePushSubscription,
   unlinkTelegram,
@@ -19,7 +19,9 @@ import {
 } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import {
+  getDevicePushEndpoint,
   isPushSupported,
+  needsInstallForPush,
   subscribeToPush,
   unsubscribeFromPush,
 } from "@/lib/push-client";
@@ -57,6 +59,16 @@ const notificationTypes = [
     key: "inactivity",
     label: "Tarea diaria abandonada",
     description: "Te avisamos si pasan varios días sin completar una tarea diaria.",
+  },
+  {
+    key: "payments",
+    label: "Pagos por vencer",
+    description: "El día antes, el mismo día y si se pasa la fecha. Solo para pagos con día de vencimiento.",
+  },
+  {
+    key: "weeklySummary",
+    label: "Resumen de la semana",
+    description: "Los domingos por la tarde: lo cumplido, lo que se atascó y los pagos que vienen.",
   },
 ] as const;
 
@@ -98,6 +110,18 @@ export default function NotificationSettings({
     () => isPushSupported(),
     () => false,
   );
+  const installFirst = useSyncExternalStore(
+    emptySubscribe,
+    () => needsInstallForPush(),
+    () => false,
+  );
+  // The saved count covers every device; the button is only about this one.
+  const [deviceEndpoint, setDeviceEndpoint] = useState<string | null>(null);
+  useEffect(() => {
+    getDevicePushEndpoint().then(setDeviceEndpoint, () => undefined);
+  }, []);
+  // The server may have dropped it since (expired, or removed from Claude).
+  const subscribedHere = deviceEndpoint !== null && settings.pushSubscriptions > 0;
   const browserTimezone = useSyncExternalStore(
     emptySubscribe,
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || "",
@@ -141,14 +165,16 @@ export default function NotificationSettings({
     setMessage("");
     setError("");
     try {
-      if (settings.pushSubscriptions > 0) {
+      if (deviceEndpoint && subscribedHere) {
         await unsubscribeFromPush();
-        await removePushSubscriptions();
-        updateSettings({ pushSubscriptions: 0, pushEnabled: false });
-        setMessage("Se han desactivado las suscripciones push guardadas.");
+        await removePushSubscription({ endpoint: deviceEndpoint });
+        setDeviceEndpoint(null);
+        updateSettings({ pushSubscriptions: Math.max(0, settings.pushSubscriptions - 1) });
+        setMessage("Este dispositivo ya no recibirá avisos.");
       } else {
         const subscription = await subscribeToPush();
         await savePushSubscription(subscription);
+        setDeviceEndpoint(subscription.endpoint);
         updateSettings({
           pushSubscriptions: settings.pushSubscriptions + 1,
           pushEnabled: true,
@@ -242,15 +268,17 @@ export default function NotificationSettings({
                 >
                   {channelBusy === "push"
                     ? "Actualizando…"
-                    : settings.pushSubscriptions > 0
+                    : subscribedHere
                       ? "Desactivar avisos en este dispositivo"
                       : "Activar notificaciones"}
                 </button>
                 <p id="push-support-note" className="max-w-md text-xs leading-5 text-[color:var(--text-muted)] sm:text-right">
-                  {!pushSupported
+                  {installFirst
+                    ? "En iPhone y iPad primero hay que instalar Taskit: en Safari toca Compartir, «Añadir a pantalla de inicio», y activa los avisos desde ahí."
+                    : !pushSupported
                     ? "Este navegador no admite notificaciones push. Prueba con otro navegador o dispositivo."
-                    : settings.pushSubscriptions > 0
-                      ? "Esto elimina tus suscripciones push guardadas; no cambia el permiso del navegador."
+                    : subscribedHere
+                      ? "Solo afecta a este dispositivo; no cambia el permiso del navegador."
                       : "El navegador te pedirá permiso para mostrar avisos."}
                 </p>
               </div>
@@ -356,6 +384,7 @@ export default function NotificationSettings({
             <label htmlFor="max-per-day" className="ui-label">
               Máximo de avisos al día
               <input id="max-per-day" type="number" min={1} max={20} step={1} required className="ui-field mt-2" value={settings.maxPerDay} onChange={(event) => updateSettings({ maxPerDay: Number(event.target.value) })} />
+              <span className="mt-2 block text-xs font-normal normal-case tracking-normal text-[color:var(--text-muted)]">Los pagos y el resumen semanal no cuentan.</span>
             </label>
             <label htmlFor="inactivity-days" className="ui-label">
               Días de inactividad
@@ -400,7 +429,7 @@ export default function NotificationSettings({
               <li key={entry.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-[color:var(--text-primary)]">{entry.title}</span>
-                  <span className="mt-1 block text-xs leading-5 text-[color:var(--text-muted)]">{entry.body}</span>
+                  <span className="mt-1 block whitespace-pre-line text-xs leading-5 text-[color:var(--text-muted)]">{entry.body}</span>
                 </span>
                 <time
                   dateTime={entry.sentAt}
