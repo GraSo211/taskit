@@ -1,0 +1,86 @@
+import type { SubtaskTreeNode } from "./subtask-logic";
+import type { PaymentPendingSummary } from "./payment-types";
+import type { Progress } from "./task-logic";
+
+export type TaskHistory = {
+  daily?: { startDate: string; endDate: string; points: Array<{ dateKey: string; completed: boolean; scheduled: boolean; count: number }> };
+  weekly?: { weekStart: string; weekEnd: string; completed: number; target: number };
+};
+
+export type QuickTask = {
+  id: string;
+  title: string;
+  reminderTime: string | null;
+  dateKey: string;
+  startDate: string;
+  completed: boolean;
+  carried: boolean;
+  todayKey: string;
+};
+
+export type DashboardTask = {
+  id: string;
+  type: "ROUTINE";
+  title: string;
+  description: string | null;
+  frequency: "DAILY" | "WEEKLY";
+  targetCount: number;
+  scheduledWeekdays: number[];
+  reminderTime: string | null;
+  timezone: string;
+  startDate: string;
+  todayKey: string;
+  completedToday: boolean;
+  selectedDateKey: string;
+  completedOnSelectedDate: boolean;
+  completedCountOnSelectedDate: number;
+  canCompleteSelectedDate: boolean;
+  scheduledOnSelectedDate: boolean;
+  selectedWeekStart: string;
+  completedInSelectedWeek: number;
+  canEditSelectedWeek: boolean;
+  progress: { daily: Progress; weekly: Progress };
+  history?: TaskHistory;
+};
+
+export type DashboardProject = {
+  id: string;
+  title: string;
+  description: string | null;
+  type: "PROJECT";
+  frequency: null;
+  startDate: string;
+  completed: boolean;
+  subtasks: SubtaskTreeNode[];
+  progress: Progress;
+};
+
+export type DashboardEvent = {
+  id: string;
+  title: string;
+  description: string | null;
+  type: "EVENT";
+  mode: "MANUAL" | "AUTOMATIC";
+  duration: number;
+  failurePolicy: "STOP" | "CONTINUE";
+  timezone: string;
+  startDate: string;
+  todayKey: string;
+  days: Array<{
+    dateKey: string;
+    status: "PENDING" | "UPCOMING" | "COMPLETED" | "FAILED" | "BLOCKED";
+    outcome: "COMPLETED" | "FAILED" | null;
+  }>;
+};
+
+export type DashboardData = {
+  user: { name: string; email: string };
+  clockSnapshots: Array<{ timezone: string; dateKey: string }>;
+  progress: { daily: Progress; weekly: Progress };
+  tasks: DashboardTask[];
+  projects: DashboardProject[];
+  events: DashboardEvent[];
+  quickTasks: QuickTask[];
+  quickTaskCarryOver: boolean;
+  payments: PaymentPendingSummary;
+};

@@ -10,6 +10,8 @@ type DashboardShellProps = {
   heading?: string;
   description?: string;
   createLabel?: string;
+  /** The page has its own primary action, so this one steps back. */
+  quietCreate?: boolean;
   onCreate?: () => void;
   onSignOut?: () => void;
 };
@@ -17,11 +19,12 @@ type DashboardShellProps = {
 export function DashboardShell({
   children,
   navItems,
-  greeting = "Buenos días",
+  greeting = "Hola",
   userName = "",
   heading = "Un paso cada día",
   description = "Pequeñas acciones, repetidas con calma, construyen la vida que quieres.",
   createLabel = "Nueva tarea",
+  quietCreate = false,
   onCreate,
   onSignOut,
 }: DashboardShellProps) {
@@ -38,7 +41,7 @@ export function DashboardShell({
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">
         <div className="dashboard-content mx-auto w-full px-6 py-7 sm:px-8 sm:py-9 xl:px-10">
           <header className="dashboard-page-header ui-enter">
-            <div className="dashboard-heading flex flex-wrap items-end justify-between gap-6">
+            <div className={`dashboard-heading ${quietCreate ? "dashboard-heading-quiet" : ""} flex flex-wrap items-end justify-between gap-6`}>
               <div className="min-w-0">
                 <p className="dashboard-greeting">
                   {greeting}, {userName}
@@ -52,7 +55,7 @@ export function DashboardShell({
                 <button
                   type="button"
                   onClick={onCreate}
-                  className="iris-button dashboard-create"
+                  className={quietCreate ? "ui-button-ghost" : "iris-button dashboard-create"}
                 >
                   + {createLabel}
                 </button>

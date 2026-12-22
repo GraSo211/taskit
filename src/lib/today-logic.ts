@@ -1,0 +1,140 @@
+import type { DashboardData, DashboardTask, QuickTask } from "./dashboard-types";
+import { aggregateProgress, calculateWeeklyProgress } from "./task-logic";
+
+type TodayItemBase = {
+  key: string;
+  id: string;
+  title: string;
+  note: string | null;
+  time: string | null;
+  count: number;
+  target: number;
+  done: boolean;
+};
+
+export type TodayItem = TodayItemBase & (
+  | { kind: "QUICK"; quickTask: QuickTask }
+  | { kind: "DAILY"; task: DashboardTask }
+  | { kind: "WEEKLY"; task: DashboardTask }
+  | { kind: "EVENT"; dateKey: string }
+);
+
+/** Everything that can be ticked off today in one tap; projects are not, so they stay out. */
+export function buildToday(data: DashboardData): { day: TodayItem[]; week: TodayItem[] } {
+  const day: TodayItem[] = [];
+  const week: TodayItem[] = [];
+
+  for (const task of data.quickTasks) {
+    day.push({
+      kind: "QUICK", key: `quick-${task.id}`, id: task.id, title: task.title,
+      note: task.carried ? "Pendiente de antes" : null, time: task.reminderTime,
+      count: task.completed ? 1 : 0, target: 1, done: task.completed, quickTask: task,
+    });
+  }
+
+  for (const task of data.tasks) {
+    const weekly = task.frequency === "WEEKLY";
+    const count = weekly ? task.completedInSelectedWeek : task.completedCountOnSelectedDate;
+    if (!weekly && !task.scheduledOnSelectedDate && count === 0) continue;
+    const target = Math.max(1, task.targetCount);
+    (weekly ? week : day).push({
+      kind: task.frequency, key: `${weekly ? "weekly" : "daily"}-${task.id}`, id: task.id, title: task.title,
+      note: task.description, time: task.reminderTime, count, target, done: count >= target, task,
+    });
+  }
+
+  for (const event of data.events) {
+    if (event.mode !== "MANUAL") continue;
+    const index = event.days.findIndex((item) => item.dateKey === event.todayKey);
+    const today = event.days[index];
+    if (!today || (today.status !== "PENDING" && today.status !== "COMPLETED")) continue;
+    const done = today.status === "COMPLETED";
+    day.push({
+      kind: "EVENT", key: `event-${event.id}`, id: event.id, title: event.title,
+      note: `Día ${index + 1} de ${event.duration}`, time: null,
+      count: done ? 1 : 0, target: 1, done, dateKey: event.todayKey,
+    });
+  }
+
+  // Array.sort is stable, so untimed items keep their original order at the end.
+  day.sort((left, right) => (left.time ?? "99").localeCompare(right.time ?? "99"));
+  return { day, week };
+}
+
+/** One tap adds a repetition; once the target is met it takes one back. */
+export function nextTapCount(count: number, target: number): number {
+  return count >= target ? Math.max(0, count - 1) : count + 1;
+}
+
+export type DashboardPatch =
+  | { kind: "daily"; taskId: string; dateKey: string; count: number }
+  | { kind: "weekly"; taskId: string; count: number }
+  | { kind: "quick"; taskId: string; completed: boolean }
+  | { kind: "quickAdd"; task: QuickTask }
+  | { kind: "event"; taskId: string; dateKey: string; completed: boolean };
+
+/** Predicts what the server will return, so the screen can change on the tap itself. */
+export function applyDashboardPatch(data: DashboardData, patch: DashboardPatch): DashboardData {
+  switch (patch.kind) {
+    case "quickAdd":
+      return { ...data, quickTasks: [...data.quickTasks, patch.task] };
+    case "quick":
+      return {
+        ...data,
+        quickTasks: data.quickTasks.map((task) => task.id === patch.taskId ? { ...task, completed: patch.completed } : task),
+      };
+    case "event":
+      return {
+        ...data,
+        events: data.events.map((event) => event.id !== patch.taskId ? event : {
+          ...event,
+          days: event.days.map((day) => day.dateKey !== patch.dateKey ? day : patch.completed
+            ? { ...day, status: "COMPLETED" as const, outcome: "COMPLETED" as const }
+            : { ...day, status: "PENDING" as const, outcome: null }),
+        }),
+      };
+    case "daily":
+      return withTasks(data, patch.taskId, (task) => patchDaily(task, patch.dateKey, patch.count));
+    case "weekly":
+      return withTasks(data, patch.taskId, (task) => ({
+        ...task,
+        completedInSelectedWeek: patch.count,
+        progress: { ...task.progress, weekly: calculateWeeklyProgress(patch.count, task.targetCount) },
+        history: task.history?.weekly
+          ? { ...task.history, weekly: { ...task.history.weekly, completed: patch.count } }
+          : task.history,
+      }));
+  }
+}
+
+function patchDaily(task: DashboardTask, dateKey: string, count: number): DashboardTask {
+  const completed = count >= task.targetCount;
+  const daily = task.history?.daily;
+  const next: DashboardTask = {
+    ...task,
+    completedToday: dateKey === task.todayKey ? completed : task.completedToday,
+    history: daily ? {
+      ...task.history,
+      daily: { ...daily, points: daily.points.map((point) => point.dateKey === dateKey ? { ...point, count, completed } : point) },
+    } : task.history,
+  };
+  if (dateKey !== task.selectedDateKey) return next;
+  return {
+    ...next,
+    completedOnSelectedDate: completed,
+    completedCountOnSelectedDate: count,
+    progress: { ...task.progress, daily: calculateWeeklyProgress(count, task.targetCount) },
+  };
+}
+
+function withTasks(data: DashboardData, taskId: string, update: (task: DashboardTask) => DashboardTask): DashboardData {
+  const tasks = data.tasks.map((task) => task.id === taskId ? update(task) : task);
+  return {
+    ...data,
+    tasks,
+    progress: {
+      daily: aggregateProgress(tasks.filter((task) => task.frequency === "DAILY").map((task) => task.progress.daily)),
+      weekly: aggregateProgress(tasks.filter((task) => task.frequency === "WEEKLY").map((task) => task.progress.weekly)),
+    },
+  };
+}

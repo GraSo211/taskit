@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { NavItem } from "./types";
 import { BrandMark } from "./BrandMark";
 import { IconCalendar, IconMenu } from "./icons";
 
 const navigationLabels: Record<string, string> = {
-  "/": "Inicio",
-  "/routines": "Rutinas",
-  "/daily": "Día",
-  "/weekly": "Semanal",
-  "/history": "Histórico",
+  "/": "Hoy",
 };
+
+// The places used every day; the rest stays one tap further, under "Más".
+const tabHrefs = ["/", "/daily", "/projects", "/pagos"];
 
 type AppNavigationProps = {
   items: NavItem[];
@@ -36,7 +35,7 @@ export function AppNavigation({
           icon: <IconCalendar className="size-5" />,
         },
       ];
-  const settingsNavigation = navigation.some((item) => item.href === "/settings/notifications")
+  const settingsNavigation: NavItem[] = navigation.some((item) => item.href === "/settings/notifications")
     ? navigation
     : [
         ...navigation,
@@ -46,7 +45,14 @@ export function AppNavigation({
           icon: <SettingsIcon />,
         },
       ];
+  const tabs = tabHrefs.flatMap((href) => settingsNavigation.filter((item) => item.href === href));
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const mobileNavRef = useRef<HTMLDetailsElement>(null);
+
+  // Following a link to the current page does not remount this, so close by hand.
+  function closeDrawer() {
+    if (mobileNavRef.current) mobileNavRef.current.open = false;
+  }
 
   function handleMobileKeyDown(event: KeyboardEvent<HTMLDetailsElement>) {
     if (event.key === "Escape" && mobileNavRef.current?.open) {
@@ -116,6 +122,7 @@ export function AppNavigation({
       <details
         ref={mobileNavRef}
         onKeyDown={handleMobileKeyDown}
+        onToggle={(event) => setDrawerOpen(event.currentTarget.open)}
         className="mobile-navigation lg:hidden"
       >
         <summary aria-label="Abrir navegación" className="mobile-nav-summary">
@@ -128,13 +135,10 @@ export function AppNavigation({
             </span>
             <span className="brand-word">Taskit</span>
           </span>
-          <span className="mobile-menu-button" aria-hidden="true">
-            <IconMenu className="size-5" />
-          </span>
         </summary>
         <div className="mobile-nav-drawer">
           <p className="ui-label mobile-drawer-label">Espacio</p>
-          <NavLinks items={settingsNavigation} />
+          <NavLinks items={settingsNavigation} onNavigate={closeDrawer} />
           {profile?.name && (
             <p className="mobile-profile-name">{profile.name}</p>
           )}
@@ -148,17 +152,35 @@ export function AppNavigation({
           </button>
         </div>
       </details>
+
+      <nav className="tab-bar lg:hidden" aria-label="Accesos rápidos">
+        {tabs.map((item) => (
+          <Link key={item.href} href={item.href} onClick={closeDrawer} aria-current={item.active && !drawerOpen ? "page" : undefined}>
+            <span aria-hidden="true">{item.icon}</span>
+            {navigationLabels[item.href] ?? item.label}
+          </Link>
+        ))}
+        <button
+          type="button"
+          aria-expanded={drawerOpen}
+          onClick={() => { if (mobileNavRef.current) mobileNavRef.current.open = !drawerOpen; }}
+        >
+          <span aria-hidden="true"><IconMenu className="size-5" /></span>
+          Más
+        </button>
+      </nav>
     </>
   );
 }
 
-function NavLinks({ items }: { items: NavItem[] }) {
+function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
   return (
     <nav className="nav-links" aria-label="Navegación principal">
       {items.map((item) => (
         <Link
           key={item.label}
           href={item.href}
+          onClick={onNavigate}
           aria-current={item.active ? "page" : undefined}
           className="nav-link"
         >
