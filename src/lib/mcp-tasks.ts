@@ -126,17 +126,28 @@ export async function completeAllToday(userId: string, now = new Date()) {
   return { completed: completed.length, tasks: completed };
 }
 
-export async function createTodayQuickTask(
+/** The user's configured time zone, or else the one of their latest task. */
+export async function getUserTimezone(userId: string) {
+  const preference = await prisma.notificationPreference.findUnique({ where: { userId }, select: { timezone: true } });
+  if (preference) return normalizeTimezone(preference.timezone);
+  const lastTask = await prisma.task.findFirst({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    select: { timezone: true },
+  });
+  return normalizeTimezone(lastTask?.timezone ?? "UTC");
+}
+
+export async function createQuickTaskFor(
   userId: string,
-  input: { title: unknown; reminderTime?: unknown },
+  input: { title: unknown; reminderTime?: unknown; dateKey?: string },
   now = new Date(),
 ) {
-  const preference = await prisma.notificationPreference.findUnique({ where: { userId }, select: { timezone: true } });
-  const timezone = normalizeTimezone(preference?.timezone ?? "UTC");
+  const timezone = await getUserTimezone(userId);
   const data = createQuickTaskSchema.parse({
     title: input.title,
     reminderTime: input.reminderTime ?? null,
-    dateKey: localDateKey(now, timezone),
+    dateKey: input.dateKey ?? localDateKey(now, timezone),
     timezone,
   });
   const task = await prisma.task.create({

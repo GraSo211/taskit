@@ -1,0 +1,186 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  taskFindFirst: vi.fn(),
+  taskCreate: vi.fn(),
+  taskUpdate: vi.fn(),
+  paymentFindFirst: vi.fn(),
+  paymentUpdate: vi.fn(),
+  categoryFindFirst: vi.fn(),
+  prefFindUnique: vi.fn(),
+  prefUpsert: vi.fn(),
+  taskFindMany: vi.fn(),
+  completionUpsert: vi.fn(),
+  userFindUnique: vi.fn(),
+  logUpdateMany: vi.fn(),
+}));
+
+vi.mock("next/headers", () => ({ headers: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    task: { findFirst: mocks.taskFindFirst, create: mocks.taskCreate, update: mocks.taskUpdate, findMany: mocks.taskFindMany },
+    taskCompletion: { findMany: vi.fn(async () => []), upsert: mocks.completionUpsert },
+    user: { findUnique: mocks.userFindUnique },
+    payment: { findFirst: mocks.paymentFindFirst, update: mocks.paymentUpdate },
+    paymentCategory: { findFirst: mocks.categoryFindFirst },
+    notificationPreference: { findUnique: mocks.prefFindUnique, upsert: mocks.prefUpsert },
+    notificationLog: { findMany: vi.fn(async () => []), updateMany: mocks.logUpdateMany },
+    telegramLink: { findUnique: vi.fn(async () => null) },
+    pushSubscription: { count: vi.fn(async () => 0) },
+  },
+}));
+
+const { handleMcpMessage } = await import("../src/lib/mcp-server");
+const { MCP_TOOLS } = await import("../src/lib/mcp-tools");
+const { ALLOWED_APPLICATION_EMAIL, getCurrentUser } = await import("../src/lib/dal");
+const { addDays, localDateKey } = await import("../src/lib/task-time");
+const { runAsUser } = await import("../src/lib/request-user");
+
+const USER = { id: "u1", name: "U", email: ALLOWED_APPLICATION_EMAIL, image: null };
+const TZ = "America/Montevideo";
+const day = (key: string) => new Date(`${key}T00:00:00Z`);
+
+async function call(name: string, args: unknown = {}) {
+  const reply = await runAsUser(USER, () =>
+    handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, MCP_TOOLS));
+  return reply?.result as { isError: boolean; content: [{ text: string }] };
+}
+
+const routine = {
+  id: "r1", userId: "u1", type: "ROUTINE", frequency: "DAILY", targetCount: 3, scheduledWeekdays: [1, 3],
+  title: "Agua", description: "Dos litros", reminderTime: "08:00", timezone: TZ, startDate: day("2026-01-05"),
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.getSession.mockResolvedValue(null);
+});
+
+describe("runAsUser", () => {
+  it("replaces the browser session only inside the call", async () => {
+    expect(await runAsUser(USER, getCurrentUser)).toEqual(USER);
+    expect(await getCurrentUser()).toBeNull();
+  });
+
+  it("still applies the allowlist", async () => {
+    expect(await runAsUser({ ...USER, email: "otra@example.com" }, getCurrentUser)).toBeNull();
+  });
+});
+
+describe("tool definitions", () => {
+  it("have unique names and plain object schemas", async () => {
+    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/list" }, MCP_TOOLS);
+    const { tools } = reply?.result as { tools: Array<{ name: string; inputSchema: Record<string, unknown> }> };
+    expect(new Set(tools.map((tool) => tool.name)).size).toBe(tools.length);
+    for (const { inputSchema } of tools) {
+      expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
+      expect(inputSchema).not.toHaveProperty("anyOf");
+    }
+  });
+});
+
+describe("partial updates", () => {
+  it("keeps the omitted fields of a routine and clears the null ones", async () => {
+    mocks.taskFindFirst.mockResolvedValue(routine);
+    expect(await call("editar_rutina", { taskId: "r1", title: "Tomar agua", reminderTime: null })).toMatchObject({ isError: false });
+    expect(mocks.taskUpdate).toHaveBeenCalledWith({
+      where: { id: "r1" },
+      data: {
+        type: "ROUTINE", title: "Tomar agua", description: "Dos litros", frequency: "DAILY", targetCount: 3,
+        scheduledWeekdays: [1, 3], reminderTime: null, timezone: TZ, startDate: day("2026-01-05"),
+      },
+    });
+  });
+
+  it.each([["editar_rutina", "PROJECT"], ["editar_proyecto", "ROUTINE"], ["editar_evento", "ROUTINE"], ["editar_tarea_rapida", "ROUTINE"]])(
+    "%s refuses a %s instead of converting it", async (name, type) => {
+      mocks.taskFindFirst.mockResolvedValue({ ...routine, type });
+      expect(await call(name, { taskId: "r1", title: "X" })).toMatchObject({ isError: true });
+      expect(mocks.taskUpdate).not.toHaveBeenCalled();
+    });
+
+  it("keeps the reminder of a quick task when renaming it", async () => {
+    mocks.taskFindFirst.mockResolvedValue({ ...routine, type: "ONE_OFF" });
+    await call("editar_tarea_rapida", { taskId: "r1", title: "Llamar" });
+    expect(mocks.taskUpdate).toHaveBeenCalledWith({ where: { id: "r1" }, data: { title: "Llamar", reminderTime: "08:00" } });
+  });
+
+  it("drops the installment count when a payment stops being in installments", async () => {
+    mocks.categoryFindFirst.mockResolvedValue({ id: "c1" });
+    mocks.paymentFindFirst.mockResolvedValue({
+      id: "p1", title: "Heladera", note: "Visa", categoryId: "c1", kind: "INSTALLMENTS", amount: 500, dueDay: 10,
+      startMonth: "2026-10", installmentsTotal: 6,
+    });
+    await call("editar_pago", { paymentId: "p1", amount: 700 });
+    expect(mocks.paymentUpdate.mock.calls[0][0].data).toMatchObject({ note: "Visa", dueDay: 10, amount: 700, installmentsTotal: 6 });
+    await call("editar_pago", { paymentId: "p1", kind: "MONTHLY" });
+    expect(mocks.paymentUpdate.mock.calls[1][0].data).toMatchObject({ kind: "MONTHLY", installmentsTotal: null });
+  });
+
+  it("changes a single notification type", async () => {
+    mocks.prefFindUnique.mockResolvedValue({
+      timezone: TZ, pushEnabled: true, telegramEnabled: false, dailyDue: true, upcoming: true, overdue: false, weekly: true,
+      inactivity: true, leadMinutes: 60, quietStart: "22:00", quietEnd: "08:00", maxPerDay: 4, inactivityDays: 5,
+    });
+    await call("configurar_notificaciones", { types: { weekly: false } });
+    expect(mocks.prefUpsert.mock.calls[0][0].update).toEqual({
+      timezone: TZ, pushEnabled: true, telegramEnabled: false, dailyDue: true, upcoming: true, overdue: false, weekly: false,
+      inactivity: true, leadMinutes: 60, quietStart: "22:00", quietEnd: "08:00", maxPerDay: 4, inactivityDays: 5,
+    });
+  });
+});
+
+it("creates routines in the user's time zone", async () => {
+  mocks.prefFindUnique.mockResolvedValue({ timezone: TZ });
+  mocks.taskCreate.mockResolvedValue({ id: "r2" });
+  await call("crear_rutina", { title: "Leer", frequency: "DAILY" });
+  expect(mocks.taskCreate.mock.calls[0][0].data).toMatchObject({ userId: "u1", timezone: TZ, targetCount: 1, scheduledWeekdays: [] });
+});
+
+it("rejects a null count instead of treating it as zero", async () => {
+  expect(await call("registrar_repeticiones", { taskId: "r1", count: null })).toMatchObject({ isError: true });
+  expect(mocks.taskFindFirst).not.toHaveBeenCalled();
+});
+
+describe("marcar_tarea on quick tasks", () => {
+  const today = localDateKey(new Date(), TZ);
+  function quickTask(startKey: string, carryOver = false) {
+    const task = { ...routine, id: "q1", type: "ONE_OFF", frequency: null, startDate: day(startKey), createdAt: day(startKey) };
+    mocks.taskFindFirst.mockResolvedValue(task);
+    mocks.taskFindMany.mockResolvedValue([task]);
+    mocks.userFindUnique.mockResolvedValue({ quickTaskCarryOver: carryOver });
+  }
+
+  it.each([3, -3])("refuses to complete today a task from %i days away", async (offset) => {
+    const ownDay = addDays(today, offset);
+    quickTask(ownDay);
+    const result = await call("marcar_tarea", { taskId: "q1" });
+    expect(result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining(ownDay) }] });
+    expect(mocks.completionUpsert).not.toHaveBeenCalled();
+  });
+
+  it("completes a carried task today", async () => {
+    quickTask(addDays(today, -3), true);
+    expect(await call("marcar_tarea", { taskId: "q1" })).toMatchObject({ isError: false });
+    expect(mocks.completionUpsert.mock.calls[0][0].create.date).toEqual(day(today));
+  });
+
+  it("completes a past task on its own day only", async () => {
+    const ownDay = addDays(today, -3);
+    quickTask(ownDay);
+    expect(await call("marcar_tarea", { taskId: "q1", dateKey: addDays(today, -2) })).toMatchObject({ isError: true });
+    expect(await call("marcar_tarea", { taskId: "q1", dateKey: ownDay })).toMatchObject({ isError: false });
+    expect(mocks.completionUpsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("snoozes only the user's own notifications", async () => {
+  mocks.logUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+  expect(await call("posponer_aviso", { notificationId: "n1" })).toMatchObject({ isError: false });
+  expect(mocks.logUpdateMany.mock.calls[0][0].where).toEqual({ id: "n1", userId: "u1" });
+  expect(await call("posponer_aviso", { notificationId: "n2" })).toMatchObject({ isError: true });
+});

@@ -1,78 +1,85 @@
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
-import { handleMcpMessage, MCP_TOOLS, type ToolHandlers } from "../src/lib/mcp-server";
+import { defineTool, handleMcpMessage, type McpTool } from "../src/lib/mcp-server";
 
-function handlers(overrides: Partial<ToolHandlers> = {}): ToolHandlers {
-  return {
-    listTodayTasks: vi.fn(async () => [{ id: "t1", title: "Leer", done: false }]),
-    setTaskDone: vi.fn(async (taskId, done) => ({ id: taskId, done })),
-    completeAllToday: vi.fn(async () => ({ completed: 2 })),
-    createQuickTask: vi.fn(async (title) => ({ id: "q1", title })),
-    ...overrides,
-  };
+function tool(run: (args: { taskId: string; done: boolean }) => Promise<unknown> = async (args) => args): McpTool {
+  return defineTool({
+    name: "marcar",
+    title: "Marcar",
+    description: "Marca una tarea",
+    annotations: { idempotentHint: true },
+    input: z.strictObject({ taskId: z.string().trim().min(1), done: z.boolean().default(true) }),
+    run,
+  });
 }
+
+const call = (args: unknown, run?: Parameters<typeof tool>[0]) =>
+  handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "marcar", arguments: args } }, [tool(run)]);
 
 describe("handleMcpMessage", () => {
   it("negotiates a supported protocol version on initialize", async () => {
-    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }, handlers());
+    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }, [tool()]);
     expect(reply?.result).toMatchObject({ protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "taskit" } });
   });
 
   it("falls back to the newest version for an unknown one", async () => {
-    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "1999-01-01" } }, handlers());
+    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "1999-01-01" } }, [tool()]);
     expect((reply?.result as { protocolVersion: string }).protocolVersion).toBe("2025-06-18");
   });
 
   it("does not answer notifications", async () => {
-    expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, handlers())).toBeNull();
+    expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, [tool()])).toBeNull();
   });
 
-  it("lists the tools", async () => {
-    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: "a", method: "tools/list" }, handlers());
-    expect((reply?.result as { tools: unknown[] }).tools).toHaveLength(MCP_TOOLS.length);
+  it("lists the tools with a JSON schema generated from their input", async () => {
+    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: "a", method: "tools/list" }, [tool()]);
+    expect((reply?.result as { tools: unknown[] }).tools).toEqual([{
+      name: "marcar",
+      title: "Marcar",
+      description: "Marca una tarea",
+      annotations: { idempotentHint: true },
+      inputSchema: expect.objectContaining({ type: "object", required: ["taskId"], additionalProperties: false }),
+    }]);
   });
 
-  it("marks a task done by default", async () => {
-    const h = handlers();
-    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "marcar_tarea", arguments: { taskId: "t1" } } }, h);
-    expect(h.setTaskDone).toHaveBeenCalledWith("t1", true);
-    expect(reply?.result).toMatchObject({ isError: false, structuredContent: { result: { id: "t1", done: true } } });
+  it("runs a tool with parsed arguments and defaults", async () => {
+    const run = vi.fn(async () => ({ id: "t1" }));
+    const reply = await call({ taskId: " t1 " }, run);
+    expect(run).toHaveBeenCalledWith({ taskId: "t1", done: true });
+    expect(reply?.result).toMatchObject({ isError: false, structuredContent: { result: { id: "t1" } } });
   });
 
-  it("can unmark a task", async () => {
-    const h = handlers();
-    await handleMcpMessage({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "marcar_tarea", arguments: { taskId: "t1", done: false } } }, h);
-    expect(h.setTaskDone).toHaveBeenCalledWith("t1", false);
-  });
-
-  it("reports a missing taskId as a tool error", async () => {
-    const h = handlers();
-    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "marcar_tarea", arguments: {} } }, h);
-    expect(reply?.result).toMatchObject({ isError: true });
-    expect(h.setTaskDone).not.toHaveBeenCalled();
+  it.each([{}, { taskId: "t1", done: "no" }, { taskId: "t1", extra: 1 }, [], "t1"])("reports invalid arguments %j as a tool error", async (args) => {
+    const run = vi.fn(async () => null);
+    expect((await call(args, run))?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("Datos inválidos") }] });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("turns a thrown error into a tool error", async () => {
-    const h = handlers({ completeAllToday: vi.fn(async () => { throw new Error("Tarea no encontrada"); }) });
-    const reply = await handleMcpMessage({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "completar_todas_hoy" } }, h);
+    const reply = await call({ taskId: "t1" }, async () => { throw new Error("Tarea no encontrada"); });
     expect(reply?.result).toMatchObject({ isError: true, content: [{ text: "Tarea no encontrada" }] });
   });
 
-  it("creates a quick task", async () => {
-    const h = handlers();
-    await handleMcpMessage({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "crear_tarea_rapida", arguments: { title: "Comprar piedras", reminderTime: "18:00" } } }, h);
-    expect(h.createQuickTask).toHaveBeenCalledWith("Comprar piedras", "18:00");
+  it("hides database error details", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const reply = await call({ taskId: "t1" }, async () => {
+      throw Object.assign(new Error("Invalid prisma.task.update()"), { name: "PrismaClientKnownRequestError" });
+    });
+    expect(reply?.result).toMatchObject({ isError: true, content: [{ text: "Error inesperado" }] });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("rejects unknown tools and methods", async () => {
-    const tool = await handleMcpMessage({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "borrar_todo" } }, handlers());
-    expect(tool?.error?.code).toBe(-32602);
-    const method = await handleMcpMessage({ jsonrpc: "2.0", id: 7, method: "resources/list" }, handlers());
+    const unknown = await handleMcpMessage({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "borrar_todo" } }, [tool()]);
+    expect(unknown?.error?.code).toBe(-32602);
+    const method = await handleMcpMessage({ jsonrpc: "2.0", id: 7, method: "resources/list" }, [tool()]);
     expect(method?.error?.code).toBe(-32601);
   });
 
   it("rejects malformed messages", async () => {
-    expect((await handleMcpMessage([], handlers()))?.error?.code).toBe(-32600);
-    expect((await handleMcpMessage({ id: 1, method: "ping" }, handlers()))?.error?.code).toBe(-32600);
+    expect((await handleMcpMessage([], [tool()]))?.error?.code).toBe(-32600);
+    expect((await handleMcpMessage({ id: 1, method: "ping" }, [tool()]))?.error?.code).toBe(-32600);
   });
 });

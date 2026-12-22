@@ -22,7 +22,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-const { listTodayTasks, setTodayTaskDone, completeAllToday, createTodayQuickTask } = await import("../src/lib/mcp-tasks");
+const { listTodayTasks, setTodayTaskDone, completeAllToday, createQuickTaskFor } = await import("../src/lib/mcp-tasks");
 
 // Wednesday 2026-12-16, 09:30 in Córdoba (UTC-3).
 const NOW = new Date("2026-12-16T12:30:00Z");
@@ -98,18 +98,26 @@ describe("completeAllToday", () => {
   });
 });
 
-describe("createTodayQuickTask", () => {
+describe("createQuickTaskFor", () => {
   it("creates a quick task for today in the user's time zone", async () => {
     mocks.prefFindUnique.mockResolvedValue({ timezone: TZ });
     mocks.create.mockImplementation(async ({ data }) => ({ id: "q1", ...data }));
-    const result = await createTodayQuickTask("u1", { title: "  Comprar piedras  ", reminderTime: "18:00" }, NOW);
+    const result = await createQuickTaskFor("u1", { title: "  Comprar piedras  ", reminderTime: "18:00" }, NOW);
     expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: "u1", type: "ONE_OFF", title: "Comprar piedras", reminderTime: "18:00", startDate: day("2026-12-16") }) });
     expect(result).toEqual({ id: "q1", title: "Comprar piedras", dateKey: "2026-12-16" });
   });
 
+  it("accepts another date and falls back to the latest task's time zone", async () => {
+    mocks.prefFindUnique.mockResolvedValue(null);
+    mocks.findFirst.mockResolvedValue({ timezone: TZ });
+    mocks.create.mockImplementation(async ({ data }) => ({ id: "q1", ...data }));
+    await createQuickTaskFor("u1", { title: "Turno", dateKey: "2026-12-20" }, NOW);
+    expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ startDate: day("2026-12-20"), timezone: expect.not.stringMatching("UTC") }) });
+  });
+
   it("rejects an empty title", async () => {
     mocks.prefFindUnique.mockResolvedValue(null);
-    await expect(createTodayQuickTask("u1", { title: "   " }, NOW)).rejects.toThrow();
+    await expect(createQuickTaskFor("u1", { title: "   " }, NOW)).rejects.toThrow();
     expect(mocks.create).not.toHaveBeenCalled();
   });
 });

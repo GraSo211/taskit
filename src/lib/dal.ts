@@ -45,10 +45,14 @@ import type {
   PaymentsPageData,
 } from "@/lib/payment-types";
 import { isAllowedApplicationEmail } from "@/lib/allowlist";
+import { getRequestUser } from "@/lib/request-user";
 
 export { ALLOWED_APPLICATION_EMAIL, isAllowedApplicationEmail } from "@/lib/allowlist";
 
 export async function getCurrentUser() {
+  const requestUser = getRequestUser();
+  if (requestUser) return isAllowedApplicationEmail(requestUser.email) ? requestUser : null;
+
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user || !isAllowedApplicationEmail(session.user.email)) return null;
 

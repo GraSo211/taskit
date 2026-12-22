@@ -53,6 +53,12 @@ Esta limpieza no se ejecuta automáticamente ni forma parte del despliegue. Desp
 
 Si el formulario muestra un error `DATABASE_URL`, `P1001`, `P2021` o `P2022`, PostgreSQL no está disponible o la migración no se ha aplicado. Comprueba que `DATABASE_URL` apunte a la base correcta, ejecuta `docker compose up -d postgres` y vuelve a ejecutar `npm run prisma:migrate -- --name init`. No se incluye ningún secreto en el repositorio.
 
+## Conector MCP
+
+`POST /api/mcp` expone Taskit a Claude y otros clientes MCP (OAuth 2.1 con el mismo login de Google y la misma allowlist). Los agentes pueden hacer lo mismo que la web: rutinas, tareas rápidas, proyectos y subtareas, eventos, historial, pagos y avisos. La única excepción es activar el push, que exige el permiso del navegador.
+
+Las herramientas se definen en `src/lib/mcp-tools.ts` y llaman a las server actions de `src/app/actions` mediante `runAsUser` (`src/lib/request-user.ts`), así que comparten validación y permisos. Al agregar una acción a la web, agrega también su herramienta. Los clientes ya conectados pueden necesitar actualizar el conector para ver herramientas nuevas.
+
 ## Notificaciones push y Telegram
 
 Canales y variables necesarias (ver `.env.example`):
