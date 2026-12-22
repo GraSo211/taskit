@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+
+import type { DashboardData, DashboardEvent, DashboardTask, QuickTask } from "../src/lib/dashboard-types";
+import { applyDashboardPatch, buildToday, nextTapCount } from "../src/lib/today-logic";
+
+const TODAY = "2026-12-22";
+const progress = (completed: number, target: number) => ({
+  completed, target, percentage: Math.round((completed / target) * 100), isComplete: completed >= target,
+});
+
+function routine(overrides: Partial<DashboardTask> = {}): DashboardTask {
+  return {
+    id: "r1", type: "ROUTINE", title: "Leer", description: null, frequency: "DAILY", targetCount: 1,
+    scheduledWeekdays: [], reminderTime: null, timezone: "UTC", startDate: "2026-12-01", todayKey: TODAY,
+    completedToday: false, selectedDateKey: TODAY, completedOnSelectedDate: false, completedCountOnSelectedDate: 0,
+    canCompleteSelectedDate: true, scheduledOnSelectedDate: true, selectedWeekStart: "2026-12-21",
+    completedInSelectedWeek: 0, canEditSelectedWeek: false,
+    progress: { daily: progress(0, 1), weekly: progress(0, 7) },
+    history: { daily: { startDate: "2026-12-21", endDate: TODAY, points: [
+      { dateKey: "2026-12-21", completed: false, scheduled: true, count: 0 },
+      { dateKey: TODAY, completed: false, scheduled: true, count: 0 },
+    ] } },
+    ...overrides,
+  };
+}
+const quick = (overrides: Partial<QuickTask> = {}): QuickTask => ({
+  id: "q1", title: "Comprar pan", reminderTime: null, dateKey: TODAY, startDate: TODAY,
+  completed: false, carried: false, todayKey: TODAY, ...overrides,
+});
+const event = (overrides: Partial<DashboardEvent> = {}): DashboardEvent => ({
+  id: "e1", title: "Reto", description: null, type: "EVENT", mode: "MANUAL", duration: 2, failurePolicy: "STOP",
+  timezone: "UTC", startDate: "2026-12-21", todayKey: TODAY,
+  days: [
+    { dateKey: "2026-12-21", status: "COMPLETED", outcome: "COMPLETED" },
+    { dateKey: TODAY, status: "PENDING", outcome: null },
+  ],
+  ...overrides,
+});
+const data = (overrides: Partial<DashboardData> = {}): DashboardData => ({
+  user: { name: "Test", email: "test@example.com" }, clockSnapshots: [],
+  progress: { daily: progress(0, 1), weekly: progress(0, 1) },
+  tasks: [], projects: [], events: [], quickTasks: [], quickTaskCarryOver: false,
+  payments: { monthKey: "2026-12", pendingCount: 0, pendingTotal: 0, totalCount: 0 },
+  ...overrides,
+});
+
+describe("buildToday", () => {
+  it("mixes everything due today, timed items first", () => {
+    const { day } = buildToday(data({
+      tasks: [routine(), routine({ id: "r2", reminderTime: "09:00" })],
+      quickTasks: [quick({ reminderTime: "08:00" })],
+      events: [event()],
+    }));
+    expect(day.map((item) => item.key)).toEqual(["quick-q1", "daily-r2", "daily-r1", "event-e1"]);
+  });
+
+  it("hides routines that are not scheduled today unless they already have progress", () => {
+    const { day } = buildToday(data({ tasks: [
+      routine({ scheduledOnSelectedDate: false }),
+      routine({ id: "r2", scheduledOnSelectedDate: false, completedCountOnSelectedDate: 1 }),
+    ] }));
+    expect(day.map((item) => item.id)).toEqual(["r2"]);
+  });
+
+  it("keeps weekly goals apart from the day", () => {
+    const today = buildToday(data({ tasks: [routine({ frequency: "WEEKLY", targetCount: 3, completedInSelectedWeek: 1, canEditSelectedWeek: true })] }));
+    expect(today.day).toEqual([]);
+    expect(today.week[0]).toMatchObject({ kind: "WEEKLY", count: 1, target: 3, done: false });
+  });
+
+  it("only lists manual events that can still be marked or are completed today", () => {
+    const failed = event({ id: "e3", days: [{ dateKey: TODAY, status: "FAILED", outcome: "FAILED" }] });
+    const { day } = buildToday(data({ events: [event(), event({ id: "e2", mode: "AUTOMATIC" }), failed] }));
+    expect(day.map((item) => item.id)).toEqual(["e1"]);
+  });
+});
+
+describe("nextTapCount", () => {
+  it("adds one until the target and then undoes one, never wiping the count", () => {
+    expect(nextTapCount(0, 1)).toBe(1);
+    expect(nextTapCount(1, 1)).toBe(0);
+    expect(nextTapCount(2, 5)).toBe(3);
+    expect(nextTapCount(5, 5)).toBe(4);
+  });
+});
+
+describe("applyDashboardPatch", () => {
+  it("updates a daily routine, its history and the day's total", () => {
+    const next = applyDashboardPatch(data({ tasks: [routine()] }), { kind: "daily", taskId: "r1", dateKey: TODAY, count: 1 });
+    expect(next.tasks[0]).toMatchObject({ completedCountOnSelectedDate: 1, completedOnSelectedDate: true, completedToday: true });
+    expect(next.tasks[0].history?.daily?.points[1]).toMatchObject({ count: 1, completed: true });
+    expect(next.progress.daily.completed).toBe(1);
+  });
+
+  it("changes only the history when the patched day is not the selected one", () => {
+    const next = applyDashboardPatch(data({ tasks: [routine()] }), { kind: "daily", taskId: "r1", dateKey: "2026-12-21", count: 1 });
+    expect(next.tasks[0].completedCountOnSelectedDate).toBe(0);
+    expect(next.tasks[0].history?.daily?.points[0].completed).toBe(true);
+  });
+
+  it("updates weekly goals and their total", () => {
+    const weekly = routine({ frequency: "WEEKLY", targetCount: 2, history: { weekly: { weekStart: "2026-12-21", weekEnd: "2026-12-27", completed: 0, target: 2 } } });
+    const next = applyDashboardPatch(data({ tasks: [weekly] }), { kind: "weekly", taskId: "r1", count: 2 });
+    expect(next.tasks[0].completedInSelectedWeek).toBe(2);
+    expect(next.tasks[0].history?.weekly?.completed).toBe(2);
+    expect(next.progress.weekly.isComplete).toBe(true);
+  });
+
+  it("adds and toggles quick tasks", () => {
+    const added = applyDashboardPatch(data(), { kind: "quickAdd", task: quick() });
+    const done = applyDashboardPatch(added, { kind: "quick", taskId: "q1", completed: true });
+    expect(done.quickTasks).toHaveLength(1);
+    expect(done.quickTasks[0].completed).toBe(true);
+  });
+
+  it("marks and clears an event day", () => {
+    const done = applyDashboardPatch(data({ events: [event()] }), { kind: "event", taskId: "e1", dateKey: TODAY, completed: true });
+    expect(done.events[0].days[1]).toMatchObject({ status: "COMPLETED", outcome: "COMPLETED" });
+    const cleared = applyDashboardPatch(done, { kind: "event", taskId: "e1", dateKey: TODAY, completed: false });
+    expect(cleared.events[0].days[1]).toMatchObject({ status: "PENDING", outcome: null });
+  });
+});

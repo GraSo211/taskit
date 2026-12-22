@@ -42,6 +42,7 @@ export async function createQuickTask(input: {
       startDate: dateKeyToDbDate(data.dateKey),
     },
   });
+  revalidatePath("/");
   revalidatePath("/daily");
   return { id: task.id };
 }
@@ -57,6 +58,7 @@ export async function updateQuickTask(input: {
     where: { id: task.id },
     data: { title: data.title, reminderTime: data.reminderTime || null },
   });
+  revalidatePath("/");
   revalidatePath("/daily");
   return { id: task.id };
 }
@@ -65,6 +67,7 @@ export async function deleteQuickTask(input: { taskId: string }): Promise<{ id: 
   const data = deleteQuickTaskSchema.parse(input);
   const { task } = await assertOwnedQuickTask(data.taskId);
   await prisma.task.delete({ where: { id: task.id } });
+  revalidatePath("/");
   revalidatePath("/daily");
   return { id: task.id };
 }
@@ -89,6 +92,7 @@ export async function setQuickTaskCompletion(input: {
   } else {
     await prisma.taskCompletion.deleteMany({ where: { taskId: task.id, date } });
   }
+  revalidatePath("/");
   revalidatePath("/daily");
   return { completed: data.completed };
 }
@@ -100,6 +104,7 @@ export async function setQuickTaskCarryOver(input: { enabled: boolean }): Promis
     where: { id: user.id },
     data: { quickTaskCarryOver: data.enabled },
   });
+  revalidatePath("/");
   revalidatePath("/daily");
   return { enabled: data.enabled };
 }

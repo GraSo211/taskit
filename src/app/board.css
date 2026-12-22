@@ -45,6 +45,7 @@
 .kb-card-title-button { width: 100%; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
 .kb-card-title-button:hover { color: var(--accent-soft); }
 .kb-card-title:not(.kb-card-title-button):hover { color: var(--accent-soft); }
+.kb-card-check { justify-self: start; gap: .4rem; }
 .kb-progress-copy { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--text-muted); font-size: 11px; }
 .kb-progress-copy strong { color: var(--text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .kb-progress-copy strong span { color: var(--text-muted); font-weight: 500; }
@@ -74,7 +75,27 @@
 .kb-empty { display: grid; min-height: 130px; align-content: center; justify-items: start; gap: .55rem; border: 1px dashed var(--line-strong); border-radius: 12px; background: rgb(255 255 255 / 1%); padding: 1rem; color: var(--text-muted); font-size: 12px; line-height: 1.55; }
 .kb-empty p { margin: 0; }
 .kb-empty-button { min-height: 44px; padding-inline: .8rem; font-size: 12px; }
-.kb-board-alert { margin: 0 0 1rem; border: 1px solid rgb(247 148 153 / 30%); border-radius: var(--radius-sm); background: rgb(247 148 153 / 8%); padding: .75rem 1rem; color: var(--danger); font-size: 13px; }
+/* Sticky so a failed tap is noticed wherever the list is scrolled. */
+.kb-board-alert { position: sticky; z-index: 30; top: 74px; margin: 0 0 1rem; border: 1px solid rgb(247 148 153 / 30%); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 12%, var(--canvas)); padding: .75rem 1rem; color: var(--danger); font-size: 13px; }
+
+/* Routine editor: the common fields up front, the rest behind "Más opciones". */
+.te-form { display: grid; gap: 1.4rem; }
+.te-form fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.te-form label, .te-form legend { color: var(--text-secondary); font-size: 14px; }
+.te-form label > span, .te-form legend > span { color: var(--text-muted); }
+.te-form .ui-field { display: block; margin-top: .4rem; font-size: 16px; }
+.te-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .4rem; }
+.te-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; margin-top: .4rem; }
+.te-form .te-choice { position: relative; display: flex; min-height: 44px; align-items: center; justify-content: center; gap: .5rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; }
+.te-days .te-choice { font-size: 13px; }
+.te-choice input { accent-color: var(--accent); }
+.te-form .te-choice:hover { background: var(--surface-raised); }
+.te-form .te-choice:has(:checked) { border-color: var(--accent); background: rgb(65 99 255 / 16%); color: var(--text-primary); }
+.te-choice:has(:focus-visible) { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.te-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .75rem; }
+.te-more summary { display: flex; min-height: 44px; align-items: center; color: var(--accent-soft); font-size: 14px; cursor: pointer; }
+.te-more label { display: block; margin-top: .9rem; }
+.te-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-bottom: 1.25rem; }
 
 /* Compact list styling for the existing daily and weekly workflows. */
 .dashboard-layout h2.display-type { margin-block: 0; font-size: 1.45rem; line-height: 1.3; }

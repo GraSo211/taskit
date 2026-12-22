@@ -104,6 +104,7 @@ export async function createTask(input: unknown) {
     },
   });
 
+  revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
   return { id: task.id };
@@ -157,6 +158,7 @@ export async function updateTask(input: unknown, values?: unknown) {
     },
   });
 
+  revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
   return { id: task.id };
@@ -206,6 +208,7 @@ async function setTaskCompletionForInput(input: unknown, completed: boolean) {
     await prisma.taskCompletion.deleteMany({ where: { taskId: task.id, date } });
   }
 
+  revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
   return { completed };
@@ -279,6 +282,7 @@ export async function setDailyCompletionCount(input: unknown) {
       update: { count: data.count },
     });
   }
+  revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
   return { taskId: task.id, dateKey: data.dateKey, count: data.count };

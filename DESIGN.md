@@ -92,7 +92,7 @@ Usa grano o resplandor solo como atmósfera decorativa. Si el efecto falla, el c
 - **Acción primaria:** fondo `--accent`, texto oscuro, forma de píldora, estado de foco visible y una etiqueta de acción explícita.
 - **Acción secundaria:** enlace o botón sin relleno, en `--text-secondary`, con un área de interacción cómoda.
 - **Tarjetas:** borde de un píxel de bajo contraste, relleno amplio y elevación contenida. El efecto de foco Spotlight no reemplaza el foco de teclado.
-- **Navegación de app:** lateral persistente en escritorio y disclosure nativo en móvil. Indica la sección actual con `aria-current="page"`.
+- **Navegación de app:** lateral persistente en escritorio; en móvil, barra inferior con las cuatro secciones diarias y “Más”, que abre el resto. Indica la sección actual con `aria-current="page"`.
 - **Autenticación:** una sola tarea principal, contexto breve, proveedor explícito y errores anunciados con `role="alert"`.
 - **Datos y estados:** combina tono, texto y forma. Mantén los controles y las etiquetas comprensibles sin depender de hover.
 
