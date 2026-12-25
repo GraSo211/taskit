@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   requireCurrentUser: vi.fn(),
   revalidatePath: vi.fn(),
   createTask: vi.fn(),
+  createMany: vi.fn(),
   updateTask: vi.fn(),
   deleteTask: vi.fn(),
   upsert: vi.fn(),
@@ -19,7 +20,7 @@ vi.mock("@/lib/dal", () => ({
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    task: { create: mocks.createTask, update: mocks.updateTask, delete: mocks.deleteTask },
+    task: { create: mocks.createTask, createMany: mocks.createMany, update: mocks.updateTask, delete: mocks.deleteTask },
     taskCompletion: { upsert: mocks.upsert, deleteMany: mocks.deleteMany },
     user: { update: mocks.updateUser },
     $transaction: (work: Promise<unknown>[]) => Promise.all(work),
@@ -27,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 const {
+  createCaptured,
   createQuickTask,
   deleteQuickTask,
   setQuickTaskCarryOver,
@@ -104,6 +106,7 @@ describe("createQuickTask", () => {
         reminderTime: "18:30",
         timezone: "America/New_York",
         startDate: new Date("2026-12-02T00:00:00.000Z"),
+        undated: false,
       },
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/daily");
@@ -215,12 +218,54 @@ describe("moving a quick task to another day", () => {
     expect(mocks.deleteMany).toHaveBeenCalledWith({ where: { taskId: "quick-1" } });
     expect(mocks.updateTask).toHaveBeenCalledWith({
       where: { id: "quick-1" },
-      data: { title: "Pan", reminderTime: "09:00", startDate: new Date("2999-01-02T00:00:00.000Z") },
+      data: { title: "Pan", reminderTime: "09:00", undated: false, focusDate: null, startDate: new Date("2999-01-02T00:00:00.000Z") },
     });
   });
 
   it("rejects past days", async () => {
     await expect(updateQuickTask({ taskId: "quick-1", title: "Pan", dateKey: "2020-01-02" })).rejects.toThrow("in the past");
     expect(mocks.updateTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("tasks without a day", () => {
+  it("creates one, but never with a time", async () => {
+    await createQuickTask({ title: "Renovar pasaporte", dateKey: null });
+    expect(mocks.createTask).toHaveBeenCalledWith({ data: expect.objectContaining({ undated: true, reminderTime: null }) });
+    await expect(createQuickTask({ title: "Pasaporte", dateKey: null, reminderTime: "09:00" })).rejects.toThrow();
+  });
+
+  it("takes the day away from a task", async () => {
+    await updateQuickTask({ taskId: "quick-1", title: "Pan", dateKey: null });
+    expect(mocks.updateTask).toHaveBeenCalledWith({
+      where: { id: "quick-1" },
+      data: { title: "Pan", reminderTime: null, undated: true, focusDate: null },
+    });
+  });
+
+  it("does not accept a time while there is no day", async () => {
+    mocks.getOwnedTask.mockResolvedValueOnce({ id: "quick-1", type: "ONE_OFF", timezone: "UTC", undated: true });
+    await expect(updateQuickTask({ taskId: "quick-1", title: "Pan", reminderTime: "09:00" })).rejects.toThrow("without a day");
+    expect(mocks.updateTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("createCaptured", () => {
+  it("saves tasks and routines together", async () => {
+    mocks.createMany.mockResolvedValue({ count: 2 });
+    await expect(createCaptured({ timezone: "UTC", items: [
+      { kind: "TASK", title: "Flores", dateKey: null, reminderTime: null },
+      { kind: "ROUTINE", title: "Gym", weekdays: [5, 1, 3], reminderTime: "07:00" },
+    ] })).resolves.toEqual({ created: 2 });
+    const [{ data }] = mocks.createMany.mock.calls[0];
+    expect(data[0]).toMatchObject({ userId: "user-1", type: "ONE_OFF", undated: true });
+    expect(data[1]).toMatchObject({ userId: "user-1", type: "ROUTINE", frequency: "DAILY", scheduledWeekdays: [1, 3, 5], reminderTime: "07:00" });
+  });
+
+  it("saves nothing when a line is invalid", async () => {
+    await expect(createCaptured({ timezone: "UTC", items: [
+      { kind: "TASK", title: "Bien", dateKey: null }, { kind: "TASK", title: "x".repeat(121), dateKey: null },
+    ] })).rejects.toThrow();
+    expect(mocks.createMany).not.toHaveBeenCalled();
   });
 });

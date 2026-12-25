@@ -5,10 +5,11 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { NavItem } from "./types";
 import { BrandMark } from "./BrandMark";
-import { IconCalendar, IconMenu } from "./icons";
+import { IconCalendar, IconGrid, IconMenu } from "./icons";
 
 const navigationLabels: Record<string, string> = {
   "/": "Hoy",
+  "/weekly": "Semana",
 };
 
 // The places used every day; the rest stays one tap further, under "Más".
@@ -35,10 +36,13 @@ export function AppNavigation({
           icon: <IconCalendar className="size-5" />,
         },
       ];
-  const settingsNavigation: NavItem[] = navigation.some((item) => item.href === "/settings/notifications")
+  const withYear: NavItem[] = navigation.some((item) => item.href === "/year")
     ? navigation
+    : [...navigation, { label: "Año", href: "/year", icon: <IconGrid className="size-5" /> }];
+  const settingsNavigation: NavItem[] = withYear.some((item) => item.href === "/settings/notifications")
+    ? withYear
     : [
-        ...navigation,
+        ...withYear,
         {
           label: "Ajustes",
           href: "/settings/notifications",

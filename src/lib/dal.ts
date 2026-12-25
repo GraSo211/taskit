@@ -46,6 +46,8 @@ import type {
 } from "@/lib/payment-types";
 import { isAllowedApplicationEmail } from "@/lib/allowlist";
 import { getRequestUser } from "@/lib/request-user";
+import { buildWeek, type WeekDay } from "@/lib/week-logic";
+import { summarizeYear, type YearSummary } from "@/lib/year-logic";
 
 export { ALLOWED_APPLICATION_EMAIL, isAllowedApplicationEmail } from "@/lib/allowlist";
 
@@ -123,6 +125,8 @@ export type DashboardQuickTask = {
   completed: boolean;
   carried: boolean;
   todayKey: string;
+  undated: boolean;
+  focused: boolean;
 };
 
 const QUICK_TASK_CARRY_DAYS = 7;
@@ -135,6 +139,8 @@ export function selectQuickTasks(
     timezone: string;
     startDate: Date;
     createdAt: Date;
+    undated?: boolean;
+    focusDate?: Date | null;
   }>,
   completions: ReadonlyArray<{ taskId: string; date: Date }>,
   options: { date: Date; selectedDateKey?: string; carryOver: boolean },
@@ -149,6 +155,7 @@ export function selectQuickTasks(
   const selected = options.selectedDateKey;
   return records
     .flatMap((record) => {
+      if (record.undated) return [];
       const todayKey = localDateKey(options.date, normalizeTimezone(record.timezone));
       const viewDateKey = selected ?? todayKey;
       const startDateKey = dbDateToDateKey(record.startDate);
@@ -173,6 +180,8 @@ export function selectQuickTasks(
           completed: completionKeys.has(viewDateKey),
           carried,
           todayKey,
+          undated: false,
+          focused: isFocused(record, viewDateKey),
         } satisfies DashboardQuickTask,
         createdAt: record.createdAt,
       }];
@@ -191,6 +200,36 @@ export function selectQuickTasks(
       return left.createdAt.getTime() - right.createdAt.getTime();
     })
     .map(({ task }) => task);
+}
+
+/** Tasks waiting without a day. One ticked today stays until tomorrow, so it can be undone. */
+export function selectUndatedTasks(
+  records: ReadonlyArray<{ id: string; title: string; timezone: string; startDate: Date; undated?: boolean }>,
+  completions: ReadonlyArray<{ taskId: string; date: Date }>,
+  date: Date,
+): DashboardQuickTask[] {
+  return records.flatMap((record) => {
+    if (!record.undated) return [];
+    const todayKey = localDateKey(date, normalizeTimezone(record.timezone));
+    const doneKeys = completions.filter((row) => row.taskId === record.id).map((row) => dbDateToDateKey(row.date));
+    if (doneKeys.some((key) => key !== todayKey)) return [];
+    return [{
+      id: record.id,
+      title: record.title,
+      reminderTime: null,
+      dateKey: todayKey,
+      startDate: dbDateToDateKey(record.startDate),
+      completed: doneKeys.length > 0,
+      carried: false,
+      todayKey,
+      undated: true,
+      focused: false,
+    }];
+  });
+}
+
+function isFocused(task: { focusDate?: Date | null }, dateKey: DateKey) {
+  return Boolean(task.focusDate) && dbDateToDateKey(task.focusDate!) === dateKey;
 }
 
 const DAILY_HISTORY_LENGTH = 84;
@@ -383,6 +422,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     selectedDateKey,
     carryOver: quickTaskCarryOver,
   });
+  const undatedTasks = selectUndatedTasks(quickTaskRecords, quickTaskCompletions, date);
 
   const taskData = eligibleSelectedDateTasks.map(({ task, timezone, todayKey }) => {
     const completionCounts = completionsByTask.get(task.id) ?? new Map<DateKey, number>();
@@ -424,6 +464,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
       selectedWeekStart,
       completedInSelectedWeek,
       canEditSelectedWeek,
+      focused: isFocused(task, taskSelectedDateKey),
     };
   });
   const dashboardTasks = taskData.filter((task) => task.frequency !== "WEEKLY"
@@ -476,6 +517,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
       startDate: dbDateToDateKey(task.startDate),
       todayKey,
       days: projection.days,
+      focused: isFocused(task, todayKey),
     }];
   });
 
@@ -506,11 +548,73 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     },
     tasks: dashboardTasks,
     quickTasks,
+    undatedTasks,
     quickTaskCarryOver,
     projects,
     events,
     payments,
   };
+}
+
+/** Everything planned from Monday to Sunday of the week that holds the given day. */
+export async function getWeekData(date = new Date(), requestedDateKey?: string): Promise<WeekDay[]> {
+  const user = await requireCurrentUser();
+  const tasks = await prisma.task.findMany({
+    where: {
+      userId: user.id, isActive: true, deletedAt: null, undated: false,
+      type: { in: ["ROUTINE", "ONE_OFF", "EVENT"] },
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: { eventDayMarks: { orderBy: { date: "asc" } } },
+  });
+  const anchor = isValidDateKey(requestedDateKey)
+    ? requestedDateKey
+    : localDateKey(date, normalizeTimezone(tasks[0]?.timezone ?? "UTC"));
+  const week = getMondayWeekWindow(anchor);
+  const quickIds = tasks.filter((task) => task.type === "ONE_OFF").map((task) => task.id);
+  const completions = tasks.length
+    ? await prisma.taskCompletion.findMany({
+        where: {
+          taskId: { in: tasks.map((task) => task.id) },
+          // A quick task may have been ticked on a later day than its own.
+          OR: [
+            { date: { gte: dateKeyToDbDate(week.start), lt: dateKeyToDbDate(week.end) } },
+            { taskId: { in: quickIds } },
+          ],
+        },
+      })
+    : [];
+  return buildWeek({ weekStart: week.start, tasks, completions, now: date });
+}
+
+/** How much was completed on each day of a year, including tasks deleted since. */
+export async function getYearData(date = new Date(), requestedYear?: number): Promise<{
+  user: { name: string; email: string };
+  summary: YearSummary;
+}> {
+  const user = await requireCurrentUser();
+  const oldest = await prisma.task.findFirst({
+    where: { userId: user.id }, orderBy: { createdAt: "asc" }, select: { timezone: true },
+  });
+  const todayKey = localDateKey(date, normalizeTimezone(oldest?.timezone ?? "UTC"));
+  const currentYear = Number(todayKey.slice(0, 4));
+  const year = requestedYear !== undefined && requestedYear >= 2000 && requestedYear <= currentYear ? requestedYear : currentYear;
+  const range = { gte: dateKeyToDbDate(`${year}-01-01`), lt: dateKeyToDbDate(`${year + 1}-01-01`) };
+  const [completions, marks] = await Promise.all([
+    prisma.taskCompletion.findMany({
+      where: { task: { userId: user.id }, date: range },
+      select: { date: true, count: true, task: { select: { targetCount: true } } },
+    }),
+    prisma.eventDayMark.findMany({
+      where: { task: { userId: user.id }, date: range, outcome: "COMPLETED" },
+      select: { date: true },
+    }),
+  ]);
+  const doneKeys = [
+    ...completions.filter((row) => row.count >= row.task.targetCount),
+    ...marks,
+  ].map((row) => dbDateToDateKey(row.date));
+  return { user: { name: user.name, email: user.email }, summary: summarizeYear(year, todayKey, doneKeys) };
 }
 
 export type ProjectSummary = {

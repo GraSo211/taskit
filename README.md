@@ -9,7 +9,11 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 + PostgreSQL �
 ## Qué incluye
 
 - Pantalla **Hoy**: apunta, completa y edita desde una sola lista (tareas rápidas, rutinas del día, eventos manuales y metas de la semana). El tablero sigue en `/?vista=tablero`.
-- Vistas diaria, semanal, historial y panel con gráficas de cumplimiento.
+- Captura en lenguaje natural: «dentista martes 16:00» crea la tarea en su día y «gimnasio lunes y jueves 7:00», una rutina. «Anotar varias cosas» (o pegar una lista) guarda una por línea, con vista previa.
+- **Sin fecha**: tareas que esperan sin ocupar el día. **Las 3 de hoy**: hasta tres tareas destacadas; la elección caduca al cambiar de día.
+- **Semana** (`/weekly`): siete columnas con rutinas, tareas y eventos; las tareas rápidas se cambian de día arrastrándolas o con «Mover a…».
+- **Año** (`/year`): un cuadro por día según lo completado, con resumen por mes.
+- Vistas diaria, historial y panel con gráficas de cumplimiento.
 - Tareas con subtareas, tareas rápidas, rutinas y repeticiones de un paso en el tablero.
 - Proyectos y eventos con borrado lógico e historial consultable.
 - Pagos mensuales con cuotas editables.

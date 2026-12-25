@@ -70,6 +70,7 @@ export type NotifiableTask = {
   timezone: string;
   startDate: Date;
   isActive: boolean;
+  undated?: boolean;
   eventMode?: EventMode | null;
   eventDuration?: number | null;
   eventFailurePolicy?: EventFailurePolicy | null;
@@ -211,7 +212,7 @@ export function collectNotificationCandidates(input: {
   const pendingToday: string[] = [];
 
   for (const task of input.tasks) {
-    if (!task.isActive || !task.reminderTime) continue;
+    if (!task.isActive || task.undated || !task.reminderTime) continue;
     const timezone = normalizeTimezone(task.timezone);
     const todayKey = localDateKey(now, timezone);
     const startKey = dbDateToDateKey(task.startDate);

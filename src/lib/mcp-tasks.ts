@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { selectQuickTasks } from "@/lib/dal";
+import { quickTaskRecord } from "@/lib/quick-task-record";
 import { isTaskScheduledOnDate } from "@/lib/task-logic";
 import { createQuickTaskSchema } from "@/lib/task-validation";
 import { dateKeyToDbDate, dbDateToDateKey, localDateKey, normalizeTimezone, type DateKey } from "@/lib/task-time";
@@ -140,29 +141,16 @@ export async function getUserTimezone(userId: string) {
 
 export async function createQuickTaskFor(
   userId: string,
-  input: { title: unknown; reminderTime?: unknown; dateKey?: string },
+  input: { title: unknown; reminderTime?: unknown; dateKey?: string | null },
   now = new Date(),
 ) {
   const timezone = await getUserTimezone(userId);
   const data = createQuickTaskSchema.parse({
     title: input.title,
     reminderTime: input.reminderTime ?? null,
-    dateKey: input.dateKey ?? localDateKey(now, timezone),
+    dateKey: input.dateKey === undefined ? localDateKey(now, timezone) : input.dateKey,
     timezone,
   });
-  const task = await prisma.task.create({
-    data: {
-      userId,
-      type: "ONE_OFF",
-      frequency: null,
-      targetCount: 1,
-      scheduledWeekdays: [],
-      title: data.title,
-      description: null,
-      reminderTime: data.reminderTime || null,
-      timezone: data.timezone,
-      startDate: dateKeyToDbDate(data.dateKey),
-    },
-  });
+  const task = await prisma.task.create({ data: quickTaskRecord(userId, data, now) });
   return { id: task.id, title: task.title, dateKey: data.dateKey };
 }

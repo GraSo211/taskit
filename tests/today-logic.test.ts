@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DashboardData, DashboardEvent, DashboardTask, QuickTask } from "../src/lib/dashboard-types";
-import { applyDashboardPatch, buildToday, nextTapCount } from "../src/lib/today-logic";
+import { applyDashboardPatch, buildToday, groupByMoment, nextTapCount, nextUp } from "../src/lib/today-logic";
 
 const TODAY = "2026-12-22";
 const progress = (completed: number, target: number) => ({
@@ -39,7 +39,7 @@ const event = (overrides: Partial<DashboardEvent> = {}): DashboardEvent => ({
 const data = (overrides: Partial<DashboardData> = {}): DashboardData => ({
   user: { name: "Test", email: "test@example.com" }, clockSnapshots: [],
   progress: { daily: progress(0, 1), weekly: progress(0, 1) },
-  tasks: [], projects: [], events: [], quickTasks: [], quickTaskCarryOver: false,
+  tasks: [], projects: [], events: [], quickTasks: [], undatedTasks: [], quickTaskCarryOver: false,
   payments: { monthKey: "2026-12", pendingCount: 0, pendingTotal: 0, totalCount: 0 },
   ...overrides,
 });
@@ -118,5 +118,49 @@ describe("applyDashboardPatch", () => {
     expect(done.events[0].days[1]).toMatchObject({ status: "COMPLETED", outcome: "COMPLETED" });
     const cleared = applyDashboardPatch(done, { kind: "event", taskId: "e1", dateKey: TODAY, completed: false });
     expect(cleared.events[0].days[1]).toMatchObject({ status: "PENDING", outcome: null });
+  });
+});
+
+describe("moments of the day", () => {
+  const { day } = buildToday(data({ quickTasks: [
+    quick({ id: "a", reminderTime: "08:00", completed: true }), quick({ id: "b", reminderTime: "11:59" }),
+    quick({ id: "c", reminderTime: "12:00" }), quick({ id: "d", reminderTime: "20:00" }), quick({ id: "e" }),
+  ] }));
+
+  it("splits the list by hour and leaves untimed items last", () => {
+    expect(groupByMoment(day).map((group) => [group.label, group.items.map((item) => item.id)])).toEqual([
+      ["Por la mañana", ["a", "b"]], ["Por la tarde", ["c"]], ["Por la noche", ["d"]], ["A cualquier hora", ["e"]],
+    ]);
+  });
+
+  it("finds the next pending item with an hour", () => {
+    expect(nextUp(day, "07:00")?.id).toBe("b");
+    expect(nextUp(day, "12:00")?.id).toBe("c");
+    expect(nextUp(day, "21:00")).toBeNull();
+  });
+});
+
+describe("tasks without a day and the three of today", () => {
+  const waiting = quick({ id: "u1", undated: true });
+
+  it("keeps undated tasks out of the day", () => {
+    const today = buildToday(data({ undatedTasks: [waiting] }));
+    expect(today.day).toEqual([]);
+    expect(today.undated.map((item) => item.id)).toEqual(["u1"]);
+  });
+
+  it("plans an undated task for today when it is moved or picked", () => {
+    const moved = applyDashboardPatch(data({ undatedTasks: [waiting] }), { kind: "quickToday", taskId: "u1" });
+    expect(moved.undatedTasks).toEqual([]);
+    expect(moved.quickTasks[0]).toMatchObject({ id: "u1", undated: false, focused: false });
+    const picked = applyDashboardPatch(data({ undatedTasks: [waiting] }), { kind: "focus", taskId: "u1", focused: true });
+    expect(buildToday(picked).day[0]).toMatchObject({ id: "u1", focused: true });
+  });
+
+  it("marks routines and events as picked, and ticks undated tasks", () => {
+    const picked = applyDashboardPatch(data({ tasks: [routine()], events: [event()] }), { kind: "focus", taskId: "e1", focused: true });
+    expect(buildToday(picked).day.filter((item) => item.focused).map((item) => item.id)).toEqual(["e1"]);
+    const ticked = applyDashboardPatch(data({ undatedTasks: [waiting] }), { kind: "quick", taskId: "u1", completed: true });
+    expect(ticked.undatedTasks[0].completed).toBe(true);
   });
 });

@@ -166,7 +166,7 @@ export function buildWeeklySummary(input: {
     } else if (task.type === "ONE_OFF") {
       const done = input.completions.filter((row) => row.taskId === task.id);
       if (done.some((row) => weekDays.includes(row.dateKey))) quickDone += 1;
-      else if (!done.length && weekDays.includes(startKey)) quickPending += 1;
+      else if (!done.length && !task.undated && weekDays.includes(startKey)) quickPending += 1;
     }
   }
 
