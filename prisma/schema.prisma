@@ -116,6 +116,10 @@ model Task {
   reminderTime       String?
   timezone           String               @default("UTC")
   startDate          DateTime             @db.Date
+  /// Quick tasks only: waiting without a day, so startDate means nothing yet.
+  undated            Boolean              @default(false)
+  /// The day this task was picked as one of the three that matter most.
+  focusDate          DateTime?            @db.Date
   isActive           Boolean              @default(true)
   deletedAt          DateTime?
   completed          Boolean              @default(false)

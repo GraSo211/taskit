@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseQuickCapture } from "@/lib/quick-capture";
+import { parseCapture, parseQuickCapture, splitLines } from "@/lib/quick-capture";
 
 // Tuesday 22 December 2026, 15:00.
 const parse = (text: string) => {
@@ -41,5 +41,40 @@ describe("parseQuickCapture", () => {
     "Ver a las 25",
   ])("leaves %s alone", (text) => {
     expect(parse(text)).toEqual([text, "2026-12-22", null]);
+  });
+});
+
+describe("parseCapture", () => {
+  const capture = (text: string) => parseCapture(text, "2026-12-22", "15:00");
+
+  it.each([
+    ["gym lunes, miércoles y viernes 7:00", "gym", [1, 3, 5], "07:00"],
+    ["gym lun mié vie 7am", "gym", [1, 3, 5], "07:00"],
+    ["Gimnasio todos los lunes", "Gimnasio", [1], null],
+    ["Clase cada martes y jueves a las 18:30", "Clase", [2, 4], "18:30"],
+    ["Pasear todos los días a las 18:00", "Pasear", [], "18:00"],
+    ["cada día leer", "leer", [], null],
+    ["Trabajo profundo de lunes a viernes 9:00", "Trabajo profundo", [1, 2, 3, 4, 5], "09:00"],
+    ["Turno de sábado a lunes", "Turno", [0, 1, 6], null],
+    ["Madrugar entre semana", "Madrugar", [1, 2, 3, 4, 5], null],
+    ["Descansar los fines de semana", "Descansar", [0, 6], null],
+    ["Llamar a mamá los domingos", "Llamar a mamá", [0], null],
+  ])("reads %s as a routine", (text, title, weekdays, reminderTime) => {
+    expect(capture(text)).toEqual({ kind: "ROUTINE", title, weekdays, reminderTime });
+  });
+
+  it.each([
+    ["dentista martes 16:00", "dentista", "2026-12-29", "16:00"],
+    ["comprar flores", "comprar flores", null, null],
+    ["Informe para el viernes", "Informe", "2026-12-25", null],
+    ["todos los días", "todos los días", null, null],
+    ["Ir al mar", "Ir al mar", null, null],
+    ["Ver el partido del domingo con Ana", "Ver el partido del domingo con Ana", null, null],
+  ])("reads %s as a task", (text, title, dateKey, reminderTime) => {
+    expect(capture(text)).toEqual({ kind: "TASK", title, dateKey, reminderTime });
+  });
+
+  it("splits a pasted list and drops its marks", () => {
+    expect(splitLines("- pan\n\n2. leche\r\n• [ ] huevos\n  3 manzanas\n-5 grados")).toEqual(["pan", "leche", "huevos", "3 manzanas", "-5 grados"]);
   });
 });

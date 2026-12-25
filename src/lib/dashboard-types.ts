@@ -16,6 +16,10 @@ export type QuickTask = {
   completed: boolean;
   carried: boolean;
   todayKey: string;
+  /** Waiting without a day; dateKey is then the day it would be ticked. */
+  undated?: boolean;
+  /** One of the three picked for today. */
+  focused?: boolean;
 };
 
 export type DashboardTask = {
@@ -41,6 +45,7 @@ export type DashboardTask = {
   canEditSelectedWeek: boolean;
   progress: { daily: Progress; weekly: Progress };
   history?: TaskHistory;
+  focused?: boolean;
 };
 
 export type DashboardProject = {
@@ -71,6 +76,7 @@ export type DashboardEvent = {
     status: "PENDING" | "UPCOMING" | "COMPLETED" | "FAILED" | "BLOCKED";
     outcome: "COMPLETED" | "FAILED" | null;
   }>;
+  focused?: boolean;
 };
 
 export type DashboardData = {
@@ -81,6 +87,7 @@ export type DashboardData = {
   projects: DashboardProject[];
   events: DashboardEvent[];
   quickTasks: QuickTask[];
+  undatedTasks: QuickTask[];
   quickTaskCarryOver: boolean;
   payments: PaymentPendingSummary;
 };

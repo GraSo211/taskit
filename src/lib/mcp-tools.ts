@@ -16,6 +16,7 @@ import {
   setPaymentMonth,
   updatePayment,
 } from "@/app/actions/payments";
+import { setTaskFocus } from "@/app/actions/focus";
 import {
   deleteQuickTask,
   setQuickTaskCarryOver,
@@ -44,6 +45,8 @@ import {
   getPaymentsPageData,
   getProjectDetailData,
   getProjectsData,
+  getWeekData,
+  getYearData,
   requireCurrentUser,
 } from "@/lib/dal";
 import { defineTool, type McpTool } from "@/lib/mcp-server";
@@ -137,7 +140,11 @@ const todayFor = (task: { timezone: string }) => localDateKey(new Date(), normal
  * A quick task only shows on its own day, or today when carried over. A
  * completion on any other day would be stored but never seen.
  */
-async function assertQuickTaskDay(userId: string, task: { id: string; timezone: string; startDate: Date }, date: string) {
+async function assertQuickTaskDay(userId: string, task: { id: string; timezone: string; startDate: Date; undated?: boolean }, date: string) {
+  if (task.undated) {
+    if (date === todayFor(task)) return;
+    throw new Error("Esta tarea no tiene fecha: marcala sin indicar dateKey");
+  }
   const ownDay = dbDateToDateKey(task.startDate);
   if (date === ownDay) return;
   if (date === todayFor(task) && (await listTodayTasks(userId)).some((item) => item.id === task.id)) return;
@@ -180,7 +187,7 @@ const todayTools = [
     name: "ver_dia",
     title: "Ver el tablero de un día",
     description:
-      "Devuelve el tablero de cualquier día (hoy por defecto): rutinas diarias y semanales con su progreso, tareas rápidas y resumen de pagos pendientes del mes actual.",
+      "Devuelve el tablero de cualquier día (hoy por defecto): rutinas diarias y semanales con su progreso, tareas rápidas, tareas sin fecha (undatedTasks) y resumen de pagos pendientes del mes actual.",
     annotations: READ,
     input: z.strictObject({ dateKey: dateKey.optional() }),
     run: async (args) => {
@@ -189,6 +196,7 @@ const todayTools = [
         progress: data.progress,
         routines: data.tasks.map((task) => ({ ...task, history: undefined })),
         quickTasks: data.quickTasks,
+        undatedTasks: data.undatedTasks,
         quickTaskCarryOver: data.quickTaskCarryOver,
         payments: data.payments,
       };
@@ -234,13 +242,55 @@ const todayTools = [
   }),
 ];
 
+const planningTools = [
+  defineTool({
+    name: "listar_tareas_sin_fecha",
+    title: "Listar las tareas sin fecha",
+    description: "Devuelve las tareas rápidas que esperan sin un día asignado. Para planificar una, usá editar_tarea_rapida con dateKey.",
+    annotations: READ,
+    input: none,
+    run: async () => (await getDashboardData()).undatedTasks.map(({ id: taskId, title: name, completed }) => ({ id: taskId, title: name, done: completed })),
+  }),
+  defineTool({
+    name: "elegir_foco_hoy",
+    title: "Elegir las 3 de hoy",
+    description:
+      "Destaca (focused: true) o deja de destacar una tarea entre las tres más importantes de hoy. Admite rutinas diarias, tareas rápidas y eventos; una tarea sin fecha pasa a ser de hoy.",
+    annotations: UPDATE,
+    input: z.strictObject({ taskId: id("de la tarea"), focused: z.boolean().default(true) }),
+    run: setTaskFocus,
+  }),
+  defineTool({
+    name: "ver_semana",
+    title: "Ver la semana",
+    description: "Devuelve de lunes a domingo las rutinas diarias, tareas rápidas y eventos de cada día. Sin dateKey, la semana actual.",
+    annotations: READ,
+    input: z.strictObject({ dateKey: dateKey.optional().describe("Cualquier día de la semana buscada, YYYY-MM-DD") }),
+    run: async (args) => (await getWeekData(new Date(), args.dateKey)).map((day) => ({
+      dateKey: day.dateKey,
+      items: day.items.map(({ id: taskId, kind, title: name, time: hour, done, count, target }) => ({ id: taskId, kind, title: name, time: hour, done, count, target })),
+    })),
+  }),
+  defineTool({
+    name: "ver_anio",
+    title: "Ver el año en días",
+    description: "Devuelve cuántas rutinas, tareas y días de eventos se completaron en el año, por mes y por día. Los días sin nada completado se omiten.",
+    annotations: READ,
+    input: z.strictObject({ year: z.number().int().min(2000).max(9999).optional().describe("Por defecto, el año actual") }),
+    run: async (args) => {
+      const { summary } = await getYearData(new Date(), args.year);
+      return { ...summary, days: summary.days.filter((day) => day.count > 0).map(({ dateKey: day, count }) => ({ dateKey: day, count })) };
+    },
+  }),
+];
+
 const quickTaskTools = [
   defineTool({
     name: "crear_tarea_rapida",
     title: "Crear una tarea rápida",
-    description: "Crea una tarea rápida (de un solo día) en Taskit, para hoy o para otra fecha.",
+    description: "Crea una tarea rápida (de un solo día) en Taskit, para hoy, para otra fecha o sin fecha (dateKey: null).",
     annotations: CREATE,
-    input: z.strictObject({ title, reminderTime: reminderTime.optional(), dateKey: dateKey.optional() }),
+    input: z.strictObject({ title, reminderTime: reminderTime.optional(), dateKey: dateKey.nullable().optional().describe("YYYY-MM-DD; null para dejarla sin fecha y sin hora") }),
     run: async (args) => {
       const result = await createQuickTaskFor((await requireCurrentUser()).id, args);
       refreshDailyViews();
@@ -252,10 +302,10 @@ const quickTaskTools = [
     title: "Editar una tarea rápida",
     description: "Cambia el título, la hora de aviso o el día de una tarea rápida. Al cambiarla de día vuelve a quedar pendiente.",
     annotations: UPDATE,
-    input: z.strictObject({ taskId: id("de la tarea rápida"), title: title.optional(), reminderTime: reminderTime.optional(), dateKey: dateKey.optional().describe("Nuevo día, YYYY-MM-DD; hoy o posterior") }),
+    input: z.strictObject({ taskId: id("de la tarea rápida"), title: title.optional(), reminderTime: reminderTime.optional(), dateKey: dateKey.nullable().optional().describe("Nuevo día, YYYY-MM-DD; hoy o posterior. null la deja sin fecha y sin hora") }),
     run: async ({ taskId, ...changes }) => {
       const task = await ownedTask(taskId, "ONE_OFF", "Tarea rápida no encontrada");
-      return updateQuickTask({ taskId, title: task.title, reminderTime: task.reminderTime, ...given(changes) });
+      return updateQuickTask({ taskId, title: task.title, reminderTime: changes.dateKey === null ? null : task.reminderTime, ...given(changes) });
     },
   }),
   defineTool({
@@ -752,6 +802,7 @@ const notificationTools = [
 
 export const MCP_TOOLS: readonly McpTool[] = [
   ...todayTools,
+  ...planningTools,
   ...quickTaskTools,
   ...routineTools,
   ...projectTools,

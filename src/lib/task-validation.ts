@@ -146,7 +146,8 @@ export const quickTaskDateKeySchema = z
 export const createQuickTaskSchema = z.object({
   title: z.string().trim().min(1).max(120),
   reminderTime: quickTaskReminderTimeSchema,
-  dateKey: quickTaskDateKeySchema.default(() => localDateKey(new Date(), "UTC")),
+  // null leaves the task without a day.
+  dateKey: quickTaskDateKeySchema.nullable().default(() => localDateKey(new Date(), "UTC")),
   timezone: z
     .string()
     .trim()
@@ -154,13 +155,36 @@ export const createQuickTaskSchema = z.object({
     .max(100)
     .transform(normalizeTimezone)
     .default("UTC"),
+}).refine((task) => task.dateKey !== null || !task.reminderTime, "A task without a day cannot have a time");
+
+export const MAX_CAPTURED_ITEMS = 50;
+
+export const captureSchema = z.object({
+  timezone: z.string().trim().min(1).max(100).transform(normalizeTimezone),
+  items: z.array(z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("TASK"),
+      title: z.string().trim().min(1).max(120),
+      reminderTime: quickTaskReminderTimeSchema,
+      dateKey: quickTaskDateKeySchema.nullable(),
+    }).refine((task) => task.dateKey !== null || !task.reminderTime, "A task without a day cannot have a time"),
+    z.object({
+      kind: z.literal("ROUTINE"),
+      title: z.string().trim().min(1).max(120),
+      reminderTime: quickTaskReminderTimeSchema,
+      weekdays: scheduledWeekdaysSchema,
+    }),
+  ])).min(1).max(MAX_CAPTURED_ITEMS),
 });
+
+export const setTaskFocusSchema = z.object({ taskId: taskIdSchema, focused: z.boolean() });
 
 export const updateQuickTaskSchema = z.object({
   taskId: taskIdSchema,
   title: z.string().trim().min(1).max(120),
   reminderTime: quickTaskReminderTimeSchema,
-  dateKey: quickTaskDateKeySchema.optional(),
+  // Omitted keeps the day; null takes it away.
+  dateKey: quickTaskDateKeySchema.nullable().optional(),
 });
 
 export const deleteQuickTaskSchema = z.object({ taskId: taskIdSchema });

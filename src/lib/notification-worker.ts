@@ -120,6 +120,7 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
       timezone: true,
       startDate: true,
       isActive: true,
+      undated: true,
       eventMode: true,
       eventDuration: true,
       eventFailurePolicy: true,

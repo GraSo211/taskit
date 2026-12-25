@@ -1,35 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type FormEvent } from "react";
-import { IconCheck, IconPlus } from "@/components/icons";
+import { useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type FormEvent, type ReactNode } from "react";
+import { IconCheck, IconPlus, IconStar } from "@/components/icons";
 import { QuickTaskEditForm } from "@/components/QuickTasksSection";
 import type { DashboardData, DashboardTask, QuickTask } from "@/lib/dashboard-types";
 import { addDays, localDateKey } from "@/lib/task-time";
-import { buildToday, nextTapCount, type TodayItem } from "@/lib/today-logic";
+import { splitLines, type Captured } from "@/lib/quick-capture";
+import { buildToday, FOCUS_LIMIT, groupByMoment, nextTapCount, nextUp, type TodayItem } from "@/lib/today-logic";
+import { BrainDump } from "./BrainDump";
+import { describeCapture, deviceClock, longDate, readCapture } from "./capture-text";
 import "./today.css";
 
-export type NewQuickTask = { title: string; reminderTime: string | null; dateKey: string; timezone: string };
+export type NewQuickTask = { title: string; reminderTime: string | null; dateKey: string | null; timezone: string };
 
 type TodayViewProps = {
   data: DashboardData;
   onCount: (item: TodayItem, count: number) => void;
   onAdd: (task: NewQuickTask) => Promise<boolean>;
+  onCapture: (items: Captured[]) => Promise<boolean>;
   onMove: (task: QuickTask, dateKey: string) => Promise<boolean>;
+  onFocus: (item: TodayItem, focused: boolean) => void;
   onEditRoutine: (task: DashboardTask) => void;
 };
 
-export function TodayView({ data, onCount, onAdd, onMove, onEditRoutine }: TodayViewProps) {
+function watchMinute(onChange: () => void) {
+  const timer = setInterval(onChange, 15_000);
+  return () => clearInterval(timer);
+}
+
+export function TodayView({ data, onCount, onAdd, onCapture, onMove, onFocus, onEditRoutine }: TodayViewProps) {
+  // Only the device knows the hour, so the server renders this part empty.
+  const clock = useSyncExternalStore(watchMinute, () => deviceClock().time, () => null);
   const [moved, setMoved] = useState<QuickTask | null>(null);
-  const { day, week } = useMemo(() => buildToday(data), [data]);
+  const { day, week, undated } = useMemo(() => buildToday(data), [data]);
   const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clockSnapshots[0]?.dateKey;
   // Only what was already done on arrival is tucked away. Anything ticked now stays
   // put, so the list never moves under the finger and a mistake is one tap to undo.
   // Keys carry the day because the page may stay open past midnight.
   const arrivalKey = (item: TodayItem) => `${todayKey}:${item.key}`;
   const [doneOnArrival] = useState(() => new Set(day.filter((item) => item.done).map(arrivalKey)));
-  const open = day.filter((item) => !(item.done && doneOnArrival.has(arrivalKey(item))));
-  const tucked = day.filter((item) => item.done && doneOnArrival.has(arrivalKey(item)));
+  const focus = day.filter((item) => item.focused);
+  const open = day.filter((item) => !item.focused && !(item.done && doneOnArrival.has(arrivalKey(item))));
+  const groups = groupByMoment(open);
+  const next = clock ? nextUp(day, clock) : null;
+  const tucked = day.filter((item) => !item.focused && item.done && doneOnArrival.has(arrivalKey(item)));
   const doneCount = day.filter((item) => item.done).length;
   const allDone = day.length > 0 && doneCount === day.length;
   async function postpone(task: QuickTask) {
@@ -41,10 +56,11 @@ export function TodayView({ data, onCount, onAdd, onMove, onEditRoutine }: Today
     setMoved(null);
     if (!(await onMove(task, task.todayKey))) setMoved(task);
   }
-  const row = (item: TodayItem) => <TodayRow key={item.key} item={item} onCount={onCount} onPostpone={postpone} onEditRoutine={onEditRoutine} />;
+  const row = (item: TodayItem) => <TodayRow key={item.key} item={item} onCount={onCount} onPostpone={postpone} onEditRoutine={onEditRoutine}
+    onFocus={onFocus} canFocus={focus.length < FOCUS_LIMIT} onPlanToday={(task) => void onMove(task, task.todayKey)} />;
 
   return <div className="td">
-    <QuickCapture onAdd={onAdd} />
+    <QuickCapture onAdd={onAdd} onCapture={onCapture} />
 
     <section aria-labelledby="td-day">
       <div className="td-heading">
@@ -52,11 +68,19 @@ export function TodayView({ data, onCount, onAdd, onMove, onEditRoutine }: Today
         {day.length > 0 && <p aria-live="polite">{doneCount} de {day.length} hechas</p>}
       </div>
       {day.length > 0 && <div className="td-progress" aria-hidden="true"><span style={{ transform: `scaleX(${doneCount / day.length})` }} /></div>}
+      {next && <p className="td-next">Lo siguiente: <strong>{next.title}</strong> a las {next.time}</p>}
       <div role="status" className="td-moved">{moved && <>
         <span>«{moved.title}» pasa a mañana.</span>
         <button type="button" className="td-link" onClick={() => void undoPostpone(moved)}>Deshacer</button>
       </>}</div>
-      {open.length > 0 && <ul className="td-list">{open.map(row)}</ul>}
+      {focus.length > 0 && <div className="td-group">
+        <h3>Las {FOCUS_LIMIT} de hoy</h3>
+        <ul className="td-list td-list-focus">{focus.map(row)}</ul>
+      </div>}
+      {groups.map((group) => <div key={group.label} className="td-group">
+        {(groups.length > 1 || focus.length > 0) && <h3>{groups.length > 1 ? group.label : "El resto"}</h3>}
+        <ul className="td-list">{group.items.map(row)}</ul>
+      </div>)}
       {day.length === 0 && <p className="td-empty">No tienes nada para hoy. Escribe arriba lo primero que quieras hacer.</p>}
       {allDone && <p className="td-empty">Todo hecho por hoy.</p>}
       {tucked.length > 0 && <details className="td-done">
@@ -64,6 +88,8 @@ export function TodayView({ data, onCount, onAdd, onMove, onEditRoutine }: Today
         <ul className="td-list">{tucked.map(row)}</ul>
       </details>}
     </section>
+
+    <UndatedSection items={undated} row={row} onAdd={onAdd} />
 
     {week.length > 0 && <section aria-labelledby="td-week">
       <div className="td-heading"><h2 id="td-week">Esta semana</h2></div>
@@ -77,11 +103,43 @@ export function TodayView({ data, onCount, onAdd, onMove, onEditRoutine }: Today
   </div>;
 }
 
-function TodayRow({ item, onCount, onPostpone, onEditRoutine }: { item: TodayItem; onCount: TodayViewProps["onCount"]; onPostpone: (task: QuickTask) => void; onEditRoutine: TodayViewProps["onEditRoutine"] }) {
+function UndatedSection({ items, row, onAdd }: { items: TodayItem[]; row: (item: TodayItem) => ReactNode; onAdd: TodayViewProps["onAdd"] }) {
+  const [title, setTitle] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
+    setTitle("");
+    if (!(await onAdd({ title: cleanTitle, reminderTime: null, dateKey: null, timezone: deviceClock().timezone }))) {
+      setTitle((current) => current || cleanTitle);
+    }
+  }
+
+  const pending = items.filter((item) => !item.done).length;
+  return <section aria-labelledby="td-undated">
+    <div className="td-heading">
+      <h2 id="td-undated">Sin fecha</h2>
+      {items.length > 0 && <p>{pending === 1 ? "1 pendiente" : `${pending} pendientes`}</p>}
+    </div>
+    {items.length > 0 ? <ul className="td-list">{items.map(row)}</ul>
+      : <p className="td-empty">Lo que quieres hacer algún día, sin que ocupe el de hoy.</p>}
+    <form className="td-capture-main td-undated-add" onSubmit={submit}>
+      <input className="ui-field" value={title} onChange={(event) => setTitle(event.target.value)} aria-label="Nueva tarea sin fecha"
+        placeholder="Añadir algo sin fecha" maxLength={120} enterKeyHint="done" autoComplete="off" />
+      <button type="submit" className="ui-button-ghost" disabled={!title.trim()}>Añadir</button>
+    </form>
+  </section>;
+}
+
+function TodayRow({ item, canFocus, onCount, onFocus, onPlanToday, onPostpone, onEditRoutine }: { item: TodayItem; canFocus: boolean; onCount: TodayViewProps["onCount"]; onFocus: TodayViewProps["onFocus"]; onPlanToday: (task: QuickTask) => void; onPostpone: (task: QuickTask) => void; onEditRoutine: TodayViewProps["onEditRoutine"] }) {
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLButtonElement>(null);
   const saving = item.id.startsWith("temp-");
   const multi = item.target > 1;
+  const undated = item.kind === "QUICK" && item.quickTask.undated;
+  const hasSide = item.time !== null || multi || (item.kind === "QUICK" && !item.done);
+  const starrable = item.kind !== "WEEKLY" && (item.focused || (!item.done && canFocus));
 
   if (editing && item.kind === "QUICK") {
     return <li className="td-row td-row-editing">
@@ -109,55 +167,106 @@ function TodayRow({ item, onCount, onPostpone, onEditRoutine }: { item: TodayIte
       ? <Link className="td-text" href="/events">{text}</Link>
       : <button ref={titleRef} type="button" className="td-text" disabled={saving} title="Editar"
         onClick={() => item.kind === "QUICK" ? setEditing(true) : onEditRoutine(item.task)}>{text}</button>}
-    {item.time && <time className="td-time" dateTime={item.time}>{item.time}</time>}
-    {item.kind === "QUICK" && !item.done && <button type="button" className="td-postpone" disabled={saving} aria-label={`Pasar ${item.title} a mañana`}
-      onClick={() => onPostpone(item.quickTask)}>Mañana</button>}
-    {multi && <span className="td-count">
-      {item.count > 0 && !item.done && <button type="button" aria-label={`Quitar una repetición de ${item.title}`} onClick={() => onCount(item, item.count - 1)}>−</button>}
-      <span aria-live="polite">{item.count}/{item.target}</span>
+    {hasSide && <span className="td-side">
+      {item.time && <time className="td-time" dateTime={item.time}>{item.time}</time>}
+      {undated && !item.done && <button type="button" className="td-postpone" disabled={saving} aria-label={`Hacer ${item.title} hoy`}
+        onClick={() => onPlanToday(item.quickTask)}>Hoy</button>}
+      {item.kind === "QUICK" && !undated && !item.done && <button type="button" className="td-postpone" disabled={saving} aria-label={`Pasar ${item.title} a mañana`}
+        onClick={() => onPostpone(item.quickTask)}>Mañana</button>}
+      {multi && <span className="td-count">
+        {item.count > 0 && !item.done && <button type="button" aria-label={`Quitar una repetición de ${item.title}`} onClick={() => onCount(item, item.count - 1)}>−</button>}
+        <span aria-live="polite">{item.count}/{item.target}</span>
+      </span>}
     </span>}
+    {starrable && <button type="button" className="td-star" disabled={saving} aria-pressed={item.focused}
+      aria-label={`${item.title}, entre las ${FOCUS_LIMIT} de hoy`} title={item.focused ? `Quitar de las ${FOCUS_LIMIT} de hoy` : `Elegir entre las ${FOCUS_LIMIT} de hoy`}
+      onClick={() => onFocus(item, !item.focused)}><IconStar className="size-5" /></button>}
+    {!starrable && item.kind !== "WEEKLY" && <span className="td-star-gap" aria-hidden="true" />}
   </li>;
 }
 
-function QuickCapture({ onAdd }: { onAdd: TodayViewProps["onAdd"] }) {
+function QuickCapture({ onAdd, onCapture }: Pick<TodayViewProps, "onAdd" | "onCapture">) {
   const [title, setTitle] = useState("");
+  // What the text seems to say about when; null when it says nothing or was dismissed.
+  const [reading, setReading] = useState<Captured | null>(null);
+  const [literal, setLiteral] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [time, setTime] = useState("");
   const [date, setDate] = useState("");
   const [status, setStatus] = useState("");
+  const [dump, setDump] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // A day or an hour chosen by hand always wins over the text.
+  const manual = Boolean(date || time);
+
+  function change(text: string) {
+    setTitle(text);
+    const read = readCapture(text);
+    setReading(read.kind === "ROUTINE" || read.dateKey !== null ? read : null);
+    if (!text.trim()) setLiteral(false);
+  }
+
+  function paste(event: ClipboardEvent<HTMLInputElement>) {
+    const text = event.clipboardData.getData("text");
+    if (splitLines(text).length < 2) return;
+    // An input would join the lines into one title.
+    event.preventDefault();
+    setDump([title, text].filter((part) => part.trim()).join("\n"));
+  }
+
+  function closeDump(saved: number) {
+    setDump(null);
+    if (saved) { setTitle(""); setReading(null); setStatus(saved === 1 ? "1 guardada." : `${saved} guardadas.`); }
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const cleanTitle = title.trim();
-    if (!cleanTitle) return;
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    // Read the clock now, in the same timezone we send: the page may have been open since yesterday.
-    const today = localDateKey(new Date(), timezone);
-    const dateKey = date || today;
-    setTitle(""); setTime(""); setDate(""); setShowOptions(false); setStatus("");
+    const text = title.trim();
+    if (!text) return;
+    const { today, timezone } = deviceClock();
+    const read = readCapture(text);
+    const captured: Captured = manual || literal
+      ? { kind: "TASK", title: text, dateKey: date || today, reminderTime: time || null }
+      : read.kind === "TASK" ? { ...read, dateKey: read.dateKey ?? today } : read;
+    setTitle(""); setReading(null); setLiteral(false); setTime(""); setDate(""); setShowOptions(false); setStatus("");
     inputRef.current?.focus();
-    if (await onAdd({ title: cleanTitle, reminderTime: time || null, dateKey, timezone })) {
-      if (dateKey !== today) setStatus(`Añadida para el ${new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${dateKey}T12:00:00`))}.`);
+    const saved = captured.kind === "ROUTINE"
+      ? await onCapture([captured])
+      : await onAdd({ title: captured.title, reminderTime: captured.reminderTime, dateKey: captured.dateKey, timezone });
+    if (saved) {
+      if (captured.kind === "ROUTINE") setStatus(`Rutina creada: ${captured.title}, ${describeCapture(captured)}.`);
+      else if (captured.dateKey && captured.dateKey !== today) setStatus(`Añadida para el ${longDate(captured.dateKey)}.`);
     } else {
       // Give everything back, or a retry would land on today without its time.
-      setTitle((current) => current || cleanTitle);
+      setTitle((current) => current || text);
+      setLiteral(literal);
       setTime((current) => current || time);
       setDate((current) => current || date);
-      if (time || date) setShowOptions(true);
+      if (manual) setShowOptions(true);
     }
   }
 
+  if (dump !== null) return <BrainDump initialText={dump} onSave={onCapture} onClose={closeDump} />;
+
   return <form className="td-capture" onSubmit={submit}>
     <div className="td-capture-main">
-      <input ref={inputRef} className="ui-field" value={title} onChange={(event) => setTitle(event.target.value)}
-        aria-label="Nueva tarea" placeholder="¿Qué necesitas hacer?" maxLength={120} enterKeyHint="done" autoComplete="off" />
+      <input ref={inputRef} className="ui-field" value={title} onChange={(event) => change(event.target.value)} onPaste={paste}
+        aria-label="Nueva tarea" placeholder="Dentista martes 16:00" maxLength={120} enterKeyHint="done" autoComplete="off" />
       <button type="submit" className="ui-button" disabled={!title.trim()}>Añadir</button>
     </div>
-    {showOptions ? <div className="td-capture-options">
+    {reading && !literal && !manual && <p className="td-reading">
+      <span><strong>{reading.title}</strong>, {describeCapture(reading)}</span>
+      <button type="button" className="td-link" onClick={() => { setLiteral(true); inputRef.current?.focus(); }}>Dejar el texto tal cual</button>
+    </p>}
+    {showOptions && <div className="td-capture-options">
       <label>Día<input className="ui-field" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
       <label>Hora<input className="ui-field" type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
-    </div> : <button type="button" className="td-link" onClick={() => setShowOptions(true)}>Elegir día u hora</button>}
+    </div>}
+    <div className="td-capture-more">
+      {!showOptions && <button type="button" className="td-link" onClick={() => setShowOptions(true)}>Elegir día u hora</button>}
+      <button type="button" className="td-link" onClick={() => setDump(title.trim())}>Anotar varias cosas</button>
+    </div>
     <p role="status" className="td-status">{status}</p>
   </form>;
 }

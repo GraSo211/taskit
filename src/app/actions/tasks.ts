@@ -107,6 +107,7 @@ export async function createTask(input: unknown) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
+  revalidatePath("/weekly");
   return { id: task.id };
 }
 
@@ -285,6 +286,7 @@ export async function setDailyCompletionCount(input: unknown) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
+  revalidatePath("/weekly");
   return { taskId: task.id, dateKey: data.dateKey, count: data.count };
 }
 

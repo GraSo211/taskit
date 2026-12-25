@@ -3,7 +3,17 @@ import { addDays, isValidDateKey, weekdayOfDateKey, type DateKey } from "./task-
 // Reads "comprar pan mañana 18:00". Date and time only count at the start or the
 // end of the text, so words inside the title are never taken away from it.
 
-export type QuickCapture = { title: string; dateKey: DateKey; reminderTime: string | null };
+export type QuickCapture = {
+  title: string;
+  dateKey: DateKey;
+  reminderTime: string | null;
+  /** Whether the text said when; otherwise dateKey is just today. */
+  dated: boolean;
+};
+
+export type Captured =
+  | { kind: "TASK"; title: string; dateKey: DateKey | null; reminderTime: string | null }
+  | { kind: "ROUTINE"; title: string; weekdays: number[]; reminderTime: string | null };
 
 const WEEKDAYS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -109,6 +119,63 @@ export function parseQuickCapture(text: string, today: DateKey, currentTime: str
   }
 
   // "llamar a las 9" said in the afternoon means tomorrow.
+  const dated = dateKey !== null || reminderTime !== null;
   dateKey ??= reminderTime !== null && reminderTime <= currentTime ? addDays(today, 1) : today;
-  return { title, dateKey, reminderTime };
+  return { title, dateKey, reminderTime, dated };
+}
+
+const DAY = String.raw`(?:dom(?:ingos?)?|lun(?:es)?|mar(?:tes)?|mi[eé](?:rcoles)?|jue(?:ves)?|vie(?:rnes)?|s[aá]b(?:ados?)?)`;
+const DAY_SEPARATOR = String.raw`(?:\s*,\s*(?:y\s+)?|\s+y\s+|\s+)(?:los\s+)?`;
+const WORKDAYS = [1, 2, 3, 4, 5];
+
+const readDays = (text: string) => (plain(text).match(new RegExp(String.raw`\b${DAY}\b`, "g")) ?? [])
+  .map((name) => WEEKDAYS.findIndex((day) => day.startsWith(name.slice(0, 3))));
+
+// An empty list means every day, as in the routines themselves.
+const REPEATS: Reader<number[]>[] = [
+  { pattern: String.raw`(?:todos los d[ií]as|cada d[ií]a|a diario|diariamente)`, read: () => [] },
+  { pattern: String.raw`(?:entre semana|(?:todos )?los d[ií]as de semana)`, read: () => WORKDAYS },
+  { pattern: String.raw`(?:todos )?los fines de semana`, read: () => [0, 6] },
+  {
+    pattern: String.raw`(?:todos los d[ií]as )?de ${DAY} a ${DAY}`,
+    read: ([text]) => {
+      const [from, to] = readDays(text);
+      return Array.from({ length: ((to - from + 7) % 7) + 1 }, (_, index) => (from + index) % 7);
+    },
+  },
+  // One day needs "todos los", "cada" or "los"; naming several is already a repetition.
+  { pattern: String.raw`(?:todos los|cada|los) ${DAY}(?:${DAY_SEPARATOR}${DAY})*`, read: ([text]) => readDays(text) },
+  { pattern: String.raw`${DAY}(?:${DAY_SEPARATOR}${DAY})+`, read: ([text]) => readDays(text) },
+];
+
+/** Reads one line: a routine when it names a repetition, otherwise a task that may have no day. */
+export function parseCapture(text: string, today: DateKey, currentTime: string): Captured {
+  let title = text.normalize("NFC").replace(/\s+/g, " ").trim();
+  let reminderTime: string | null = null;
+  let weekdays: number[] | null = null;
+  for (let changed = true; changed; ) {
+    changed = false;
+    if (reminderTime === null) {
+      const time = take(title, TIME, today);
+      if (time) { title = time.rest; reminderTime = time.value; changed = true; }
+    }
+    if (weekdays === null) {
+      for (const reader of REPEATS) {
+        const repeat = take(title, reader, today);
+        if (repeat) { title = repeat.rest; weekdays = repeat.value; changed = true; break; }
+      }
+    }
+  }
+  if (weekdays !== null) {
+    return { kind: "ROUTINE", title, weekdays: [...new Set(weekdays)].sort((a, b) => a - b), reminderTime };
+  }
+  const task = parseQuickCapture(text, today, currentTime);
+  return { kind: "TASK", title: task.title, dateKey: task.dated ? task.dateKey : null, reminderTime: task.reminderTime };
+}
+
+/** One thought per line, without the bullets, numbers or boxes a pasted list may bring. */
+export function splitLines(text: string): string[] {
+  return text.split(/\r?\n/)
+    .map((line) => line.trim().replace(/^(?:[-*•–]\s+|\d{1,2}[.)]\s+)?(?:\[[ xX]?\]\s*)?/, "").trim())
+    .filter(Boolean);
 }

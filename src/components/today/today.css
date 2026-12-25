@@ -59,3 +59,46 @@
 @media (prefers-reduced-motion: reduce) {
   .td-progress span, .td-check > span { transition: none; }
 }
+
+.td-capture-more { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.td-reading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin: .5rem 0 0; color: var(--text-secondary); font-size: 14px; }
+.td-reading span { min-width: 0; overflow-wrap: anywhere; }
+.td-reading strong { color: var(--text-primary); font-weight: 600; }
+
+.td-next { margin: 0 0 .75rem; color: var(--text-secondary); font-size: 14px; overflow-wrap: anywhere; }
+.td-next strong { color: var(--text-primary); font-weight: 600; }
+.td-group + .td-group { margin-top: 1.25rem; }
+.td-group h3 { margin: 0 0 .5rem; color: var(--text-secondary); font-size: 13px; font-weight: 500; }
+.td-list-focus { border-color: var(--accent); }
+.td-star { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; margin-right: -.6rem; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.td-star:hover { background: var(--surface-raised); color: var(--text-primary); }
+.td-star[aria-pressed="true"] { color: var(--accent-soft); }
+.td-star[aria-pressed="true"] path { fill: currentColor; }
+.td-undated-add { margin-top: .6rem; }
+.td-undated-add .ui-button-ghost { min-height: 48px; }
+.td-undated-add .ui-button-ghost:disabled { opacity: .5; cursor: default; }
+
+.td-dump { display: grid; gap: .75rem; }
+.td-dump > label { color: var(--text-primary); font-size: 16px; font-weight: 600; }
+.td-dump > p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.td-dump textarea { field-sizing: content; min-height: 8rem; max-height: 50vh; line-height: 1.6; }
+.td-dump-row { flex-wrap: wrap; gap: .25rem .75rem; padding: .5rem .5rem .5rem 1rem; }
+.td-dump-row .td-title { min-width: 0; flex: 1 1 12rem; }
+.td-dump-row .ui-field { width: auto; max-width: 100%; flex: 0 1 auto; font-size: 14px; }
+.td-dump > .td-problem { color: var(--danger); }
+.td-dump-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.td-dump-actions .ui-button:disabled { background: var(--surface-raised); color: var(--text-muted); cursor: default; transform: none; box-shadow: none; }
+@media (pointer: coarse) { .td-dump-row .ui-field { font-size: 16px; } }
+
+.td-side { display: flex; flex: 0 0 auto; align-items: center; }
+.td-star-gap { width: 44px; flex: 0 0 44px; margin-right: -.6rem; }
+
+/* On a phone the title needs the width: the hour and the actions go under it. */
+@media (max-width: 480px) {
+  .td-row:has(> .td-side) { flex-wrap: wrap; }
+  .td-row:has(> .td-side) .td-text { flex: 1 1 calc(100% - 7rem); }
+  .td-side { width: 100%; min-height: 36px; order: 1; gap: .75rem; margin-top: -.5rem; padding-left: calc(48px + .25rem); }
+  .td-side .td-postpone { margin-left: -.6rem; }
+  .td-side .td-count { padding-left: 0; }
+  .td-star-gap { display: none; }
+}

@@ -1,6 +1,9 @@
 import type { DashboardData, DashboardTask, QuickTask } from "./dashboard-types";
 import { aggregateProgress, calculateWeeklyProgress } from "./task-logic";
 
+/** How many tasks can be picked as the ones that matter most today. */
+export const FOCUS_LIMIT = 3;
+
 type TodayItemBase = {
   key: string;
   id: string;
@@ -10,6 +13,7 @@ type TodayItemBase = {
   count: number;
   target: number;
   done: boolean;
+  focused: boolean;
 };
 
 export type TodayItem = TodayItemBase & (
@@ -20,17 +24,16 @@ export type TodayItem = TodayItemBase & (
 );
 
 /** Everything that can be ticked off today in one tap; projects are not, so they stay out. */
-export function buildToday(data: DashboardData): { day: TodayItem[]; week: TodayItem[] } {
+export function buildToday(data: DashboardData): { day: TodayItem[]; week: TodayItem[]; undated: TodayItem[] } {
   const day: TodayItem[] = [];
   const week: TodayItem[] = [];
+  const quickItem = (task: QuickTask): TodayItem => ({
+    kind: "QUICK", key: `quick-${task.id}`, id: task.id, title: task.title,
+    note: task.carried ? "Pendiente de antes" : null, time: task.reminderTime,
+    count: task.completed ? 1 : 0, target: 1, done: task.completed, focused: task.focused ?? false, quickTask: task,
+  });
 
-  for (const task of data.quickTasks) {
-    day.push({
-      kind: "QUICK", key: `quick-${task.id}`, id: task.id, title: task.title,
-      note: task.carried ? "Pendiente de antes" : null, time: task.reminderTime,
-      count: task.completed ? 1 : 0, target: 1, done: task.completed, quickTask: task,
-    });
-  }
+  day.push(...data.quickTasks.map(quickItem));
 
   for (const task of data.tasks) {
     const weekly = task.frequency === "WEEKLY";
@@ -39,7 +42,7 @@ export function buildToday(data: DashboardData): { day: TodayItem[]; week: Today
     const target = Math.max(1, task.targetCount);
     (weekly ? week : day).push({
       kind: task.frequency, key: `${weekly ? "weekly" : "daily"}-${task.id}`, id: task.id, title: task.title,
-      note: task.description, time: task.reminderTime, count, target, done: count >= target, task,
+      note: task.description, time: task.reminderTime, count, target, done: count >= target, focused: task.focused ?? false, task,
     });
   }
 
@@ -52,13 +55,31 @@ export function buildToday(data: DashboardData): { day: TodayItem[]; week: Today
     day.push({
       kind: "EVENT", key: `event-${event.id}`, id: event.id, title: event.title,
       note: `Día ${index + 1} de ${event.duration}`, time: null,
-      count: done ? 1 : 0, target: 1, done, dateKey: event.todayKey,
+      count: done ? 1 : 0, target: 1, done, focused: event.focused ?? false, dateKey: event.todayKey,
     });
   }
 
   // Array.sort is stable, so untimed items keep their original order at the end.
   day.sort((left, right) => (left.time ?? "99").localeCompare(right.time ?? "99"));
-  return { day, week };
+  return { day, week, undated: data.undatedTasks.map(quickItem) };
+}
+
+/** Splits an already sorted day by moment. Untimed items close the list. */
+export function groupByMoment(items: readonly TodayItem[]): Array<{ label: string; items: TodayItem[] }> {
+  const label = (time: string | null) =>
+    time === null ? "A cualquier hora" : time < "12:00" ? "Por la mañana" : time < "20:00" ? "Por la tarde" : "Por la noche";
+  const groups: Array<{ label: string; items: TodayItem[] }> = [];
+  for (const item of items) {
+    const current = groups.at(-1);
+    if (current?.label === label(item.time)) current.items.push(item);
+    else groups.push({ label: label(item.time), items: [item] });
+  }
+  return groups;
+}
+
+/** The first pending item whose hour has not passed yet. */
+export function nextUp(day: readonly TodayItem[], clock: string): TodayItem | null {
+  return day.find((item) => !item.done && item.time !== null && item.time >= clock) ?? null;
 }
 
 /** One tap adds a repetition; once the target is met it takes one back. */
@@ -72,20 +93,34 @@ export type DashboardPatch =
   | { kind: "quick"; taskId: string; completed: boolean }
   | { kind: "quickAdd"; task: QuickTask }
   | { kind: "quickMove"; taskId: string }
+  | { kind: "quickToday"; taskId: string }
+  | { kind: "focus"; taskId: string; focused: boolean }
   | { kind: "event"; taskId: string; dateKey: string; completed: boolean };
 
 /** Predicts what the server will return, so the screen can change on the tap itself. */
 export function applyDashboardPatch(data: DashboardData, patch: DashboardPatch): DashboardData {
   switch (patch.kind) {
     case "quickAdd":
-      return { ...data, quickTasks: [...data.quickTasks, patch.task] };
+      return patch.task.undated
+        ? { ...data, undatedTasks: [...data.undatedTasks, patch.task] }
+        : { ...data, quickTasks: [...data.quickTasks, patch.task] };
     case "quickMove":
       return { ...data, quickTasks: data.quickTasks.filter((task) => task.id !== patch.taskId) };
-    case "quick":
-      return {
-        ...data,
-        quickTasks: data.quickTasks.map((task) => task.id === patch.taskId ? { ...task, completed: patch.completed } : task),
-      };
+    case "quickToday":
+      return planForToday(data, patch.taskId, false);
+    case "focus": {
+      const mark = <T extends { id: string; focused?: boolean }>(items: T[]) =>
+        items.map((item) => item.id === patch.taskId ? { ...item, focused: patch.focused } : item);
+      return planForToday(
+        { ...data, quickTasks: mark(data.quickTasks), tasks: mark(data.tasks), events: mark(data.events) },
+        patch.taskId,
+        patch.focused,
+      );
+    }
+    case "quick": {
+      const tick = (task: QuickTask) => task.id === patch.taskId ? { ...task, completed: patch.completed } : task;
+      return { ...data, quickTasks: data.quickTasks.map(tick), undatedTasks: data.undatedTasks.map(tick) };
+    }
     case "event":
       return {
         ...data,
@@ -108,6 +143,17 @@ export function applyDashboardPatch(data: DashboardData, patch: DashboardPatch):
           : task.history,
       }));
   }
+}
+
+/** Takes a task out of the list without a day and into today's. */
+function planForToday(data: DashboardData, taskId: string, focused: boolean): DashboardData {
+  const task = data.undatedTasks.find((item) => item.id === taskId);
+  if (!task) return data;
+  return {
+    ...data,
+    undatedTasks: data.undatedTasks.filter((item) => item.id !== taskId),
+    quickTasks: [...data.quickTasks, { ...task, undated: false, startDate: task.todayKey, focused }],
+  };
 }
 
 function patchDaily(task: DashboardTask, dateKey: string, count: number): DashboardTask {
