@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DashboardData, DashboardEvent, DashboardTask, QuickTask } from "../src/lib/dashboard-types";
-import { applyDashboardPatch, buildToday, groupByMoment, nextTapCount, nextUp } from "../src/lib/today-logic";
+import { applyDashboardPatch, buildToday, groupByMoment, nextTapCount, nextUp, recentDays, recentTotals } from "../src/lib/today-logic";
 
 const TODAY = "2026-12-22";
 const progress = (completed: number, target: number) => ({
@@ -162,5 +162,23 @@ describe("tasks without a day and the three of today", () => {
     expect(buildToday(picked).day.filter((item) => item.focused).map((item) => item.id)).toEqual(["e1"]);
     const ticked = applyDashboardPatch(data({ undatedTasks: [waiting] }), { kind: "quick", taskId: "u1", completed: true });
     expect(ticked.undatedTasks[0].completed).toBe(true);
+  });
+});
+
+describe("the last seven days", () => {
+  const point = (dateKey: string, completed: boolean, scheduled = true) => ({ dateKey, completed, scheduled, count: completed ? 1 : 0 });
+  const task = routine({ history: { daily: { startDate: "2026-12-19", endDate: TODAY, points: [
+    point("2026-12-19", true), point("2026-12-20", false, false), point("2026-12-21", false), point(TODAY, false),
+  ] } } });
+
+  it("tells done, missed, still open and not due apart", () => {
+    expect(recentDays(task).map((day) => day.state)).toEqual(["off", "off", "off", "done", "off", "missed", "today"]);
+  });
+
+  it("adds up the daily routines only", () => {
+    const totals = recentTotals([task, { ...task, id: "r2" }, routine({ frequency: "WEEKLY" })]);
+    expect(totals).toHaveLength(7);
+    expect(totals[3]).toEqual({ dateKey: "2026-12-19", done: 2, due: 2 });
+    expect(totals[6]).toEqual({ dateKey: TODAY, done: 0, due: 2 });
   });
 });

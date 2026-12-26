@@ -8,9 +8,11 @@ import type { DashboardData, DashboardTask, QuickTask } from "@/lib/dashboard-ty
 import { addDays, localDateKey } from "@/lib/task-time";
 import { splitLines, type Captured } from "@/lib/quick-capture";
 import { buildToday, FOCUS_LIMIT, groupByMoment, nextTapCount, nextUp, type TodayItem } from "@/lib/today-logic";
+import { EventCard, HeroCard, PaymentsCard, RhythmCard, RoutinesCard } from "./BentoCards";
 import { BrainDump } from "./BrainDump";
 import { describeCapture, deviceClock, longDate, readCapture } from "./capture-text";
 import "./today.css";
+import "./bento.css";
 
 export type NewQuickTask = { title: string; reminderTime: string | null; dateKey: string | null; timezone: string };
 
@@ -59,47 +61,59 @@ export function TodayView({ data, onCount, onAdd, onCapture, onMove, onFocus, on
   const row = (item: TodayItem) => <TodayRow key={item.key} item={item} onCount={onCount} onPostpone={postpone} onEditRoutine={onEditRoutine}
     onFocus={onFocus} canFocus={focus.length < FOCUS_LIMIT} onPlanToday={(task) => void onMove(task, task.todayKey)} />;
 
+  // Without any task yet, only the device can say what day it is.
+  const dateKey = todayKey ?? (clock ? deviceClock().today : null);
+
   return <div className="td">
-    <QuickCapture onAdd={onAdd} onCapture={onCapture} />
+    <div className="bt-top">
+      <HeroCard dateKey={dateKey} done={doneCount} total={day.length} next={next} />
+      <section className="bt" aria-labelledby="bt-capture">
+        <header className="bt-head"><h2 id="bt-capture">Apuntar</h2></header>
+        <QuickCapture onAdd={onAdd} onCapture={onCapture} />
+      </section>
+      <section className="bt bt-focus" aria-labelledby="bt-focus">
+        <header className="bt-head"><h2 id="bt-focus">Las {FOCUS_LIMIT} de hoy</h2>{focus.length > 0 && <p>{focus.filter((item) => item.done).length} de {focus.length}</p>}</header>
+        {focus.length > 0 ? <ul className="td-list">{focus.map(row)}</ul>
+          : <p className="bt-hint"><IconStar className="size-5" />Marca con la estrella lo que más importa hoy.</p>}
+      </section>
+    </div>
 
-    <section aria-labelledby="td-day">
-      <div className="td-heading">
-        <h2 id="td-day">Para hoy</h2>
-        {day.length > 0 && <p aria-live="polite">{doneCount} de {day.length} hechas</p>}
+    <div className="bt-main">
+      <div className="bt-plan">
+        <section className="bt" aria-labelledby="td-day">
+          <header className="bt-head"><h2 id="td-day">{focus.length > 0 ? "El resto del día" : "Plan del día"}</h2></header>
+          <div role="status" className="td-moved">{moved && <>
+            <span>«{moved.title}» pasa a mañana.</span>
+            <button type="button" className="td-link" onClick={() => void undoPostpone(moved)}>Deshacer</button>
+          </>}</div>
+          {groups.map((group) => <div key={group.label} className="td-group">
+            {groups.length > 1 && <h3>{group.label}</h3>}
+            <ul className="td-list">{group.items.map(row)}</ul>
+          </div>)}
+          {open.length === 0 && <p className="td-empty">{day.length === 0 ? "No tienes nada para hoy."
+            : allDone ? "Todo hecho por hoy." : "No queda nada más aparte de las elegidas."}</p>}
+          {tucked.length > 0 && <details className="td-done">
+            <summary>Ya hechas ({tucked.length})</summary>
+            <ul className="td-list">{tucked.map(row)}</ul>
+          </details>}
+        </section>
+
+        <UndatedSection items={undated} row={row} onAdd={onAdd} />
       </div>
-      {day.length > 0 && <div className="td-progress" aria-hidden="true"><span style={{ transform: `scaleX(${doneCount / day.length})` }} /></div>}
-      {next && <p className="td-next">Lo siguiente: <strong>{next.title}</strong> a las {next.time}</p>}
-      <div role="status" className="td-moved">{moved && <>
-        <span>«{moved.title}» pasa a mañana.</span>
-        <button type="button" className="td-link" onClick={() => void undoPostpone(moved)}>Deshacer</button>
-      </>}</div>
-      {focus.length > 0 && <div className="td-group">
-        <h3>Las {FOCUS_LIMIT} de hoy</h3>
-        <ul className="td-list td-list-focus">{focus.map(row)}</ul>
-      </div>}
-      {groups.map((group) => <div key={group.label} className="td-group">
-        {(groups.length > 1 || focus.length > 0) && <h3>{groups.length > 1 ? group.label : "El resto"}</h3>}
-        <ul className="td-list">{group.items.map(row)}</ul>
-      </div>)}
-      {day.length === 0 && <p className="td-empty">No tienes nada para hoy. Escribe arriba lo primero que quieras hacer.</p>}
-      {allDone && <p className="td-empty">Todo hecho por hoy.</p>}
-      {tucked.length > 0 && <details className="td-done">
-        <summary>Ya hechas ({tucked.length})</summary>
-        <ul className="td-list">{tucked.map(row)}</ul>
-      </details>}
-    </section>
 
-    <UndatedSection items={undated} row={row} onAdd={onAdd} />
-
-    {week.length > 0 && <section aria-labelledby="td-week">
-      <div className="td-heading"><h2 id="td-week">Esta semana</h2></div>
-      <ul className="td-list">{week.map(row)}</ul>
-    </section>}
-
-    {data.payments.pendingCount > 0 && <Link className="td-payments" href="/pagos">
-      <span>{data.payments.pendingCount === 1 ? "1 pago pendiente" : `${data.payments.pendingCount} pagos pendientes`} este mes</span>
-      <strong>{new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(data.payments.pendingTotal)}</strong>
-    </Link>}
+      <div className="bt-side">
+        {week.length > 0 && <section className="bt" aria-labelledby="td-week">
+          <header className="bt-head"><h2 id="td-week">Metas de la semana</h2><Link href="/weekly">Ver semana</Link></header>
+          <ul className="td-list">{week.map(row)}</ul>
+        </section>}
+        <RhythmCard tasks={data.tasks} />
+        <RoutinesCard tasks={data.tasks} onEdit={onEditRoutine} />
+        <div className="bt-stack">
+          <EventCard events={data.events} todayKey={dateKey} />
+          <PaymentsCard payments={data.payments} />
+        </div>
+      </div>
+    </div>
   </div>;
 }
 
@@ -117,11 +131,11 @@ function UndatedSection({ items, row, onAdd }: { items: TodayItem[]; row: (item:
   }
 
   const pending = items.filter((item) => !item.done).length;
-  return <section aria-labelledby="td-undated">
-    <div className="td-heading">
+  return <section className="bt" aria-labelledby="td-undated">
+    <header className="bt-head">
       <h2 id="td-undated">Sin fecha</h2>
-      {items.length > 0 && <p>{pending === 1 ? "1 pendiente" : `${pending} pendientes`}</p>}
-    </div>
+      {pending > 0 && <p>{pending === 1 ? "1 pendiente" : `${pending} pendientes`}</p>}
+    </header>
     {items.length > 0 ? <ul className="td-list">{items.map(row)}</ul>
       : <p className="td-empty">Lo que quieres hacer algún día, sin que ocupe el de hoy.</p>}
     <form className="td-capture-main td-undated-add" onSubmit={submit}>
