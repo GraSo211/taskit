@@ -127,8 +127,7 @@ export default function DashboardClient({ data: serverData, view, week }: { data
       {week && <WeekBoard days={week} undatedTasks={data.undatedTasks} todayKey={todayKey ?? localDateKey(new Date(), "UTC")} />}
       <WeeklyLane tasks={weekly} onAdjust={setWeeklyCount} onEdit={setEditor} />
     </>;
-  const todayLabel = todayKey ? readableDate(todayKey) : "Un paso cada día";
-  const headings: Record<View, [string, string]> = { today: ["Hoy", todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Hoy cuenta", "Elige un paso pequeño y hazlo tuyo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o usa «Mover a…» para cambiarla de día."] };
+  const headings: Record<View, [string, string]> = { today: ["Hoy", ""], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Hoy cuenta", "Elige un paso pequeño y hazlo tuyo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o usa «Mover a…» para cambiarla de día."] };
   const isHome = view === "today" || view === "overview";
   return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} navItems={navItems} createLabel="Nueva rutina" quietCreate={isHome} heading={headings[view][0]} description={headings[view][1]}>
     {message && <p role="alert" className="kb-board-alert">{message}</p>}

@@ -61,9 +61,7 @@ export function DashboardShell({
                 </button>
               )}
             </div>
-            <p className="dashboard-description">
-              {description}
-            </p>
+            {description && <p className="dashboard-description">{description}</p>}
           </header>
           {children}
         </div>

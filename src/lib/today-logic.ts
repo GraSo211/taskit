@@ -1,4 +1,5 @@
 import type { DashboardData, DashboardTask, QuickTask } from "./dashboard-types";
+import { addDays } from "./task-time";
 import { aggregateProgress, calculateWeeklyProgress } from "./task-logic";
 
 /** How many tasks can be picked as the ones that matter most today. */
@@ -186,4 +187,35 @@ function withTasks(data: DashboardData, taskId: string, update: (task: Dashboard
       weekly: aggregateProgress(tasks.filter((task) => task.frequency === "WEEKLY").map((task) => task.progress.weekly)),
     },
   };
+}
+
+export type RecentDay = { dateKey: string; state: "done" | "missed" | "today" | "off" };
+
+/** The last seven days of a daily routine, today included; days before it started are "off". */
+export function recentDays(task: DashboardTask): RecentDay[] {
+  const points = new Map(task.history?.daily?.points.map((point) => [point.dateKey, point]));
+  return Array.from({ length: 7 }, (_, index) => {
+    const dateKey = addDays(task.todayKey, index - 6);
+    const point = points.get(dateKey);
+    const state = point?.completed ? "done"
+      : !point?.scheduled ? "off"
+        // Today is not over yet, so it never counts as missed.
+        : dateKey === task.todayKey ? "today" : "missed";
+    return { dateKey, state };
+  });
+}
+
+/** Daily routines due and done on each of the last seven days. */
+export function recentTotals(tasks: readonly DashboardTask[]): Array<{ dateKey: string; done: number; due: number }> {
+  const totals = new Map<string, { done: number; due: number }>();
+  for (const task of tasks) {
+    if (task.frequency !== "DAILY") continue;
+    for (const day of recentDays(task)) {
+      const total = totals.get(day.dateKey) ?? { done: 0, due: 0 };
+      if (day.state !== "off") total.due += 1;
+      if (day.state === "done") total.done += 1;
+      totals.set(day.dateKey, total);
+    }
+  }
+  return [...totals].sort(([left], [right]) => left.localeCompare(right)).map(([dateKey, total]) => ({ dateKey, ...total }));
 }
