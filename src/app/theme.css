@@ -23,8 +23,6 @@
   --paper: #2A282E;
   --paper-edge: #201F24;
   --paper-line: rgb(255 255 255 / 8%);
-  --paper-margin: rgb(255 120 120 / 28%);
-  --wall: #141317;
   --cork: #4A3728;
   --cork-dot: rgb(0 0 0 / 26%);
   --cork-frame: #33251A;
@@ -38,7 +36,6 @@
   --canvas-raised: color-mix(in oklab, var(--accent) var(--tint), var(--base-raised));
   --surface: color-mix(in oklab, var(--accent) var(--tint), var(--base-surface));
   --surface-raised: color-mix(in oklab, var(--accent) var(--tint), var(--base-surface-raised));
-  --rail: var(--canvas-raised);
   --secondary: var(--teal);
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-title), var(--font-body), ui-sans-serif, system-ui, sans-serif;
@@ -73,8 +70,6 @@
   --paper: #FFFDF6;
   --paper-edge: #EDE6D6;
   --paper-line: rgb(52 40 28 / 11%);
-  --paper-margin: rgb(208 60 60 / 30%);
-  --wall: #E2DDD3;
   --cork: #C99B6B;
   --cork-dot: rgb(98 60 24 / 26%);
   --cork-frame: #8F6239;

@@ -13,9 +13,6 @@
   --color-warm: var(--warm);
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-title), var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --radius-control: var(--radius-sm);
-  --radius-card: var(--radius-md);
-  --radius-panel: var(--radius-lg);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -25,7 +22,6 @@ body { min-width: 320px; max-width: 100%; overflow-x: clip; background: var(--ca
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 4px; }
 .display-type { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; }
-.soft-shadow { box-shadow: var(--shadow-card); }
 .iris-button { background: var(--accent); color: var(--accent-ink); border-radius: var(--radius-pill); transition: background-color .2s ease, transform .2s ease; }
 .iris-button:hover { background: var(--accent-deep); transform: translateY(-1px); }
 .ghost-link { color: var(--text-muted); transition: color .2s ease; }
@@ -256,7 +252,6 @@ select:focus-visible, summary:focus-visible, [tabindex="-1"]:focus-visible {
 .ui-button-ghost:hover { background: var(--surface-raised); color: var(--text-primary); }
 .ui-chip { display: inline-flex; min-height: 24px; align-items: center; border-radius: var(--radius-pill); background: var(--surface-raised); padding: 3px 9px; color: var(--text-secondary); font-size: 13px; font-weight: 500; line-height: 1.2; }
 .ui-chip-accent { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent-soft); }
-.ui-chip-warm { background: color-mix(in srgb, var(--warm) 13%, transparent); color: var(--warm); }
 .ui-chip-success { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
 .ui-field { width: 100%; min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--canvas-raised); padding: 10px 12px; color: var(--text-primary); font: inherit; font-size: 14px; }
 .ui-field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); outline: none; }
@@ -273,7 +268,6 @@ select:focus-visible, summary:focus-visible, [tabindex="-1"]:focus-visible {
 .ui-menu-popover button:disabled { opacity: .45; cursor: default; }
 .ui-menu-popover label { display: grid; gap: .3rem; padding: .45rem .7rem; color: var(--text-secondary); font-size: .82rem; }
 .ui-label { color: var(--text-secondary); font-size: 13px; font-weight: 600; line-height: 1.4; }
-.ui-kpi { color: var(--text-primary); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1.15; }
 .ui-divider { height: 1px; border: 0; background: var(--line); }
 .ui-enter { animation: ui-enter 460ms cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
 @keyframes ui-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
