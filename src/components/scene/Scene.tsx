@@ -155,7 +155,7 @@ function Meadow({ id, phase, slots }: DrawingProps) {
     <g stroke={c.mid} strokeWidth="2.5" strokeLinecap="round" fill="none" opacity=".8">
       {[40, 118, 196, 262, 338, 870, 942, 1010, 1090, 1160].map((x, index) => <path key={x} d={`M${x} ${392 + (index % 3) * 8}c-2-8-6-12-9-14M${x} ${392 + (index % 3) * 8}v-17M${x} ${392 + (index % 3) * 8}c2-7 5-11 9-13`} />)}
     </g>
-    {slots.map((slot) => <Grow key={slot.index} slot={slot} y={slot.index % 2 ? 406 : 396} scale={.98}><Flower slot={slot} stem={c.stem} /></Grow>)}
+    <g className="scene-slots">{slots.map((slot) => <Grow key={slot.index} slot={slot} y={slot.index % 2 ? 406 : 396} scale={.98}><Flower slot={slot} stem={c.stem} /></Grow>)}</g>
     {night && <g fill="#FFE58A">{[[330, 330], [452, 352], [760, 340], [840, 366], [560, 330], [1010, 352]].map(([x, y], index) => <circle key={x} cx={x} cy={y} r="3" className="scene-twinkle" style={{ animationDelay: `${index * -.9}s` }} />)}</g>}
   </>;
 }
@@ -196,13 +196,13 @@ function Reef({ id, phase, slots }: DrawingProps) {
     <path d="M248 392c-9-42 12-66 38-66s47 24 38 66Z" fill="#A66BD1" /><path d="M262 392c-5-32 4-50 24-50M286 392v-52M310 392c5-32-4-50-24-50" stroke="#C99AEA" strokeWidth="4" fill="none" />
     <path d="M888 392c-6-34 10-52 32-52s38 18 32 52Z" fill="#E77AA8" /><g fill="#F6B2CF">{[[906, 366], [922, 354], [936, 370], [918, 378]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="4.5" />)}</g>
     <path d="M0 378C140 352 270 366 420 376S700 362 860 376s230-16 340-10V420H0Z" fill={`url(#${id}-sand)`} />
-    {slots.map((slot) => <Grow key={slot.index} slot={slot} y={slot.index % 2 ? 402 : 388} scale={.9}>
+    <g className="scene-slots">{slots.map((slot) => <Grow key={slot.index} slot={slot} y={slot.index % 2 ? 402 : 388} scale={.9}>
       {slot.open ? <>
         <path d="M-27-13C-31-42-14-54 0-54S31-42 27-13Z" fill="#F7A8B8" /><path d="M-15-14-20-42M-5-14-7-52M5-14 7-52M15-14 20-42" stroke="#D97B92" strokeWidth="2.5" /><path d="M-24-13C-26-33-13-43 0-43S26-33 24-13Z" fill="#7E2F4E" opacity=".55" />
         <circle cy="-20" r="21" fill="#fff" opacity=".16" /><circle cy="-19" r="11.5" fill={`url(#${id}-pearl)`} /><circle cx="-4" cy="-23" r="3" fill="#fff" />
         <path d="M-29-13c3 14 14 19 29 19s26-5 29-19c-7 6-12-1-19 3-5 3-7 0-10 0s-5 3-10 0c-7-4-12 3-19-3Z" fill="#FFC5CF" />
       </> : <><path d="M-25-3C-27-20-12-27 0-27S27-20 25-3Z" fill="#8FA9C4" /><path d="M-13-4-16-20M0-4v-22M13-4l3-16" stroke="#6B88A8" strokeWidth="2.5" /><path d="M-27-4c4 9 13 12 27 12s23-3 27-12c-14 6-40 6-54 0Z" fill="#A9BFD4" /></>}
-    </Grow>)}
+    </Grow>)}</g>
     <g fill="none" stroke="#fff" strokeWidth="1.5" opacity=".45">{[[472, 250, 5], [484, 224, 3.5], [738, 272, 4], [748, 250, 6], [222, 240, 4]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}</g>
   </>;
 }
@@ -231,13 +231,13 @@ function NightSky({ id, phase, slots }: DrawingProps) {
     {phase === "noche" && <path className="scene-aurora" d="M140 70C300 130 380 20 560 74s290 60 470-26v150C900 250 760 180 600 196S300 260 140 190Z" fill={`url(#${id}-aurora)`} />}
     <SmallStars />
     <Moon x={960} y={156} r={27} id={id} />
-    {slots.map((slot) => {
+    <g className="scene-slots">{slots.map((slot) => {
       const y = 214 + [0, -34, 26, 12, -16, 30, -40, 4, 20, -28, 34, -8][slot.index];
       return <Grow key={slot.index} slot={slot} y={y}>
         {slot.open ? <><circle r="32" fill={`url(#${id}-star)`} /><path className="scene-twinkle" style={{ animationDelay: `${slot.index * -.7}s` }} d="M0-17C1.5-4 4-1.5 17 0 4 1.5 1.5 4 0 17-1.5 4-4 1.5-17 0-4-1.5-1.5-4 0-17Z" fill="#fff" /></>
           : <circle r="4" fill="none" stroke="#fff" strokeWidth="1.5" strokeDasharray="2.5 3" opacity=".75" />}
       </Grow>;
-    })}
+    })}</g>
     <path d="M0 312 90 262l70 34 96-74 84 62 70-34 110 54 96-48 104 52 118-88 92 66 86-44 184 80V420H0Z" fill={c.ridge[0]} />
     <path d="M256 222 340 284l-30-8-22 12-26-30-22 8ZM838 218l92 66-34-8-26 10-30-34-24 10Z" fill="#fff" opacity=".22" />
     <path d="M0 336 130 296l110 36 120-28 150 40 140-30 130 28 150-42 120 34 150-26V420H0Z" fill={c.ridge[1]} />
@@ -285,11 +285,11 @@ function Pond({ id, phase, slots }: DrawingProps) {
     <g fill="none" stroke={c.light} strokeWidth="2.5" opacity=".28" strokeLinecap="round"><path d="M80 130c40-18 70 14 110-4s62 8 90-4M360 250c34-16 62 12 98-4s60 8 88-6M690 200c40-18 66 12 104-4s70 10 96-4M930 128c30-14 60 12 92-2s50 8 80-4M180 320c36-16 64 12 98-2M760 390c30-14 60 10 96-4M640 96c26-12 48 8 74-2" /></g>
     <Koi x={350} y={196} turn={14} colors={["#FFF6EC", "#F0562E"]} /><Koi x={842} y={236} turn={196} colors={["#FF9B3D", "#FFF2DC"]} slow /><Koi x={1010} y={176} turn={150} colors={["#FFFDF8", "#2B2B36"]} /><Koi x={600} y={222} turn={-12} colors={["#F4B63F", "#E8622E"]} slow />
     {[[86, 300, 40, 30], [196, 262, 27, 200], [1118, 292, 42, 130], [1046, 372, 30, 260], [962, 330, 24, 20], [270, 374, 34, 100]].map(([x, y, r, turn]) => <g key={x} transform={`translate(${x} ${y})`}><Pad r={r} colors={c.pad} turn={turn} /></g>)}
-    {slots.map((slot) => <Grow key={slot.index} slot={slot} y={[330, 372, 384, 318, 326, 378, 380, 322, 330, 374, 376, 326][slot.index]} scale={.86}>
+    <g className="scene-slots">{slots.map((slot) => <Grow key={slot.index} slot={slot} y={[330, 372, 384, 318, 326, 378, 380, 322, 330, 374, 376, 326][slot.index]} scale={.86}>
       <Pad r={33} colors={c.pad} turn={slot.index * 67} />
       {slot.open && <><g fill="#F28DB6">{[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => <path key={angle} d={petal} transform={`rotate(${angle})`} />)}</g>
         <g fill="#FFD3E4">{[22, 82, 142, 202, 262, 322].map((angle) => <path key={angle} d={petal} transform={`rotate(${angle}) scale(.72)`} />)}</g><circle r="6.5" fill="#FFD257" /></>}
-    </Grow>)}
+    </Grow>)}</g>
     <g fill={c.leaf}><path d="M0 420V318c26 8 40 30 42 52 16-22 40-28 60-26-8 28-26 42-46 46 20-2 38 8 46 30ZM1200 420V300c-28 10-42 34-44 60-18-22-44-26-64-22 10 28 28 42 50 46-22 0-40 12-46 36Z" /></g>
     <g fill="#E0568C"><circle cx="38" cy="338" r="9" /><circle cx="52" cy="330" r="7" /><circle cx="1162" cy="326" r="9" /><circle cx="1150" cy="314" r="7" /></g>
   </>;
@@ -339,15 +339,16 @@ function Village({ id, phase, slots }: DrawingProps) {
       <path d="M0-176l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1Z" fill="#FFD24A" />
       <g>{[[-14, -110], [12, -96], [-28, -62], [6, -58], [30, -50], [-44, -18], [-12, -20], [24, -14], [48, -10]].map(([x, y], index) => <circle key={x} cx={x} cy={y} r="5" fill={bulbs[index % bulbs.length]} />)}</g></g>
     {[[30, 398, 1.3], [1168, 402, 1.2]].map(([x, y, s]) => <Pine key={x} x={x} y={y} s={s} color={c.pine[0]} shade={c.pine[1]} />)}
-    <path d={`M270 ${wireY(270)}Q600 ${wireY(600) * 2 - wireY(270)} 930 ${wireY(930)}`} fill="none" stroke={c.wire} strokeWidth="2.5" />
-    {slots.map((slot) => {
+    <g className="scene-slots">
+      <path d={`M270 ${wireY(270)}Q600 ${wireY(600) * 2 - wireY(270)} 930 ${wireY(930)}`} fill="none" stroke={c.wire} strokeWidth="2.5" />
+      {slots.map((slot) => {
       const color = bulbs[slot.index % bulbs.length];
       return <Grow key={slot.index} slot={slot} y={wireY(slot.x)}>
         {slot.open && <circle cy="19" r="26" fill={color} opacity=".28" />}
         <path d="M-5 0H5V8H-5Z" fill={c.wire} /><path d="M0 34C-12 27-12 14-5 7H5c7 7 7 20-5 27Z" fill={slot.open ? color : "#fff"} opacity={slot.open ? 1 : .42} />
         {slot.open && <ellipse cx="-3" cy="16" rx="2" ry="5" fill="#fff" opacity=".7" />}
       </Grow>;
-    })}
+    })}</g>
     <g fill="#fff">{[[90, 60], [180, 240], [300, 130], [390, 270], [500, 180], [580, 290], [690, 150], [760, 250], [860, 220], [930, 280], [1040, 190], [1130, 250], [640, 90], [440, 80]].map(([x, y], index) => <circle key={x} cx={x} cy={y} r={2 + (index % 3) * .8} className="scene-snow" style={{ animationDelay: `${index * -1.1}s` }} />)}</g>
   </>;
 }

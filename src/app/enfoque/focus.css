@@ -1,0 +1,59 @@
+@import "../../components/today/bento.css";
+.fo { display: grid; gap: 1rem; }
+.fo h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.fo-timer { display: grid; align-items: center; justify-items: center; gap: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: clamp(1.1rem, 3vw, 2.5rem); box-shadow: var(--shadow-card); }
+.dial { width: min(100%, 27rem); touch-action: none; user-select: none; }
+.dial[role="slider"] { cursor: grab; }
+.dial[role="slider"]:active { cursor: grabbing; }
+.dial:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 6px; border-radius: 50%; }
+.dial-body { fill: var(--accent); }
+.dial-rim { fill: color-mix(in oklab, var(--accent) 82%, #000); }
+.dial-face { fill: var(--paper); }
+.dial-wedge { fill: color-mix(in oklab, var(--accent) 30%, var(--paper)); }
+.dial-ticks { stroke: var(--text-primary); stroke-linecap: round; }
+.dial-numbers { fill: var(--text-primary); font-family: var(--font-display); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.dial-hand { fill: var(--accent); }
+.dial-grip { fill: var(--accent); stroke: var(--paper); stroke-width: 4; }
+.dial-knob { fill: var(--accent); }
+.dial-knob-shade { fill: rgb(0 0 0 / 20%); }
+.dial-knob-ring { fill: color-mix(in oklab, var(--accent) 90%, #000); }
+.dial-time { fill: var(--accent-ink); font-family: var(--font-display); font-size: 58px; font-weight: 700; letter-spacing: -.03em; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.dial[data-running="true"] .dial-time { font-size: 43px; }
+.dial-unit { fill: var(--accent-ink); font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+
+.fo-controls { display: grid; width: min(100%, 24rem); gap: 1.1rem; }
+.fo-status { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.fo-status:empty { display: none; }
+.fo-status strong { color: var(--text-primary); }
+.fo-status .td-link { display: block; min-height: 44px; border: 0; background: none; padding: 0; color: var(--accent-soft); font: inherit; font-weight: 600; cursor: pointer; }
+.fo-task { display: grid; margin: 0; color: var(--text-secondary); }
+.fo-task strong { color: var(--text-primary); font-family: var(--font-display); font-size: 1.7rem; line-height: 1.15; overflow-wrap: anywhere; }
+.fo-presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+.fo-presets button { min-height: 52px; border: 0; border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text-primary); font-family: var(--font-display); font-size: 20px; font-weight: 700; cursor: pointer; }
+.fo-presets button:hover { background: color-mix(in oklab, var(--accent) 20%, var(--surface-raised)); }
+.fo-presets button[aria-pressed="true"] { background: var(--text-primary); color: var(--canvas); }
+.fo-select { color: var(--text-secondary); font-size: 14px; }
+.fo-select .ui-field { margin-top: .4rem; min-height: 50px; }
+.fo-main { min-height: 56px; font-size: 17px; }
+.fo-actions { display: grid; gap: .5rem; }
+.fo-actions .ui-button-ghost { min-height: 48px; font-size: 14px; }
+
+.fo-list { margin: 1rem 0 0; padding: 0; list-style: none; }
+.fo-list li { display: flex; min-height: 46px; align-items: center; gap: .8rem; border-top: 1px solid var(--line); font-size: 14px; }
+.fo-list strong { flex: none; min-width: 3.6rem; font-variant-numeric: tabular-nums; }
+.fo-list span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-list time { flex: none; color: var(--text-secondary); font-size: 13px; }
+.fo-sessions .td-empty { margin: 1rem 0 0; color: var(--text-secondary); font-size: 14px; }
+
+.fo-breathe { text-align: center; }
+.br { position: relative; display: grid; width: min(100%, 15rem); aspect-ratio: 1; margin: 0 auto; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--note-ink); font: inherit; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+.br svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.br span { position: relative; }
+.br-petals { fill: color-mix(in oklab, var(--accent) 34%, #fff); fill-opacity: .55; stroke: color-mix(in oklab, var(--accent) 60%, #fff); stroke-width: 1; transform: scale(.72); transition: transform 1s ease-in-out; }
+[data-mode="dark"] .br-petals { fill: color-mix(in oklab, var(--accent) 45%, #fff); fill-opacity: .7; }
+.br[data-step="Inhala"] .br-petals { transform: scale(1.1); transition-duration: 4s; }
+.br[data-step="Sostén"] .br-petals { transform: scale(1.1); }
+.br[data-step="Exhala"] .br-petals { transform: scale(.62); transition-duration: 6s; }
+.fc-total { margin: .7rem 0 0; color: var(--text-secondary); font-size: 14px; }
+
+@media (min-width: 860px) { .fo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .fo-timer { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .dial { justify-self: center; } .fo-controls { justify-self: start; } }
