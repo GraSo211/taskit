@@ -1,5 +1,7 @@
 .pg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .pg-head h2 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -.015em; }
+.pg-before { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .8rem; margin: 0; border-radius: var(--radius-md); background: var(--surface); padding: .35rem 1.1rem; box-shadow: var(--shadow-card); color: var(--text-secondary); font-size: 15px; }
+.pg-before a { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-soft); font-weight: 600; }
 .pg-nav { display: flex; align-items: center; gap: .5rem; }
 .pg-arrow { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-card); color: var(--text-primary); font-size: 22px; line-height: 1; text-decoration: none; }
 .pg-arrow:hover { background: var(--surface-raised); }

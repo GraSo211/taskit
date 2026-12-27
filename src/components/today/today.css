@@ -86,6 +86,6 @@
 @container (max-width: 400px) {
   .td-row:has(.td-postpone) { flex-wrap: wrap; }
   .td-row:has(.td-postpone) .td-text { flex: 1 1 calc(100% - 7rem); }
-  .td-side:has(.td-postpone) { width: 100%; min-height: 36px; order: 1; gap: .75rem; margin-top: -.5rem; padding-left: calc(48px + .25rem - 10px); }
+  .td-side:has(.td-postpone) { width: 100%; min-height: 36px; order: 1; gap: .75rem; margin-top: -.9rem; padding-left: calc(48px + .25rem - 10px); }
   .td-side .td-postpone { margin-left: -.6rem; }
 }

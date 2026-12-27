@@ -11,6 +11,7 @@ import { signOut } from "@/lib/auth-client";
 import type { ProjectDetail } from "@/lib/dal";
 import { ProjectDeleteDialog } from "../ProjectDeleteDialog";
 import { ProjectEditor } from "../ProjectEditor";
+import { ProjectTrail } from "../ProjectTrail";
 import "@/app/views.css";
 import "../projects.css";
 
@@ -23,8 +24,6 @@ export default function ProjectDetailClient({ data, initialEdit = false }: { dat
   const [pendingDelete, setPendingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { completed, target, percentage, isComplete } = project.progress;
-  const status = target === 0 ? "Sin tareas" : isComplete ? "Completo" : "En curso";
 
   useEffect(() => {
     if (initialEdit) router.replace(`/projects/${project.id}`);
@@ -78,13 +77,7 @@ export default function ProjectDetailClient({ data, initialEdit = false }: { dat
             <button type="button" className="is-danger" onClick={() => { setError(""); setPendingDelete(true); }}>Eliminar proyecto</button>
           </MoreMenu>
         </div>
-        <div className="ui-card project-detail-progress">
-          <div className="project-detail-progress-copy">
-            <div><p className="project-detail-count"><strong>{completed}</strong> de {target} tareas</p></div>
-            <span className={`ui-chip ${isComplete ? "project-chip-complete" : target ? "project-chip-active" : ""}`}>{status}</span>
-          </div>
-          <div className="project-progress-track" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-label="Tareas completadas"><span style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }} /></div>
-        </div>
+        <ProjectTrail subtasks={project.subtasks} />
         {error && !pendingDelete && <p className="vw-state-message" role="alert">{error}</p>}
         {busy && <p className="project-saving" aria-live="polite">Guardando…</p>}
         <section className="ui-card project-task-panel" aria-labelledby="project-tasks-title">

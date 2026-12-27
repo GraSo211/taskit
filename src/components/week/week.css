@@ -46,12 +46,11 @@
 [data-mode="dark"] .wk-card[data-kind="EVENT"] { --marker: color-mix(in srgb, var(--note-blue) 34%, transparent); }
 .wk-card.is-done { --marker: transparent !important; }
 .is-done .wk-title { color: var(--text-muted); text-decoration: line-through; }
-.wk-move { width: 5.9rem; min-height: 44px; flex: none; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
-/* A long title takes the whole line and leaves the control under it. */
-.wk-card[data-long="true"] { flex-wrap: wrap; }
-.wk-card[data-long="true"] .wk-text { flex-basis: calc(100% - 3rem); }
-.wk-card[data-long="true"] .wk-check ~ .wk-move { margin-left: 1.7rem; }
-.wk-move:hover { color: var(--text-primary); }
+/* An icon with the list of days on top of it, so it never takes room from the title. */
+.wk-move { position: relative; display: grid; width: 44px; height: 44px; flex: none; place-items: center; margin-right: -.7rem; border-radius: 14px; color: var(--text-muted); }
+.wk-move select { position: absolute; width: 100%; height: 100%; border: 0; font-size: 16px; opacity: 0; cursor: pointer; inset: 0; }
+.wk-move:hover { background: var(--surface-raised); color: var(--text-primary); }
+.wk-move:focus-within { outline: 3px solid var(--accent-soft); outline-offset: -3px; }
 .wk-move option { background: var(--surface); color: var(--text-primary); }
 
 .wk-past { display: none; margin: 0; color: var(--text-secondary); font-size: 14px; }
@@ -60,14 +59,12 @@
 @media (min-width: 640px) { .wk-page { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wk-day:nth-child(odd) { border-right: 1px solid var(--paper-line); } }
 @media (min-width: 1180px) {
   .wk-book { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px; }
-  .wk-page { grid-template-rows: repeat(2, minmax(16rem, auto)); }
+  .wk-page { align-content: stretch; grid-template-rows: minmax(16rem, auto) minmax(16rem, 1fr); }
   .wk-page:first-child { border-radius: 11px 4px 4px 11px; box-shadow: inset -16px 0 18px -16px rgb(0 0 0 / 30%); }
   .wk-page:last-child { border-radius: 4px 11px 11px 4px; box-shadow: inset 16px 0 18px -16px rgb(0 0 0 / 30%); }
   .wk-day:nth-child(n+3) { border-bottom: 0; }
   .wk-book::after { position: absolute; z-index: 1; top: 20px; bottom: 20px; left: 50%; width: 56px; background: radial-gradient(circle at 7px 14px, rgb(0 0 0 / 60%) 4px, transparent 4.6px), radial-gradient(circle at 49px 14px, rgb(0 0 0 / 60%) 4px, transparent 4.6px), linear-gradient(transparent 11px, #a5a19b 11px 12px, #f6f4f0 12px 15px, #85817b 15px 17px, transparent 17px) 50% 0 / 42px 28px no-repeat; background-repeat: repeat-y; background-size: 56px 28px, 56px 28px, 42px 28px; content: ""; pointer-events: none; transform: translateX(-50%); }
 }
-/* iOS zooms the page when a focused field is under 16px. */
-@media (pointer: coarse) { .wk-move { font-size: 16px; } }
 
 /* The week looked back on: a bar per day under the face of its mood. */
 .wr { display: grid; gap: 1.2rem 2.5rem; border-radius: var(--radius-lg); background: var(--surface); padding: clamp(1.1rem, 2.6vw, 1.7rem); box-shadow: var(--shadow-card); }

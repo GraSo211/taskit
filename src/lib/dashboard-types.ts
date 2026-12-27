@@ -96,6 +96,8 @@ export type DashboardData = {
   events: DashboardEvent[];
   quickTasks: QuickTask[];
   undatedTasks: QuickTask[];
+  /** Planned for yesterday and not done. Empty when pending tasks already carry over by themselves. */
+  leftovers: QuickTask[];
   quickTaskCarryOver: boolean;
   payments: PaymentPendingSummary;
 };

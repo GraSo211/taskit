@@ -27,6 +27,11 @@
 .hy-capture .td-capture-main .ui-field:focus { border-color: var(--accent); }
 .hy-capture { padding-bottom: .5rem; }
 
+.hy-left { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; container-type: normal; }
+.hy-left > div:first-child { min-width: 0; flex: 1 1 16rem; }
+.hy-left p { margin: .2rem 0 0; color: var(--text-secondary); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.hy-left-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
 .hy-pair { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .hy-grid, .hy-main, .hy-side { display: grid; min-width: 0; align-content: start; gap: 1rem; }
 @media (min-width: 640px) and (max-width: 1179px) { .hy-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hy-three { grid-column: 1 / -1; } }
@@ -48,14 +53,16 @@
 .hb-check > svg circle + circle { stroke: color-mix(in oklab, var(--hb) 60%, var(--text-primary)); transition: stroke-dasharray 260ms ease-out; }
 .hb[data-done="true"] .hb-check { border-color: transparent; background: var(--note-ink); color: var(--hb); }
 .hb[data-done="true"] .hb-check > svg:has(circle) { display: none; }
-.hb-side { position: relative; display: flex; margin: -.3rem -.4rem 0 0; }
-.hb-side button { display: grid; width: 40px; height: 44px; place-items: center; border: 0; border-radius: 14px; background: none; color: color-mix(in oklab, var(--text-primary) 75%, var(--hb)); font-size: 22px; cursor: pointer; }
+.hb-side { position: relative; display: flex; width: 40px; justify-content: flex-end; justify-self: end; margin: -.3rem -.4rem 0 0; }
+.hb-side button { display: grid; width: 40px; flex: none; height: 44px; place-items: center; border: 0; border-radius: 14px; background: none; color: color-mix(in oklab, var(--text-primary) 75%, var(--hb)); font-size: 22px; cursor: pointer; }
 .hb-side button:hover { background: color-mix(in oklab, var(--hb) 34%, transparent); }
-.hb-text { grid-column: 1 / -1; align-self: end; min-width: 0; pointer-events: none; }
-.hb-text button { position: relative; display: -webkit-box; max-width: 100%; overflow: hidden; border: 0; background: none; padding: 0; color: inherit; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.2; text-align: left; overflow-wrap: anywhere; pointer-events: auto; min-height: 24px; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.hb-text button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hb-text { align-self: end; min-width: 0; pointer-events: none; }
+.hb-text h3 { display: -webkit-box; overflow: hidden; margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* Away from the middle of the tile, where a tap ticks the routine. */
+.hb-edit { position: relative; display: grid; width: 40px; height: 44px; align-self: end; justify-self: end; place-items: center; margin: 0 -.4rem -.2rem 0; border: 0; border-radius: 14px; background: none; color: inherit; font-size: 18px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
+.hb-edit:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
 .hb-text p { margin: .2rem 0 0; overflow: hidden; color: color-mix(in oklab, currentColor 78%, transparent); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.hb-foot { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; margin: 0; pointer-events: none; }
+.hb-foot { display: flex; min-height: 24px; grid-column: 1 / -1; align-items: center; justify-content: space-between; margin: 0; pointer-events: none; }
 .hb-days { display: flex; gap: 4px; }
 .hb-days i { width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; opacity: .55; }
 .hb-days i[data-state="done"] { background: currentColor; opacity: 1; }
@@ -124,6 +131,7 @@
 .hy-party { position: fixed; z-index: 80; display: grid; place-items: center; inset: 0; overflow: hidden; pointer-events: none; }
 .hy-party i { position: absolute; top: -16px; left: var(--x); width: 9px; height: 14px; border-radius: 2px; background: var(--note-yellow); opacity: 0; animation: hy-fall var(--fall) var(--wait) cubic-bezier(.3,.4,.6,1); }
 .hy-party p { margin: 0; border-radius: 4px; background: var(--note-yellow); padding: 1rem 2rem; box-shadow: 0 18px 40px rgb(0 0 0 / 35%); color: var(--note-ink); font-family: var(--font-hand); font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: 700; line-height: 1.1; opacity: 0; animation: hy-note 2600ms cubic-bezier(.2,.9,.3,1.2); }
+.hy-party small { display: block; font-size: .55em; font-weight: 600; text-align: center; }
 .hy-party i:nth-child(4n + 1) { background: var(--note-pink); }
 .hy-party i:nth-child(4n + 2) { background: var(--note-blue); }
 .hy-party i:nth-child(4n + 3) { width: 11px; height: 11px; border-radius: 50%; background: var(--note-green); }

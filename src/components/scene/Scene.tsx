@@ -134,8 +134,7 @@ function Meadow({ id, phase, slots }: DrawingProps) {
       <circle cx={sx} cy={sy} r="150" fill={`url(#${id}-glow)`} /><circle cx={sx} cy={sy} r="34" fill={c.sun} />
     </>}
     <Cloud x={1040} y={176} s={.72} color={c.cloud[0]} shade={c.cloud[1]} slow />
-    <Cloud x={700} y={132} s={.6} color={c.cloud[0]} shade={c.cloud[1]} />
-    <Cloud x={420} y={196} s={.42} color={c.cloud[0]} shade={c.cloud[1]} slow />
+    <Cloud x={790} y={132} s={.6} color={c.cloud[0]} shade={c.cloud[1]} />
     <path d="M0 262C90 226 170 214 262 238 340 206 430 204 520 236 610 210 720 214 806 240 900 206 1010 206 1200 246V420H0Z" fill={c.far} />
     <path d="M0 284C130 244 250 250 360 276 470 262 560 264 640 276 780 250 960 244 1200 276V420H0Z" fill={c.far2} />
     <path d="M330 420C360 330 440 284 600 284s250 46 280 136Z" fill={`url(#${id}-lake)`} />

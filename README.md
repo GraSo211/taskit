@@ -20,6 +20,8 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 + PostgreSQL �
 - **Año** (`/year`): un cuadro por día según lo completado, con resumen por mes y el ánimo y la línea de diario de cada día.
 - Vistas diaria, historial y panel con gráficas de cumplimiento.
 - Tareas con subtareas, tareas rápidas, rutinas y repeticiones de un paso en el tablero.
+- **Proyectos** (`/projects/…`): cada uno es un camino cuesta arriba, con una parada por paso y una bandera al final.
+- Lo que quedó sin hacer se ofrece una vez al día siguiente, y la app abierta de noche pasa sola al día nuevo.
 - Proyectos y eventos con borrado lógico e historial consultable.
 - Pagos mensuales con cuotas editables.
 - Avisos por push web y Telegram: tareas, pagos por vencer y resumen de los domingos (ver más abajo).

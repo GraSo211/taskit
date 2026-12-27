@@ -10,7 +10,7 @@ import { IconCheck } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { PaymentMonthItem, PaymentsPageData } from "@/lib/payment-types";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
-import { formatARS } from "@/lib/payment-logic";
+import { formatARS, monthLabel } from "@/lib/payment-logic";
 import "@/app/views.css";
 import "./pagos.css";
 
@@ -93,6 +93,10 @@ export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) 
 
         {error && <p className="vw-state-message" role="alert">{error}</p>}
 
+        {month.previousPending > 0 && <p className="pg-before">
+          {month.previousPending === 1 ? "Quedó 1 pago" : `Quedaron ${month.previousPending} pagos`} sin marcar de {monthLabel(month.previousMonthKey)}.
+          <Link href={`/pagos?month=${month.previousMonthKey}`}>Ver ese mes</Link>
+        </p>}
         {month.items.length > 0 && <Summary month={month} />}
 
         {month.items.length === 0 ? (

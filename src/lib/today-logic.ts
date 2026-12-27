@@ -95,6 +95,7 @@ export type DashboardPatch =
   | { kind: "quickAdd"; task: QuickTask }
   | { kind: "quickMove"; taskId: string }
   | { kind: "quickToday"; taskId: string }
+  | { kind: "leftovers" }
   | { kind: "focus"; taskId: string; focused: boolean }
   | { kind: "event"; taskId: string; dateKey: string; completed: boolean };
 
@@ -109,6 +110,12 @@ export function applyDashboardPatch(data: DashboardData, patch: DashboardPatch):
       return { ...data, quickTasks: data.quickTasks.filter((task) => task.id !== patch.taskId) };
     case "quickToday":
       return planForToday(data, patch.taskId, false);
+    case "leftovers":
+      return {
+        ...data,
+        leftovers: [],
+        quickTasks: [...data.quickTasks, ...data.leftovers.map((task) => ({ ...task, dateKey: task.todayKey, startDate: task.todayKey, focused: false }))],
+      };
     case "focus": {
       const mark = <T extends { id: string; focused?: boolean }>(items: T[]) =>
         items.map((item) => item.id === patch.taskId ? { ...item, focused: patch.focused } : item);

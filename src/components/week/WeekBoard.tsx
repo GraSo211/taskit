@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useOptimistic, useState, type DragEvent } from "react";
 import { setDailyCompletionCount } from "@/app/actions/tasks";
 import { setQuickTaskCompletion, updateQuickTask } from "@/app/actions/quick-tasks";
-import { IconCheck } from "@/components/icons";
+import { IconCalendar, IconCheck } from "@/components/icons";
 import { playCompletionSound } from "@/lib/completion-sound";
 import type { QuickTask } from "@/lib/dashboard-types";
 import { addDays, getMondayWeekWindow } from "@/lib/task-time";
@@ -114,7 +114,6 @@ export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; 
 
   const card = (item: WeekItem, column: string) => <li key={item.key}
     data-kind={item.kind}
-    data-long={item.canMove && item.title.length > 20}
     className={`wk-card ${item.done ? "is-done" : ""} ${dragging === item.key ? "is-dragging" : ""}`}
     draggable={item.canMove}
     onDragStart={(event) => {
@@ -133,11 +132,11 @@ export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; 
       {item.kind === "EVENT" && <span className="wk-kind">Evento{item.done ? ", hecho" : ""}</span>}
       {item.target > 1 && <span className="wk-kind">{item.count} de {item.target}</span>}
     </div>
-    {item.canMove && <select className="wk-move" value="" aria-label={`Mover ${item.title} a otro día`}
+    {item.canMove && <span className="wk-move"><IconCalendar className="size-5" /><select value="" title="Mover a otro día" aria-label={`Mover ${item.title} a otro día`}
       onChange={(event) => move(item, column, event.target.value)}>
       <option value="" disabled>Mover a…</option>
       {destinations.filter(({ value }) => value !== column).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-    </select>}
+    </select></span>}
   </li>;
 
   const items = board.days.flatMap((day) => day.items);

@@ -208,6 +208,19 @@ export function selectQuickTasks(
     .map(({ task }) => task);
 }
 
+/** What was planned for yesterday and never got done, on any day. It is offered once, the day after. */
+export function selectLeftovers(
+  records: Parameters<typeof selectQuickTasks>[0],
+  completions: Parameters<typeof selectQuickTasks>[1],
+  date: Date,
+): DashboardQuickTask[] {
+  const done = new Set(completions.map((row) => row.taskId));
+  return records.filter((record) => !done.has(record.id)).flatMap((record) => {
+    const yesterday = addDays(localDateKey(date, normalizeTimezone(record.timezone)), -1);
+    return selectQuickTasks([record], [], { date, selectedDateKey: yesterday, carryOver: false });
+  });
+}
+
 /** Tasks waiting without a day. One ticked today stays until tomorrow, so it can be undone. */
 export function selectUndatedTasks(
   records: ReadonlyArray<{ id: string; title: string; timezone: string; startDate: Date; undated?: boolean }>,
@@ -532,6 +545,8 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     carryOver: quickTaskCarryOver,
   });
   const undatedTasks = selectUndatedTasks(quickTaskRecords, quickTaskCompletions, date);
+  // With carry-over on they are already in today's list.
+  const leftovers = quickTaskCarryOver || selectedDateKey ? [] : selectLeftovers(quickTaskRecords, quickTaskCompletions, date);
 
   const taskData = eligibleSelectedDateTasks.map(({ task, timezone, todayKey }) => {
     const completionCounts = completionsByTask.get(task.id) ?? new Map<DateKey, number>();
@@ -657,6 +672,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     tasks: dashboardTasks,
     quickTasks,
     undatedTasks,
+    leftovers,
     quickTaskCarryOver,
     projects,
     events,
@@ -950,16 +966,23 @@ export async function getPaymentsPageData(monthKey?: unknown): Promise<PaymentsP
 
   const selectedMonth = isValidMonthKey(monthKey) ? monthKey : currentMonthKey();
   const todayKey = todayKeyFor();
-  const items = sortPaymentItems(await loadPaymentMonthItems(user.id, selectedMonth, todayKey));
+  const isCurrentMonth = selectedMonth === currentMonthKey();
+  const previousMonthKey = addMonths(selectedMonth, -1);
+  const [monthItems, previousItems] = await Promise.all([
+    loadPaymentMonthItems(user.id, selectedMonth, todayKey),
+    isCurrentMonth ? loadPaymentMonthItems(user.id, previousMonthKey, todayKey) : [],
+  ]);
+  const items = sortPaymentItems(monthItems);
 
   return {
     user: { name: user.name, email: user.email },
     month: {
       monthKey: selectedMonth,
       monthLabel: monthLabel(selectedMonth),
-      isCurrentMonth: selectedMonth === currentMonthKey(),
+      isCurrentMonth,
       todayKey,
-      previousMonthKey: addMonths(selectedMonth, -1),
+      previousMonthKey,
+      previousPending: previousItems.filter((item) => !item.paid).length,
       nextMonthKey: addMonths(selectedMonth, 1),
       items,
       summary: summarizePayments(items),

@@ -39,9 +39,18 @@ const event = (overrides: Partial<DashboardEvent> = {}): DashboardEvent => ({
 const data = (overrides: Partial<DashboardData> = {}): DashboardData => ({
   user: { name: "Test", email: "test@example.com" }, clock: null, earlierDayStreak: 0,
   progress: { daily: progress(0, 1), weekly: progress(0, 1) },
-  tasks: [], projects: [], events: [], quickTasks: [], undatedTasks: [], quickTaskCarryOver: false,
+  tasks: [], projects: [], events: [], quickTasks: [], undatedTasks: [], leftovers: [], quickTaskCarryOver: false,
   payments: { monthKey: "2026-12", pendingCount: 0, pendingTotal: 0, totalCount: 0 },
   ...overrides,
+});
+
+describe("leftovers", () => {
+  it("lands in today's list at once", () => {
+    const old = quick({ id: "old", startDate: "2026-12-21", dateKey: "2026-12-21" });
+    const next = applyDashboardPatch(data({ leftovers: [old], quickTasks: [quick()] }), { kind: "leftovers" });
+    expect(next.leftovers).toEqual([]);
+    expect(next.quickTasks.map((task) => [task.id, task.dateKey, task.startDate])).toEqual([["q1", TODAY, TODAY], ["old", TODAY, TODAY]]);
+  });
 });
 
 describe("buildToday", () => {

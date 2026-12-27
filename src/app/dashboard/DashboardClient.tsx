@@ -110,6 +110,9 @@ export default function DashboardClient({ data: serverData, view, week, extras }
     const patch: DashboardPatch | null = task.undated ? { kind: "quickToday", taskId: task.id } : dateKey === task.dateKey ? null : { kind: "quickMove", taskId: task.id };
     return mutate(patch, () => updateQuickTask({ taskId: task.id, title: task.title, reminderTime: task.reminderTime, dateKey }), "No pudimos mover la tarea. Inténtalo de nuevo.");
   }
+  function bringLeftovers(tasks: QuickTask[]) {
+    return mutate({ kind: "leftovers" }, () => Promise.all(tasks.map((task) => updateQuickTask({ taskId: task.id, title: task.title, reminderTime: task.reminderTime, dateKey: task.todayKey }))), "No pudimos pasar las tareas a hoy. Inténtalo de nuevo.");
+  }
   function moveBoardItem(item: BoardItem, destination: BoardStatus) {
     if (!item.draggable || item.status === destination) return;
     if (item.type === "QUICK") setQuickCompleted(item.quickTask, destination === "done");
@@ -125,7 +128,7 @@ export default function DashboardClient({ data: serverData, view, week, extras }
     <Link href="/" aria-current={view === "today" ? "page" : undefined}>Lista</Link>
     <Link href="/?vista=tablero" aria-current={view === "overview" ? "page" : undefined}>Tablero</Link>
   </nav>;
-  const content = view === "today" && extras ? <TodayView data={data} extras={extras} switcher={switcher} onCreateRoutine={() => setEditor("new")} onCount={setTodayCount} onAdd={addQuickTask} onCapture={captureAll} onMove={moveQuickTask} onFocus={setFocus} onEditRoutine={setEditor} />
+  const content = view === "today" && extras ? <TodayView data={data} extras={extras} switcher={switcher} onCreateRoutine={() => setEditor("new")} onCount={setTodayCount} onAdd={addQuickTask} onCapture={captureAll} onMove={moveQuickTask} onBringLeftovers={bringLeftovers} onFocus={setFocus} onEditRoutine={setEditor} />
     : view === "overview" ? overview
     : view === "daily" ? <>
       <DayNav dateKey={selectedDateKey} todayKey={todayKey ?? selectedDateKey} onGo={(dateKey) => router.push(dateKey ? `/daily?date=${dateKey}` : "/daily")} />
@@ -136,7 +139,7 @@ export default function DashboardClient({ data: serverData, view, week, extras }
       {week && <WeekBoard week={week} undatedTasks={data.undatedTasks} todayKey={todayKey ?? localDateKey(new Date(), "UTC")} />}
       <WeeklyGoals tasks={weekly} onAdjust={setWeeklyCount} onEdit={setEditor} />
     </>;
-  const headings: Record<View, [string, string]> = { today: ["Hoy", ""], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Rutinas", "Lo que repites, y cómo te viene saliendo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o usa «Mover a…» para cambiarla de día."] };
+  const headings: Record<View, [string, string]> = { today: ["Hoy", ""], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Rutinas", "Lo que repites, y cómo te viene saliendo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o toca su calendario para cambiarla de día."] };
   return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} createLabel="Nueva rutina" hideHeader={view === "today"} heading={headings[view][0]} description={headings[view][1]}>
     {message && <p role="alert" className="kb-board-alert">{message}</p>}
     {view === "overview" && switcher}

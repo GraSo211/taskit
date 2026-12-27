@@ -374,6 +374,21 @@ describe("getDashboardData quick tasks", () => {
 
     const data = await getDashboardData(new Date("2026-08-20T12:00:00.000Z"));
     expect(data.quickTasks).toEqual([]);
+    expect(data.leftovers).toMatchObject([{ id: "q-yesterday", startDate: "2026-08-19", todayKey: "2026-08-20" }]);
+  });
+
+  it("offers only what yesterday left undone", async () => {
+    mocks.findTasks.mockResolvedValue([
+      quickTask({ id: "q-older", startDate: "2026-08-18" }),
+      quickTask({ id: "q-done", startDate: "2026-08-19" }),
+      quickTask({ id: "q-today", startDate: "2026-08-20" }),
+    ]);
+    mocks.findCompletions.mockResolvedValue([{ taskId: "q-done", date: new Date("2026-08-19T00:00:00.000Z") }]);
+    expect((await getDashboardData(new Date("2026-08-20T12:00:00.000Z"))).leftovers).toEqual([]);
+
+    mocks.findUser.mockResolvedValue({ quickTaskCarryOver: true });
+    mocks.findTasks.mockResolvedValue([quickTask({ id: "q-yesterday", startDate: "2026-08-19" })]);
+    expect((await getDashboardData(new Date("2026-08-20T12:00:00.000Z"))).leftovers).toEqual([]);
   });
 
   it("carries pending one-offs from the last 7 days and drops older ones", async () => {

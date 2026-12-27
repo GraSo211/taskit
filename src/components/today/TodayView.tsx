@@ -15,6 +15,7 @@ import { describeCapture, deviceClock, readCapture } from "./capture-text";
 import { CheckinCard } from "./CheckinCard";
 import { FocusCard } from "./FocusCard";
 import { HabitTiles } from "./HabitTiles";
+import { Leftovers } from "./Leftovers";
 import { TodayHero } from "./TodayHero";
 import { longDate } from "@/lib/display-text";
 import "./today.css";
@@ -31,6 +32,7 @@ type TodayViewProps = {
   onAdd: (task: NewQuickTask) => Promise<boolean>;
   onCapture: (items: Captured[]) => Promise<boolean>;
   onMove: (task: QuickTask, dateKey: string) => Promise<boolean>;
+  onBringLeftovers: (tasks: QuickTask[]) => Promise<boolean>;
   onFocus: (item: TodayItem, focused: boolean) => void;
   onEditRoutine: (task: DashboardTask) => void;
   onCreateRoutine: () => void;
@@ -41,7 +43,7 @@ function watchMinute(onChange: () => void) {
   return () => clearInterval(timer);
 }
 
-export function TodayView({ data, extras, switcher, onCount, onAdd, onCapture, onMove, onFocus, onEditRoutine, onCreateRoutine }: TodayViewProps) {
+export function TodayView({ data, extras, switcher, onCount, onAdd, onCapture, onMove, onBringLeftovers, onFocus, onEditRoutine, onCreateRoutine }: TodayViewProps) {
   // Only the device knows the hour, so the server renders this part empty.
   const clock = useSyncExternalStore(watchMinute, () => deviceClock().time, () => null);
   const [moved, setMoved] = useState<QuickTask | null>(null);
@@ -80,6 +82,7 @@ export function TodayView({ data, extras, switcher, onCount, onAdd, onCapture, o
     <TodayHero clock={clock} dateKey={dateKey} name={data.user.name} done={doneCount} total={day.length} next={next}
       streak={dayStreak(data.tasks, data.earlierDayStreak)} completions={extras.completions} switcher={switcher} />
     <section className="bt hy-capture" aria-label="Apuntar"><QuickCapture onAdd={onAdd} onCapture={onCapture} /></section>
+    {data.leftovers.length > 0 && <Leftovers tasks={data.leftovers} onBring={onBringLeftovers} />}
 
     <div className="hy-grid">
       <div className="hy-main">

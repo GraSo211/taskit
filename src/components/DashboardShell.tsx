@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppearanceKeeper } from "./appearance/AppearancePanel";
+import { NewDay } from "./NewDay";
 import { OfflineReady } from "./OfflineReady";
 import { AppNavigation } from "./AppNavigation";
 
@@ -55,6 +56,7 @@ export function DashboardShell({
         </div>
       </main>
       <AppearanceKeeper />
+      <NewDay />
       <OfflineReady />
     </div>
   );

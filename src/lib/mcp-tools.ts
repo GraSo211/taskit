@@ -198,7 +198,7 @@ const todayTools = [
     name: "ver_dia",
     title: "Ver el tablero de un día",
     description:
-      "Devuelve el tablero de cualquier día (hoy por defecto): rutinas diarias y semanales con su progreso, tareas rápidas, tareas sin fecha (undatedTasks) y resumen de pagos pendientes del mes actual.",
+      "Devuelve el tablero de cualquier día (hoy por defecto): rutinas diarias y semanales con su progreso, tareas rápidas, tareas sin fecha (undatedTasks), lo que quedó sin hacer de ayer si no se arrastra solo (leftovers) y resumen de pagos pendientes del mes actual.",
     annotations: READ,
     input: z.strictObject({ dateKey: dateKey.optional() }),
     run: async (args) => {
@@ -208,6 +208,7 @@ const todayTools = [
         routines: data.tasks.map((task) => ({ ...task, history: undefined })),
         quickTasks: data.quickTasks,
         undatedTasks: data.undatedTasks,
+        leftovers: data.leftovers,
         quickTaskCarryOver: data.quickTaskCarryOver,
         payments: data.payments,
       };
