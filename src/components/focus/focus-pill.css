@@ -1,0 +1,10 @@
+.fp { display: flex; min-width: 0; min-height: 44px; align-items: center; gap: .5rem; border: 0; border-radius: var(--radius-pill); background: var(--accent); padding: 0 1rem; color: var(--accent-ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.fp:hover { background: var(--accent-deep); }
+.fp svg { flex: none; }
+.fp strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fp span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-sidebar .fp { width: 100%; }
+.app-sidebar .fp-slot:has(.fp) { margin-bottom: .4rem; }
+.mobile-bar .fp-slot { min-width: 0; margin-left: auto; }
+.mobile-bar .fp { min-height: 36px; padding: 0 .8rem; }
+.mobile-bar .fp:not(.fp-done) span { display: none; }

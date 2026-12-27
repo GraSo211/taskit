@@ -5,10 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { createPayment, createPaymentCategory, importOdsPayments, setPaymentActive, updatePayment } from "@/app/actions/payments";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import { signOut } from "@/lib/auth-client";
-import { isValidMonthKey, monthsElapsed } from "@/lib/payment-logic";
+import { isValidMonthKey, monthsElapsed, formatARS } from "@/lib/payment-logic";
 import type { PaymentAdminItem, PaymentAdminPageData, PaymentKind } from "@/lib/payment-types";
 import "@/app/views.css";
 
@@ -20,15 +19,6 @@ export default function PaymentAdmin({ data }: { data: PaymentAdminPageData }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const navItems = [
-    { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
-    { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> },
-    { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Pagos", href: "/pagos", active: true, icon: <IconWallet className="size-5" /> },
-    { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
-  ];
   const active = data.payments.filter((item) => item.active);
   const archived = data.payments.filter((item) => !item.active);
   const groups = data.categories
@@ -74,7 +64,7 @@ export default function PaymentAdmin({ data }: { data: PaymentAdminPageData }) {
     if (!busy) setEditor(null);
   }
 
-  return <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading="Administración de pagos" description="Organiza los pagos de tu checklist mensual. Puedes agregar tantos como necesites.">
+  return <DashboardShell userName={data.user.name} onSignOut={logout} heading="Administración de pagos" description="Organiza los pagos de tu checklist mensual. Puedes agregar tantos como necesites.">
     <div className="vw-payment-admin ui-enter">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <Link href="/pagos" className="ui-button-ghost self-start">Volver a la checklist</Link>
@@ -197,8 +187,7 @@ function PaymentEditor({ data, payment, busy, error, onError, onClose, onSaved }
 
   return <div className="vw-dialog-backdrop" data-lenis-prevent>
     <div ref={dialogRef} onKeyDown={onKeyDown} role="dialog" aria-modal="true" aria-labelledby="payment-editor-title" className="vw-dialog vw-form-card">
-      <p className="ui-label vw-eyebrow">{payment ? "Editar pago" : "Nuevo pago"}</p>
-      <h2 id="payment-editor-title" className="display-type mt-2 text-2xl sm:text-3xl">{payment ? "Ajusta sus detalles" : "Añade un pago"}</h2>
+      <h2 id="payment-editor-title" className="display-type mt-2 text-2xl sm:text-3xl">{payment ? "Editar pago" : "Nuevo pago"}</h2>
       <form onSubmit={(event) => void submit(event)} className="mt-6 grid gap-4 sm:grid-cols-2">
         <label className="ui-label sm:col-span-2">Título<input ref={titleRef} autoFocus name="title" required maxLength={120} defaultValue={payment?.title ?? ""} className={inputClass} /></label>
         <div>
@@ -264,9 +253,6 @@ function readableMonth(monthKey: string) {
   return new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1));
 }
 
-function formatARS(amount: number) {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount);
-}
 
 function slug(value: string) {
   return value.toLocaleLowerCase("es").replace(/[^a-z0-9]+/g, "-");

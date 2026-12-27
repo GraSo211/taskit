@@ -11,10 +11,17 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 + PostgreSQL �
 - Pantalla **Hoy**: apunta, completa y edita desde una sola lista (tareas rápidas, rutinas del día, eventos manuales y metas de la semana). El tablero sigue en `/?vista=tablero`.
 - Captura en lenguaje natural: «dentista martes 16:00» crea la tarea en su día y «gimnasio lunes y jueves 7:00», una rutina. «Anotar varias cosas» (o pegar una lista) guarda una por línea, con vista previa.
 - **Sin fecha**: tareas que esperan sin ocupar el día. **Las 3 de hoy**: hasta tres tareas destacadas; la elección caduca al cambiar de día.
-- **Semana** (`/weekly`): siete columnas con rutinas, tareas y eventos; las tareas rápidas se cambian de día arrastrándolas o con «Mover a…».
-- **Año** (`/year`): un cuadro por día según lo completado, con resumen por mes.
+- **Calendario** (`/calendar`): el mes en una hoja de pared, con tareas, eventos y pagos en su día. Arrastra una tarea para cambiarla de fecha.
+- **Notas** (`/notas`): un corcho para ideas y listas; una nota puede pasar a tarea.
+- **Enfoque** (`/enfoque`): temporizador de perilla que suma los minutos a tu día, con descansos y sonido de fondo.
+- **Buscador** (tecla `/` o `Ctrl+K`): encuentra tareas, proyectos, notas, eventos y pagos, va a cualquier pantalla y apunta sin salir de donde estás.
+- Registro de ánimo, energía y una línea de diario en Hoy, y temas de color en «Apariencia» (tecla `T` para cambiar).
+- **Semana** (`/weekly`): una agenda de siete días con rutinas, tareas y eventos; las tareas rápidas se cambian de día arrastrándolas o con «Mover a…». Debajo, el balance: cada día con su ánimo, el mejor, las rutinas sin fallar, la que más costó y la diferencia con la semana anterior.
+- **Año** (`/year`): un cuadro por día según lo completado, con resumen por mes y el ánimo y la línea de diario de cada día.
 - Vistas diaria, historial y panel con gráficas de cumplimiento.
 - Tareas con subtareas, tareas rápidas, rutinas y repeticiones de un paso en el tablero.
+- **Proyectos** (`/projects/…`): cada uno es un camino cuesta arriba, con una parada por paso y una bandera al final.
+- Lo que quedó sin hacer se ofrece una vez al día siguiente, y la app abierta de noche pasa sola al día nuevo.
 - Proyectos y eventos con borrado lógico e historial consultable.
 - Pagos mensuales con cuotas editables.
 - Avisos por push web y Telegram: tareas, pagos por vencer y resumen de los domingos (ver más abajo).
@@ -111,7 +118,7 @@ npx web-push generate-vapid-keys   # NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVAT
 openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
 ```
 
-- **Push**: el usuario activa el permiso desde *Ajustes → Notificaciones*. El service worker está en `public/sw.js`. En iPhone y iPad hay que añadir antes la web a la pantalla de inicio (iOS 16.4 o posterior).
+- **Push**: el usuario activa el permiso desde *Ajustes → Notificaciones*. El service worker está en `public/sw.js`. También guarda `/sin-conexion`, la página que se ve al abrir la app sin internet; si la cambias, sube el número de `OFFLINE_CACHE`. En iPhone y iPad hay que añadir antes la web a la pantalla de inicio (iOS 16.4 o posterior).
 - **Telegram**: crea el bot con BotFather, define `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME`, y registra el webhook:
 
   ```bash

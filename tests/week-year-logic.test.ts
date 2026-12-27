@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyWeekPatch, buildWeek } from "../src/lib/week-logic";
+import { applyWeekPatch, buildWeek, monthGrid } from "../src/lib/week-logic";
 import { summarizeYear } from "../src/lib/year-logic";
 
 const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
@@ -65,5 +65,13 @@ describe("summarizeYear", () => {
   it("is empty but complete without data", () => {
     const summary = summarizeYear(2026, "2026-12-23", []);
     expect(summary.days.every((entry) => entry.level === 0)).toBe(true);
+  });
+});
+
+describe("monthGrid", () => {
+  it("covers whole weeks from Monday", () => {
+    expect(monthGrid("2026-12")).toEqual({ start: "2026-11-30", length: 35 });
+    expect(monthGrid("2027-02")).toEqual({ start: "2027-02-01", length: 28 });
+    expect(monthGrid("2026-08")).toEqual({ start: "2026-07-27", length: 42 });
   });
 });

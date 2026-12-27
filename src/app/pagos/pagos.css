@@ -1,0 +1,44 @@
+.pg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.pg-head h2 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -.015em; }
+.pg-before { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .8rem; margin: 0; border-radius: var(--radius-md); background: var(--surface); padding: .35rem 1.1rem; box-shadow: var(--shadow-card); color: var(--text-secondary); font-size: 15px; }
+.pg-before a { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-soft); font-weight: 600; }
+.pg-nav { display: flex; align-items: center; gap: .5rem; }
+.pg-arrow { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-card); color: var(--text-primary); font-size: 22px; line-height: 1; text-decoration: none; }
+.pg-arrow:hover { background: var(--surface-raised); }
+
+/* The month's receipt, torn off at the bottom. */
+.pg-receipt { container-type: inline-size; min-width: 0; border-radius: 10px 10px 0 0; background: var(--paper); padding: 1.6rem clamp(1.2rem, 3vw, 1.8rem) 2.2rem; color: var(--text-secondary); filter: drop-shadow(0 6px 10px rgb(40 22 6 / 16%)); mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
+.pg-receipt p { margin: 0; font-size: 15px; }
+.pg-total { display: block; margin: .1rem 0 .9rem; color: var(--text-primary); font-family: var(--font-display); font-size: min(3.3rem, calc(100cqi / (var(--digits) * .58))); white-space: nowrap; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.pg-bar { height: 10px; margin-bottom: .7rem; overflow: hidden; border-radius: 10px; background: var(--surface-raised); }
+.pg-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.pg-categories { display: grid; gap: .5rem; margin: 1.3rem 0 0; border-top: 2px dashed var(--line-strong); padding: 1.1rem 0 0; list-style: none; }
+.pg-categories li { display: flex; align-items: baseline; gap: .5rem; font-size: 15px; }
+.pg-categories i { flex: 1; border-bottom: 2px dotted var(--line-strong); }
+.pg-categories b { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg-categories li[data-paid="true"] span, .pg-categories li[data-paid="true"] b { text-decoration: line-through; }
+
+.pg-lists { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
+.pg-title { margin: 0 0 .7rem; color: var(--text-primary); font-family: var(--font-display); font-size: 20px; font-weight: 600; }
+.pg-list { margin: 0; border-radius: var(--radius-lg); background: var(--surface); padding: .3rem clamp(.8rem, 2vw, 1.2rem); box-shadow: var(--shadow-card); list-style: none; }
+.pg-list li { display: flex; min-width: 0; align-items: center; gap: .9rem; padding: .85rem 0; }
+.pg-list li + li { border-top: 1px solid var(--line); }
+.pg-check { display: grid; width: 44px; height: 44px; flex: none; place-items: center; border: 2.5px solid var(--text-muted); border-radius: 50%; background: none; color: var(--accent-ink); cursor: pointer; }
+.pg-check:hover:not(:disabled) { border-color: var(--accent); }
+.pg-check[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); }
+.pg-check:disabled { opacity: .5; cursor: wait; }
+.pg-text { min-width: 0; flex: 1; }
+.pg-text h4 { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.pg-text p { margin: .1rem 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
+.pg-text [data-overdue="true"] { color: var(--danger); font-weight: 600; }
+.pg-list strong { flex: none; color: var(--text-primary); font-size: 16px; font-variant-numeric: tabular-nums; }
+.pg-list li[data-paid="true"] h4, .pg-list li[data-paid="true"] strong { color: var(--text-secondary); font-weight: 500; }
+.pg-list .ui-menu-popover { min-width: 15rem; }
+
+@media (min-width: 1000px) {
+  .vw-payments { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); align-items: start; gap: 1.6rem 2rem; }
+  .vw-payments > :not(.pg-receipt, .pg-lists) { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) { .pg-list li { gap: .6rem; } .pg-list .ui-menu summary { width: 2.2rem; } }
+/* On the narrowest phones the amount goes under the name instead of squeezing it. */
+@media (max-width: 370px) { .pg-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: .2rem; } .pg-list strong { grid-row: 2; grid-column: 2; } .pg-check, .pg-list .ui-menu { grid-row: 1 / 3; } }

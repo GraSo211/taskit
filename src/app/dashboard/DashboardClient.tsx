@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useEffect, useOptimistic, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type MouseEvent } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createTask, setDailyCompletionCount, setWeeklyCompletionCount, updateTask } from "@/app/actions/tasks";
 import { setEventDayOutcome } from "@/app/actions/events";
@@ -10,12 +10,12 @@ import { createCaptured, createQuickTask, setQuickTaskCompletion, updateQuickTas
 import { signOut } from "@/lib/auth-client";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProgressWidget } from "@/components/board/ProgressWidget";
-import { CompletionChart } from "@/components/CompletionCharts";
-import { IconCalendar, IconCheck, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
+import { IconCheck } from "@/components/icons";
+import { MoreMenu } from "@/components/MoreMenu";
 import { QuickTasksSection } from "@/components/QuickTasksSection";
+import { DailyRoutines, DayNav, WeeklyGoals } from "@/components/routines/RoutineLanes";
 import { TodayView, type NewQuickTask } from "@/components/today/TodayView";
-import { WeekBoard } from "@/components/week/WeekBoard";
-import type { WeekDay } from "@/lib/week-logic";
+import { WeekBoard, type WeekExtras } from "@/components/week/WeekBoard";
 import type { Captured } from "@/lib/quick-capture";
 import { playCompletionSound } from "@/lib/completion-sound";
 import { nextCompletionCount } from "@/lib/board-logic";
@@ -23,18 +23,20 @@ import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import type { DashboardData, DashboardProject, DashboardTask, QuickTask } from "@/lib/dashboard-types";
 import { aggregateProgress } from "@/lib/task-logic";
 import { localDateKey } from "@/lib/task-time";
+import type { TodayExtras } from "@/lib/personal-data";
 import { applyDashboardPatch, type DashboardPatch, type TodayItem } from "@/lib/today-logic";
+import { formatARS } from "@/lib/payment-logic";
 import "@/app/board.css";
 
 type View = "today" | "overview" | "daily" | "weekly";
 const weekdays = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 type BoardStatus = "pending" | "active" | "done";
 type BoardItem =
-  | { key: string; id: string; title: string; type: "DAILY"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; task: DashboardTask }
-  | { key: string; id: string; title: string; type: "PROJECT"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: false; project: DashboardProject }
-  | { key: string; id: string; title: string; type: "QUICK"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; quickTask: QuickTask };
+  | { key: string; id: string; title: string; type: "DAILY"; status: BoardStatus; count: number; target: number; time: string | null; draggable: boolean; task: DashboardTask }
+  | { key: string; id: string; title: string; type: "PROJECT"; status: BoardStatus; count: number; target: number; time: string | null; draggable: false; project: DashboardProject }
+  | { key: string; id: string; title: string; type: "QUICK"; status: BoardStatus; count: number; target: number; time: string | null; draggable: boolean; quickTask: QuickTask };
 
-export default function DashboardClient({ data: serverData, view, week }: { data: DashboardData; view: View; week?: WeekDay[] }) {
+export default function DashboardClient({ data: serverData, view, week, extras }: { data: DashboardData; view: View; week?: WeekExtras; extras?: TodayExtras }) {
   const router = useRouter();
   const [data, applyPatch] = useOptimistic(serverData, applyDashboardPatch);
   const [editor, setEditor] = useState<DashboardTask | "new" | null>(null);
@@ -42,8 +44,9 @@ export default function DashboardClient({ data: serverData, view, week }: { data
   const tempId = useRef(0);
   const daily = data.tasks.filter((task) => task.frequency === "DAILY");
   const weekly = data.tasks.filter((task) => task.frequency === "WEEKLY");
-  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clockSnapshots[0]?.dateKey;
+  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clock?.dateKey;
 
+  const selectedDateKey = data.tasks[0]?.selectedDateKey ?? data.quickTasks[0]?.dateKey ?? todayKey ?? localDateKey(new Date(), "UTC");
   // Coming back to an open tab may mean a new day, or changes made from Telegram or Claude.
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === "visible") router.refresh(); };
@@ -67,7 +70,6 @@ export default function DashboardClient({ data: serverData, view, week }: { data
     if (next >= task.targetCount && next > previous) playCompletionSound();
     void mutate({ kind: "daily", taskId: task.id, dateKey, count: next }, () => setDailyCompletionCount({ taskId: task.id, dateKey, count: next }), "No pudimos actualizar la rutina. Inténtalo de nuevo.");
   }
-  function toggleAtDate(task: DashboardTask, dateKey: string, completed: boolean) { setDailyCount(task, dateKey, completed ? 0 : task.targetCount); }
   function setWeeklyCount(task: DashboardTask, count: number) {
     if (!task.canEditSelectedWeek) return;
     const next = Math.max(0, count);
@@ -108,6 +110,9 @@ export default function DashboardClient({ data: serverData, view, week }: { data
     const patch: DashboardPatch | null = task.undated ? { kind: "quickToday", taskId: task.id } : dateKey === task.dateKey ? null : { kind: "quickMove", taskId: task.id };
     return mutate(patch, () => updateQuickTask({ taskId: task.id, title: task.title, reminderTime: task.reminderTime, dateKey }), "No pudimos mover la tarea. Inténtalo de nuevo.");
   }
+  function bringLeftovers(tasks: QuickTask[]) {
+    return mutate({ kind: "leftovers" }, () => Promise.all(tasks.map((task) => updateQuickTask({ taskId: task.id, title: task.title, reminderTime: task.reminderTime, dateKey: task.todayKey }))), "No pudimos pasar las tareas a hoy. Inténtalo de nuevo.");
+  }
   function moveBoardItem(item: BoardItem, destination: BoardStatus) {
     if (!item.draggable || item.status === destination) return;
     if (item.type === "QUICK") setQuickCompleted(item.quickTask, destination === "done");
@@ -118,23 +123,26 @@ export default function DashboardClient({ data: serverData, view, week }: { data
     }
   }
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
-  const navItems = [{ label: "Resumen", href: "/", active: view === "overview" || view === "today", icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: view === "daily", icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: view === "weekly", icon: <IconCalendar className="size-5" /> }, { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> }, { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> }];
   const overview = <KanbanBoard data={data} onCreate={() => setEditor("new")} onEdit={setEditor} onMove={moveBoardItem} onAdjustDaily={(item, count) => setDailyCount(item.task, item.task.todayKey, Math.min(item.target, count))} />;
-  const content = view === "today" ? <TodayView data={data} onCount={setTodayCount} onAdd={addQuickTask} onCapture={captureAll} onMove={moveQuickTask} onFocus={setFocus} onEditRoutine={setEditor} />
+  const switcher = <nav className="td-switch" aria-label="Vista de hoy">
+    <Link href="/" aria-current={view === "today" ? "page" : undefined}>Lista</Link>
+    <Link href="/?vista=tablero" aria-current={view === "overview" ? "page" : undefined}>Tablero</Link>
+  </nav>;
+  const content = view === "today" && extras ? <TodayView data={data} extras={extras} switcher={switcher} onCreateRoutine={() => setEditor("new")} onCount={setTodayCount} onAdd={addQuickTask} onCapture={captureAll} onMove={moveQuickTask} onBringLeftovers={bringLeftovers} onFocus={setFocus} onEditRoutine={setEditor} />
     : view === "overview" ? overview
-    : view === "daily" ? <DailyLane tasks={daily} quickTasks={data.quickTasks} carryOver={data.quickTaskCarryOver} onQuickToggle={(task) => setQuickCompleted(task, !task.completed)} onToggle={(task) => toggleAtDate(task, task.selectedDateKey, task.completedOnSelectedDate)} onAdjust={(task, count) => setDailyCount(task, task.selectedDateKey, count)} onAdjustDate={setDailyCount} onToggleDate={toggleAtDate} onEdit={setEditor} router={router} clockSnapshots={data.clockSnapshots} />
+    : view === "daily" ? <>
+      <DayNav dateKey={selectedDateKey} todayKey={todayKey ?? selectedDateKey} onGo={(dateKey) => router.push(dateKey ? `/daily?date=${dateKey}` : "/daily")} />
+      <DailyRoutines tasks={daily} onCount={setDailyCount} onEdit={setEditor} onCreate={() => setEditor("new")} />
+      <QuickTasksSection tasks={data.quickTasks} selectedDateKey={selectedDateKey} todayKey={todayKey ?? selectedDateKey} carryOver={data.quickTaskCarryOver} onToggle={(task) => setQuickCompleted(task, !task.completed)} />
+    </>
     : <>
-      {week && <WeekBoard days={week} undatedTasks={data.undatedTasks} todayKey={todayKey ?? localDateKey(new Date(), "UTC")} />}
-      <WeeklyLane tasks={weekly} onAdjust={setWeeklyCount} onEdit={setEditor} />
+      {week && <WeekBoard week={week} undatedTasks={data.undatedTasks} todayKey={todayKey ?? localDateKey(new Date(), "UTC")} />}
+      <WeeklyGoals tasks={weekly} onAdjust={setWeeklyCount} onEdit={setEditor} />
     </>;
-  const headings: Record<View, [string, string]> = { today: ["Hoy", ""], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Hoy cuenta", "Elige un paso pequeño y hazlo tuyo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o usa «Mover a…» para cambiarla de día."] };
-  const isHome = view === "today" || view === "overview";
-  return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} navItems={navItems} createLabel="Nueva rutina" quietCreate={isHome} heading={headings[view][0]} description={headings[view][1]}>
+  const headings: Record<View, [string, string]> = { today: ["Hoy", ""], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Rutinas", "Lo que repites, y cómo te viene saliendo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o toca su calendario para cambiarla de día."] };
+  return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} createLabel="Nueva rutina" hideHeader={view === "today"} heading={headings[view][0]} description={headings[view][1]}>
     {message && <p role="alert" className="kb-board-alert">{message}</p>}
-    {isHome && <nav className="td-switch" aria-label="Vista de hoy">
-      <Link href="/" aria-current={view === "today" ? "page" : undefined}>Lista</Link>
-      <Link href="/?vista=tablero" aria-current={view === "overview" ? "page" : undefined}>Tablero</Link>
-    </nav>}
+    {view === "overview" && switcher}
     {content}
     {editor && <TaskEditor task={editor === "new" ? undefined : editor} initialFrequency={view === "weekly" ? "WEEKLY" : "DAILY"} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); router.refresh(); }} />}
   </DashboardShell>;
@@ -144,7 +152,7 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
   const [filter, setFilter] = useState("");
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [overStatus, setOverStatus] = useState<BoardStatus | null>(null);
-  const todayKey = data.clockSnapshots[0]?.dateKey ?? data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? new Date().toISOString().slice(0, 10);
+  const todayKey = data.clock?.dateKey ?? data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? new Date().toISOString().slice(0, 10);
   const routinesToday = data.tasks.filter((task) => task.frequency === "DAILY" && (task.scheduledOnSelectedDate || task.completedCountOnSelectedDate > 0));
   const items: BoardItem[] = [
     ...routinesToday.map((task): BoardItem => {
@@ -154,7 +162,7 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
       return {
         key: `routine-${task.id}`, id: task.id, title: task.title, type: "DAILY",
         status: complete ? "done" : count > 0 ? "active" : "pending", count, target,
-        dateLabel: task.reminderTime ?? readableDate(task.startDate),
+        time: task.reminderTime,
         draggable: task.canCompleteSelectedDate,
         task,
       };
@@ -162,13 +170,13 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
     ...data.projects.map((project): BoardItem => ({
       key: `project-${project.id}`, id: project.id, title: project.title, type: "PROJECT",
       status: project.progress.percentage >= 100 ? "done" : project.progress.percentage === 0 ? "pending" : "active",
-      count: project.progress.completed, target: project.progress.target, dateLabel: readableDate(project.startDate),
+      count: project.progress.completed, target: project.progress.target, time: null,
       draggable: false, project,
     })),
     ...data.quickTasks.map((task): BoardItem => ({
       key: `quick-${task.id}`, id: task.id, title: task.title, type: "QUICK",
       status: task.completed ? "done" : "pending", count: task.completed ? 1 : 0, target: 1,
-      dateLabel: task.reminderTime ?? readableDate(task.dateKey), draggable: task.dateKey <= task.todayKey, quickTask: task,
+      time: task.reminderTime, draggable: task.dateKey <= task.todayKey, quickTask: task,
     })),
   ];
   const visibleItems = items.filter((item) => item.title.toLocaleLowerCase("es").includes(filter.trim().toLocaleLowerCase("es")));
@@ -193,36 +201,30 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
     if (destination === "active") return item.type !== "QUICK" && item.target > 1;
     return true;
   }
-  function closeMenu(event: MouseEvent<HTMLElement>) {
-    event.currentTarget.closest("details")?.removeAttribute("open");
-  }
 
   return <section className="kb-overview" aria-label="Resumen y tablero de tareas">
     <div className="kb-widgets">
-      <ProgressWidget label="Hoy" progress={aggregateProgress(routinesToday.map((task) => task.progress.daily))} />
-      <ProgressWidget label="Semana" progress={data.progress.weekly} />
+      <ProgressWidget label="Hoy" empty={routinesToday.length === 0 && "Sin rutinas para hoy"} progress={aggregateProgress(routinesToday.map((task) => task.progress.daily))} />
+      <ProgressWidget label="Semana" empty={!data.tasks.some((task) => task.frequency === "WEEKLY") && "Sin metas semanales"} progress={data.progress.weekly} />
       <article className="ui-card kb-widget kb-event-widget">
         <p className="ui-label">Próximo evento</p>
         {upcoming ? <>
           <strong className="kb-widget-title">{upcoming.title}</strong>
-          <p className="kb-widget-detail">{eventDate} · {eventDays === 0 ? "hoy" : `en ${eventDays} ${eventDays === 1 ? "día" : "días"}`}</p>
+          <p className="kb-widget-detail">{eventDays === 0 ? "Hoy" : eventDays === 1 ? "Mañana" : `En ${eventDays} días`}, {eventDate}</p>
         </> : <>
           <strong className="kb-widget-title">Sin eventos próximos</strong>
-          <a className="kb-widget-link" href="/events">Ver eventos →</a>
+          <Link className="kb-widget-link" href="/events">Ver eventos</Link>
         </>}
       </article>
       <article className="ui-card kb-widget">
         <p className="ui-label">Pagos del mes</p>
-        <strong className="kb-widget-title">{data.payments.pendingCount === 0 ? "Todo al día" : `${data.payments.pendingCount} pendientes`}</strong>
+        <strong className="kb-widget-title">{data.payments.pendingCount === 0 ? "Todo al día" : `${data.payments.pendingCount} ${data.payments.pendingCount === 1 ? "pendiente" : "pendientes"}`}</strong>
         <p className="kb-widget-detail">{formatARS(data.payments.pendingTotal)}</p>
-        <a className="kb-widget-link" href="/pagos">Ver pagos →</a>
+        <Link className="kb-widget-link" href="/pagos">Ver pagos</Link>
       </article>
     </div>
     <div className="kb-board-toolbar">
-      <div>
-        <p className="ui-label">Tu mapa</p>
-        <h2 className="kb-board-heading">Tareas</h2>
-      </div>
+      <h2 className="kb-board-heading">Tareas</h2>
       <label className="kb-filter-label">
         <span className="sr-only">Filtrar tareas</span>
         <input className="ui-field kb-filter" type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Buscar una tarea" />
@@ -259,38 +261,34 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
                 title={item.type === "PROJECT" ? "El progreso depende de sus tareas; no se puede mover desde aquí." : !item.draggable ? "Esta tarea no se puede editar en la fecha seleccionada." : undefined}
                 onDragStart={(event) => dragStart(event, item)}
                 onDragEnd={() => { setDraggingKey(null); setOverStatus(null); }}>
-                <div className="kb-card-top">
-                  <span className={`ui-chip ${item.status === "done" ? "ui-chip-success" : item.status === "active" ? "ui-chip-accent" : "ui-chip-warm"}`}>{item.type === "DAILY" ? "Diaria" : item.type === "PROJECT" ? "Proyecto" : "Rápida"}</span>
-                  <details className="kb-menu">
-                    <summary aria-label={`Acciones de ${item.title}`}>⋯</summary>
-                    <div className="kb-menu-panel">
-                      {item.draggable && statuses.filter((option) => canMoveTo(item, option.key)).map((option) => <button key={option.key} type="button" disabled={item.status === option.key} aria-label={`Mover ${item.title} a ${option.title}`} onClick={(event) => { closeMenu(event); onMove(item, option.key); }}>{option.title}</button>)}
-                      {item.type === "DAILY" ? <button type="button" onClick={(event) => { closeMenu(event); onEdit(item.task); }}>Editar</button> : item.type === "QUICK" ? <a href="/daily" title="Abre Diarias para editar esta tarea">Editar</a> : <a href={`/projects/${item.project.id}`} onClick={closeMenu}>Abrir proyecto</a>}
-                    </div>
-                  </details>
-                </div>
-                <div className="kb-card-body">
-                  {item.type === "DAILY" ?
-                    <button className="kb-card-title kb-card-title-button" type="button" onClick={() => onEdit(item.task)}>{item.title}</button> :
-                    <a className="kb-card-title" href={item.type === "PROJECT" ? `/projects/${item.project.id}` : "/daily"}>{item.title}</a>}
-                  {checkable ? <button type="button" className="ui-button-ghost kb-card-check" onClick={() => onMove(item, item.status === "done" ? "pending" : "done")} aria-label={item.status === "done" ? `Marcar ${item.title} como pendiente` : `Completar ${item.title}`}>{item.status === "done" ? "Deshacer" : <><IconCheck className="size-4" /> Completar</>}</button> : <><div className="kb-progress-copy">
-                    <span>Progreso</span>
-                    {item.type === "DAILY" && item.target > 1 ?
-                      <div className="kb-stepper" role="group" aria-label={`Repeticiones de ${item.title}`}>
-                        <button type="button" disabled={item.count <= 0} aria-label={`Restar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count - 1)}>−</button>
-                        <span className="kb-stepper-count" aria-live="polite">{item.count}/{item.target}</span>
-                        <button type="button" disabled={item.count >= item.target} aria-label={`Sumar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count + 1)}>+</button>
-                      </div> :
-                      <strong>{item.count}<span>/{item.target}</span></strong>}
+                <div className="kb-card-main">
+                  {checkable && <button type="button" className="kb-check" aria-pressed={item.status === "done"} onClick={() => onMove(item, item.status === "done" ? "pending" : "done")}
+                    aria-label={item.status === "done" ? `Marcar ${item.title} como pendiente` : `Completar ${item.title}`}>{item.status === "done" && <IconCheck className="size-4" />}</button>}
+                  <div className="kb-card-text">
+                    {item.type === "DAILY" ?
+                      <button className="kb-card-title kb-card-title-button" type="button" onClick={() => onEdit(item.task)}>{item.title}</button> :
+                      <Link className="kb-card-title" href={item.type === "PROJECT" ? `/projects/${item.project.id}` : "/daily"}>{item.title}</Link>}
+                    <p>{item.type === "DAILY" ? "Rutina" : item.type === "PROJECT" ? "Proyecto" : "Tarea"}{item.time && <>, <time dateTime={item.time}>{item.time}</time></>}</p>
                   </div>
+                  <MoreMenu label={`Acciones de ${item.title}`}>
+                    {item.draggable && statuses.filter((option) => canMoveTo(item, option.key) && option.key !== item.status).map((option) =>
+                      <button key={option.key} type="button" onClick={() => onMove(item, option.key)}>Pasar a «{option.title}»</button>)}
+                    {item.type === "DAILY" ? <button type="button" onClick={() => onEdit(item.task)}>Editar</button>
+                      : item.type === "QUICK" ? <Link href="/daily">Editar en Rutinas</Link> : <Link href={`/projects/${item.project.id}`}>Abrir el proyecto</Link>}
+                  </MoreMenu>
+                </div>
+                {!checkable && item.target > 0 && <div className="kb-progress">
                   <div className="kb-progress-track" role="progressbar" aria-label={`Progreso de ${item.title}`} aria-valuemin={0} aria-valuemax={Math.max(1, item.target)} aria-valuenow={Math.min(item.count, item.target)}>
                     <span style={{ width: `${item.target ? Math.min(100, (item.count / item.target) * 100) : 0}%` }} />
-                  </div></>}
-                  <div className="kb-card-foot">
-                    <span className={`kb-status-label kb-status-label-${item.status}`}>{item.status === "done" ? "✓ Hecha" : item.status === "active" ? "● En curso" : "○ Pendiente"}</span>
-                    {item.dateLabel && <time className="kb-date-pill" dateTime={item.dateLabel}>{item.dateLabel}</time>}
                   </div>
-                </div>
+                  {item.type === "DAILY" && item.target > 1 ?
+                    <div className="kb-stepper" role="group" aria-label={`Repeticiones de ${item.title}`}>
+                      <button type="button" disabled={item.count <= 0} aria-label={`Restar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count - 1)}>−</button>
+                      <span aria-live="polite">{item.count}/{item.target}</span>
+                      <button type="button" disabled={item.count >= item.target} aria-label={`Sumar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count + 1)}>+</button>
+                    </div> :
+                    <span className="kb-progress-count">{item.count}/{item.target}</span>}
+                </div>}
               </article>;
             })}
           </div>
@@ -300,39 +298,6 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
   </section>;
 }
 
-function formatARS(amount: number) { return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount); }
-function Empty({ text }: { text: string }) { return <p className="rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--canvas-raised)] px-5 py-6 text-base leading-7 text-[color:var(--text-secondary)]">{text}</p>; }
-function shiftDate(dateKey: string, amount: number) { const [year, month, day] = dateKey.split("-").map(Number); const date = new Date(Date.UTC(year, month - 1, day + amount)); return date.toISOString().slice(0, 10); }
-function readableDate(dateKey: string) { return new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${dateKey}T12:00:00`)); }
-function DailyLane({ tasks, quickTasks, carryOver, onQuickToggle, onToggle, onAdjust, onAdjustDate, onToggleDate, onEdit, router, clockSnapshots }: { tasks: DashboardTask[]; quickTasks: QuickTask[]; carryOver: boolean; onQuickToggle: (task: QuickTask) => void; onToggle: (task: DashboardTask) => void; onAdjust: (task: DashboardTask, count: number) => void; onAdjustDate: (task: DashboardTask, dateKey: string, count: number) => void; onToggleDate: (task: DashboardTask, dateKey: string, completed: boolean) => void; onEdit: (task: DashboardTask) => void; router: { push: (href: string) => void }; clockSnapshots: Array<{ timezone: string; dateKey: string }> }) {
-  const selectedDateKey = tasks[0]?.selectedDateKey ?? clockSnapshots[0]?.dateKey ?? new Date().toISOString().slice(0, 10);
-  const todayKey = tasks[0]?.todayKey ?? clockSnapshots[0]?.dateKey ?? selectedDateKey;
-  const previousDateKey = shiftDate(selectedDateKey, -1); const nextDateKey = shiftDate(selectedDateKey, 1); const isToday = selectedDateKey === todayKey;
-  const goTo = (dateKey: string) => router.push(`/daily?date=${dateKey}`);
-  return <>
-    <QuickTasksSection tasks={quickTasks} selectedDateKey={selectedDateKey} todayKey={todayKey} carryOver={carryOver} onToggle={onQuickToggle} />
-    <section>
-    <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-      <div><h2 className="display-type text-4xl text-[color:var(--text-primary)]">Rutinas diarias</h2><p className="mt-3 text-base leading-6 text-[color:var(--text-secondary)]">Tareas para <span className="text-[color:var(--text-primary)]">{isToday ? "hoy" : readableDate(selectedDateKey)}</span>.</p></div>
-      <div className="flex max-w-full flex-wrap items-center gap-2 self-start rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--canvas-raised)] p-1.5 sm:self-auto" aria-label="Seleccionar día">
-        <button type="button" onClick={() => goTo(previousDateKey)} aria-label={`Ver ${readableDate(previousDateKey)}`} className="grid size-11 place-items-center rounded-xl text-xl text-[color:var(--secondary)] transition hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)]">‹</button>
-        <button type="button" onClick={() => goTo(selectedDateKey)} aria-current="date" className="min-h-11 min-w-28 rounded-xl px-3 text-center text-sm font-semibold text-[color:var(--text-primary)] transition hover:bg-[color:var(--surface-raised)]"><span className="block text-[10px] uppercase tracking-[.18em] text-[color:var(--accent-soft)]">{isToday ? "Hoy" : "Día elegido"}</span><span className="block capitalize">{readableDate(selectedDateKey)}</span></button>
-        <button type="button" onClick={() => goTo(nextDateKey)} disabled={nextDateKey > todayKey} aria-label={`Ver ${readableDate(nextDateKey)}`} className="grid size-11 place-items-center rounded-xl text-xl text-[color:var(--secondary)] transition hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-25">›</button>
-        {!isToday && <button type="button" onClick={() => router.push("/daily")} className="min-h-11 rounded-xl bg-[color:var(--accent)] px-3 text-xs font-semibold uppercase tracking-[.08em] text-[color:var(--text-primary)] transition hover:bg-[color:var(--accent-soft)]">Hoy</button>}
-      </div>
-    </div>
-    <div className="space-y-4">{tasks.length ? tasks.map((task) => <div key={task.id}><DailyTaskCard task={task} onToggle={onToggle} onAdjust={onAdjust} onEdit={onEdit} /><CompletionChart history={task.history} title={task.title} frequency={task.frequency} targetCount={task.targetCount} todayKey={task.todayKey} startDate={task.startDate} onToggle={(dateKey, completed) => onToggleDate(task, dateKey, completed)} onAdjust={(dateKey, count) => onAdjustDate(task, dateKey, count)} /></div>) : <Empty text="No hay tareas programadas para este día." />}</div>
-    </section>
-  </>;
-}
-function DailyTaskCard({ task, onToggle, onAdjust, onEdit }: { task: DashboardTask; onToggle: (task: DashboardTask) => void; onAdjust: (task: DashboardTask, count: number) => void; onEdit: (task: DashboardTask) => void }) {
-  const done = task.completedOnSelectedDate; const disabled = !task.canCompleteSelectedDate; const multi = task.targetCount > 1; const offSchedule = !task.scheduledOnSelectedDate; const atTarget = task.completedCountOnSelectedDate >= task.targetCount;
-  return <article className={`task-card min-w-0 rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--surface)] px-3 py-3 sm:px-5 ${offSchedule ? "opacity-60" : ""}`}><div className="flex items-center gap-3 sm:gap-4">{!multi && <button type="button" onClick={() => onToggle(task)} disabled={disabled} aria-label={disabled ? `${task.title}: aún no disponible` : done ? `Marcar ${task.title} como pendiente` : `Completar ${task.title}`} aria-pressed={done} title={disabled ? "Este día todavía no está disponible en tu zona horaria" : undefined} className={`grid size-11 shrink-0 place-items-center rounded-full border transition ${done ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-[color:var(--canvas)]" : "border-[color:var(--line-strong)] text-transparent hover:border-[color:var(--text-primary)] hover:bg-[color:var(--surface-raised)]"} disabled:cursor-not-allowed disabled:opacity-35`}><IconCheck className="size-4" /></button>}{multi ? <button type="button" disabled={disabled || atTarget} onClick={() => onAdjust(task, task.completedCountOnSelectedDate + 1)} aria-label={disabled ? `${task.title}: aún no disponible` : atTarget ? `${task.title}: completada` : `Añadir una repetición de ${task.title}`} className="min-w-0 flex-1 py-2 text-left disabled:cursor-not-allowed"><span className={`block text-base leading-6 sm:text-lg ${done ? "text-[color:var(--text-muted)] line-through" : "text-[color:var(--text-primary)]"}`}>{task.title}</span>{task.description && <span className="mt-1 block truncate text-sm leading-5 text-[color:var(--text-secondary)]">{task.description}</span>}</button> : <div className="min-w-0 flex-1 py-2"><p className={`text-base leading-6 sm:text-lg ${done ? "text-[color:var(--text-muted)] line-through" : "text-[color:var(--text-primary)]"}`}>{task.title}</p>{task.description && <p className="mt-1 truncate text-sm leading-5 text-[color:var(--text-secondary)]">{task.description}</p>}</div>}{multi && <span className="flex shrink-0 items-center gap-2"><span className="text-2xl font-semibold text-[color:var(--text-primary)]" aria-label={`${task.completedCountOnSelectedDate} repeticiones hechas de ${task.targetCount}`}>{task.completedCountOnSelectedDate} <span className="text-[color:var(--text-muted)]">/ {task.targetCount}</span></span><button type="button" disabled={disabled || task.completedCountOnSelectedDate === 0} aria-label={`Disminuir repeticiones de ${task.title}`} onClick={() => onAdjust(task, task.completedCountOnSelectedDate - 1)} className="grid size-11 place-items-center rounded-xl border border-[color:var(--line-strong)] text-xl text-[color:var(--secondary)] transition hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30">−</button><button type="button" disabled={disabled} aria-label={`Aumentar repeticiones de ${task.title}`} onClick={() => onAdjust(task, task.completedCountOnSelectedDate + 1)} className="grid size-11 place-items-center rounded-xl border border-[color:var(--accent)] text-xl text-[color:var(--secondary)] transition hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30">+</button></span>}<div className="task-meta flex shrink-0 flex-wrap items-center justify-end gap-3">{offSchedule && <span className="whitespace-nowrap text-xs text-[color:var(--accent-soft)] sm:text-sm">Fuera de tus días</span>}{task.scheduledWeekdays.length ? <span className="max-w-[7rem] text-right text-xs leading-4 text-[color:var(--accent-soft)] sm:max-w-none sm:text-sm">{task.scheduledWeekdays.map((day) => weekdays[day]).join(" · ")}</span> : <span className="text-xs text-[color:var(--accent-soft)] sm:text-sm">Todos los días</span>}{task.reminderTime && <time className="shrink-0 text-sm text-[color:var(--text-secondary)]">{task.reminderTime}</time>}<button type="button" onClick={() => onEdit(task)} className="ghost-link min-h-11 shrink-0 rounded-xl px-3 text-sm underline underline-offset-4 hover:bg-[color:var(--surface-raised)]">Editar</button></div></div></article>;
-}
-function WeeklyLane({ tasks, onAdjust, onEdit }: { tasks: DashboardTask[]; onAdjust: (task: DashboardTask, count: number) => void; onEdit: (task: DashboardTask) => void }) {
-  return <section><div className="mb-5"><h2 className="display-type text-2xl text-[color:var(--text-primary)]">Metas semanales</h2></div><div className="space-y-4">{tasks.length ? tasks.map((task) => <div key={task.id}><WeeklyTaskCard task={task} onAdjust={onAdjust} onEdit={onEdit} /><CompletionChart history={task.history} title={task.title} frequency="WEEKLY" todayKey={task.todayKey} startDate={task.startDate} onToggle={() => undefined} /></div>) : <Empty text="No tienes metas para esta semana. Créalas como rutina «por semana»." />}</div></section>;
-}
-function WeeklyTaskCard({ task, onAdjust, onEdit }: { task: DashboardTask; onAdjust: (task: DashboardTask, count: number) => void; onEdit: (task: DashboardTask) => void }) { const disabled = !task.canEditSelectedWeek; return <article className="task-card min-w-0 rounded-[var(--radius-md)] border border-[color:var(--line)] bg-[color:var(--surface)] px-3 py-3 transition-colors duration-200 hover:border-[color:var(--line-strong)] sm:px-5"><div className="flex items-center gap-3 sm:gap-4"><div className="min-w-0 flex-1 py-2"><p className="text-base leading-6 text-[color:var(--text-primary)] sm:text-lg">{task.title}</p>{task.description && <p className="mt-1 truncate text-sm leading-5 text-[color:var(--text-secondary)]">{task.description}</p>}</div><div className="flex shrink-0 items-center gap-2"><span className="text-2xl font-semibold text-[color:var(--text-primary)]" aria-label={`${task.completedInSelectedWeek} repeticiones hechas de ${task.targetCount}`}>{task.completedInSelectedWeek} <span className="text-[color:var(--text-muted)]">/ {task.targetCount}</span></span><button type="button" disabled={disabled || task.completedInSelectedWeek === 0} aria-label={`Disminuir repeticiones de ${task.title}`} onClick={() => onAdjust(task, task.completedInSelectedWeek - 1)} className="grid size-11 place-items-center rounded-xl border border-[color:var(--line-strong)] text-xl text-[color:var(--secondary)] transition hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30">−</button><button type="button" disabled={disabled} aria-label={`Aumentar repeticiones de ${task.title}`} onClick={() => onAdjust(task, task.completedInSelectedWeek + 1)} className="grid size-11 place-items-center rounded-xl border border-[color:var(--accent)] text-xl text-[color:var(--secondary)] transition hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30">+</button><button type="button" onClick={() => onEdit(task)} className="ghost-link min-h-11 shrink-0 rounded-xl px-3 text-sm underline underline-offset-4 hover:bg-[color:var(--surface-raised)]">Editar</button></div></div>{!task.canEditSelectedWeek && <p className="mt-2 text-xs text-[color:var(--text-muted)]">Esta semana todavía no está disponible para editar.</p>}</article>; }
 function TaskEditor({ task, initialFrequency, onClose, onSaved }: { task?: DashboardTask; initialFrequency: "DAILY" | "WEEKLY"; onClose: () => void; onSaved: () => void }) {
   const [timezone] = useState(() => task?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [startDate] = useState(() => task?.startDate ?? localDateKey(new Date(), timezone));

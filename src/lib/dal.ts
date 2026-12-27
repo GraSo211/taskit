@@ -1,4 +1,7 @@
+import { cache } from "react";
 import { headers } from "next/headers";
+
+import type { Prisma } from "@prisma/client";
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,6 +13,7 @@ import {
   isTaskScheduledOnDate,
   type TaskFrequency,
 } from "@/lib/task-logic";
+import { countStreak, type DayMark } from "@/lib/today-logic";
 import { projectEvent, type EventDayOutcome, type EventDayStatus } from "@/lib/event-logic";
 import { projectSubtaskTree, type SubtaskRow, type SubtaskTreeNode } from "@/lib/subtask-logic";
 import {
@@ -46,12 +50,13 @@ import type {
 } from "@/lib/payment-types";
 import { isAllowedApplicationEmail } from "@/lib/allowlist";
 import { getRequestUser } from "@/lib/request-user";
-import { buildWeek, type WeekDay } from "@/lib/week-logic";
+import { buildWeek, monthGrid, type WeekDay } from "@/lib/week-logic";
 import { summarizeYear, type YearSummary } from "@/lib/year-logic";
 
 export { ALLOWED_APPLICATION_EMAIL, isAllowedApplicationEmail } from "@/lib/allowlist";
 
-export async function getCurrentUser() {
+// Once per page: several loaders ask for it while the same page is built.
+export const getCurrentUser = cache(async () => {
   const requestUser = getRequestUser();
   if (requestUser) return isAllowedApplicationEmail(requestUser.email) ? requestUser : null;
 
@@ -64,7 +69,7 @@ export async function getCurrentUser() {
     email: session.user.email,
     image: session.user.image ?? null,
   };
-}
+});
 
 export async function requireCurrentUser() {
   const user = await getCurrentUser();
@@ -77,6 +82,7 @@ export type DashboardHistory = {
     startDate: string;
     endDate: string;
     points: Array<{ dateKey: string; completed: boolean; scheduled: boolean; count: number }>;
+    earlierStreak?: number;
   };
   weekly?: {
     weekStart: string;
@@ -202,6 +208,19 @@ export function selectQuickTasks(
     .map(({ task }) => task);
 }
 
+/** What was planned for yesterday and never got done, on any day. It is offered once, the day after. */
+export function selectLeftovers(
+  records: Parameters<typeof selectQuickTasks>[0],
+  completions: Parameters<typeof selectQuickTasks>[1],
+  date: Date,
+): DashboardQuickTask[] {
+  const done = new Set(completions.map((row) => row.taskId));
+  return records.filter((record) => !done.has(record.id)).flatMap((record) => {
+    const yesterday = addDays(localDateKey(date, normalizeTimezone(record.timezone)), -1);
+    return selectQuickTasks([record], [], { date, selectedDateKey: yesterday, carryOver: false });
+  });
+}
+
 /** Tasks waiting without a day. One ticked today stays until tomorrow, so it can be undone. */
 export function selectUndatedTasks(
   records: ReadonlyArray<{ id: string; title: string; timezone: string; startDate: Date; undated?: boolean }>,
@@ -249,6 +268,7 @@ function getTaskHistory(
   selectedDateKey: DateKey,
   completionCounts: ReadonlyMap<DateKey, number>,
   weeklyProgress: { completed: number; target: number },
+  earlierStreak?: number,
 ): DashboardHistory {
   if (task.frequency === "DAILY") {
     const startDateKey = task.startDate
@@ -269,7 +289,7 @@ function getTaskHistory(
       });
     }
 
-    return { daily: { startDate, endDate: selectedDateKey, points } };
+    return { daily: { startDate, endDate: selectedDateKey, points, ...(earlierStreak && { earlierStreak }) } };
   }
 
   const week = getMondayWeekWindow(selectedDateKey);
@@ -291,26 +311,128 @@ function expandCompletionDates(counts: ReadonlyMap<DateKey, number> | undefined)
   return dates;
 }
 
+type DailyRecord = Parameters<typeof isTaskScheduledOnDate>[0] & { id: string; targetCount: number };
+
+function dayMarks(task: DailyRecord, counts: ReadonlyMap<DateKey, number>, from: DateKey, to: DateKey): DayMark[] {
+  const marks: DayMark[] = [];
+  for (let dateKey = from; dateKey <= to; dateKey = addDays(dateKey, 1)) {
+    marks.push({ dateKey, done: (counts.get(dateKey) ?? 0) >= task.targetCount, due: isTaskScheduledOnDate(task, dateKey) });
+  }
+  return marks;
+}
+
+/** One mark for each day with any routine: done if any was. */
+function mergeMarks(marks: readonly DayMark[]): DayMark[] {
+  const days = new Map<DateKey, DayMark>();
+  for (const mark of marks) {
+    const day = days.get(mark.dateKey);
+    days.set(mark.dateKey, { dateKey: mark.dateKey, done: mark.done || Boolean(day?.done), due: mark.due || Boolean(day?.due) });
+  }
+  return [...days.values()];
+}
+
+/**
+ * The history that travels to the page covers twelve weeks, and a streak may be older.
+ * What came before is read only when nothing in those weeks broke one, which is rare.
+ */
+async function loadEarlierStreaks(routines: ReadonlyArray<{
+  task: DailyRecord; todayKey: DateKey; startDateKey: DateKey; endDateKey: DateKey; counts: ReadonlyMap<DateKey, number>;
+}>): Promise<{ byTask: Map<string, number>; days: number }> {
+  const recent = routines.map((routine) => {
+    const from = addDays(routine.endDateKey, -(DAILY_HISTORY_LENGTH - 1));
+    return { ...routine, from, marks: dayMarks(routine.task, routine.counts, latestDateKey(from, routine.startDateKey), routine.endDateKey) };
+  });
+  const older = recent.filter(({ startDateKey, from }) => startDateKey < from);
+  const unbroken = (marks: readonly DayMark[], todayKey: DateKey) => countStreak(marks, todayKey, 1) > countStreak(marks, todayKey);
+  const running = older.filter(({ marks, todayKey }) => unbroken(marks, todayKey));
+  const daysRunning = older.length > 0 && unbroken(mergeMarks(recent.flatMap(({ marks }) => marks)), older[0].todayKey);
+  if (running.length === 0 && !daysRunning) return { byTask: new Map(), days: 0 };
+
+  const rows = await prisma.taskCompletion.findMany({
+    where: {
+      taskId: { in: (daysRunning ? older : running).map(({ task }) => task.id) },
+      date: { lt: dateKeyToDbDate(latestDateKey(...older.map(({ from }) => from))) },
+    },
+    select: { taskId: true, date: true, count: true },
+  });
+  const countsByTask = new Map<string, Map<DateKey, number>>();
+  for (const row of rows) {
+    const counts = countsByTask.get(row.taskId) ?? new Map<DateKey, number>();
+    countsByTask.set(row.taskId, counts.set(dbDateToDateKey(row.date), row.count));
+  }
+  const marksBefore = ({ task, startDateKey, from }: (typeof older)[number]) =>
+    dayMarks(task, countsByTask.get(task.id) ?? new Map(), startDateKey, addDays(from, -1));
+  return {
+    byTask: new Map(running.map((routine) => [routine.task.id, countStreak(marksBefore(routine), routine.from)])),
+    days: daysRunning ? countStreak(mergeMarks(older.flatMap(marksBefore)), older[0].from) : 0,
+  };
+}
+
+/** The oldest active task tells which timezone the user's day runs on. */
+async function loadClock(userId: string, date: Date) {
+  const oldest = await prisma.task.findFirst({
+    where: { userId, isActive: true, deletedAt: null },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { timezone: true },
+  });
+  if (!oldest) return null;
+  const timezone = normalizeTimezone(oldest.timezone);
+  return { timezone, dateKey: localDateKey(date, timezone) };
+}
+
+/**
+ * Leaves out the quick tasks that no view of that day can show. They pile up
+ * for years, and loading them all made every page slower. UTC is at most one
+ * day away from any timezone, so both edges get one day of margin.
+ */
+export function currentTasksFilter(date: Date, selectedDateKey?: DateKey): Prisma.TaskWhereInput {
+  const utcToday = localDateKey(date, "UTC");
+  const yesterday = addDays(utcToday, -1);
+  return {
+    OR: [
+      { type: { not: "ONE_OFF" } },
+      { undated: true, completions: { none: { date: { lt: dateKeyToDbDate(yesterday) } } } },
+      {
+        undated: false,
+        startDate: {
+          gte: dateKeyToDbDate(addDays(yesterday, -(QUICK_TASK_CARRY_DAYS - 1))),
+          lte: dateKeyToDbDate(addDays(utcToday, 1)),
+        },
+      },
+      ...(selectedDateKey ? [{ undated: false, startDate: dateKeyToDbDate(selectedDateKey) }] : []),
+    ],
+  };
+}
+
 export async function getDashboardData(date = new Date(), requestedSelectedDateKey?: string) {
   const user = await requireCurrentUser();
+  const selectedDateKey = isValidDateKey(requestedSelectedDateKey)
+    ? requestedSelectedDateKey
+    : undefined;
+  const paymentMonthKey = currentMonthKey(date);
 
-  const tasks = await prisma.task.findMany({
-    where: {
-      userId: user.id,
-      isActive: true,
-      deletedAt: null,
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    include: {
-      subtasks: { orderBy: { position: "asc" } },
-      eventDayMarks: { orderBy: { date: "asc" } },
-    },
-  });
+  const [tasks, clock, userPreferences, paymentItems] = await Promise.all([
+    prisma.task.findMany({
+      where: {
+        userId: user.id,
+        isActive: true,
+        deletedAt: null,
+        ...currentTasksFilter(date, selectedDateKey),
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      include: {
+        subtasks: { orderBy: { position: "asc" } },
+        eventDayMarks: { orderBy: { date: "asc" } },
+      },
+    }),
+    loadClock(user.id, date),
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { quickTaskCarryOver: true },
+    }),
+    loadPaymentMonthItems(user.id, paymentMonthKey, todayKeyFor(date)),
+  ]);
 
-  const clockSnapshots = tasks.map((task) => {
-    const timezone = normalizeTimezone(task.timezone);
-    return { timezone, dateKey: localDateKey(date, timezone) };
-  });
   const routineTasks = tasks.filter(isRoutineRecord);
   const projectTasks = tasks.filter((task) => task.type === "PROJECT");
   const eventTasks = tasks.filter((task) => task.type === "EVENT");
@@ -321,9 +443,6 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     return startDateKey <= todayKey ? [{ task, timezone, todayKey, startDateKey }] : [];
   });
 
-  const selectedDateKey = isValidDateKey(requestedSelectedDateKey)
-    ? requestedSelectedDateKey
-    : undefined;
   const eligibleSelectedDateTasks = eligibleTasks.filter(({ task, startDateKey, todayKey }) => {
     const taskSelectedDateKey = selectedDateKey ?? todayKey;
     if (selectedDateKey === undefined) return startDateKey <= taskSelectedDateKey;
@@ -345,8 +464,8 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
       end: addDays(taskSelectedDateKey, 1),
     };
   });
-  const completions = dailyCompletionWindows.length
-    ? await prisma.taskCompletion.findMany({
+  const completionsQuery = dailyCompletionWindows.length
+    ? prisma.taskCompletion.findMany({
         where: {
           taskId: { in: dailyTasks.map(({ task }) => task.id) },
           date: {
@@ -367,21 +486,13 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
         orderBy: { date: "asc" },
       })
     : [];
-  const completionsByTask = new Map<string, Map<DateKey, number>>();
-  for (const completion of completions) {
-    const key = dbDateToDateKey(completion.date);
-    const counts = completionsByTask.get(completion.taskId) ?? new Map<DateKey, number>();
-    counts.set(key, (counts.get(key) ?? 0) + (completion.count ?? 1));
-    completionsByTask.set(completion.taskId, counts);
-  }
-
   const weeklyTasks = eligibleSelectedDateTasks.filter(({ task }) => task.frequency === "WEEKLY");
   const weeklyWindows = weeklyTasks.map(({ todayKey }) => {
     const weekStart = getMondayWeekWindow(selectedDateKey ?? todayKey).start;
     return { start: weekStart, end: addDays(weekStart, 7) };
   });
-  const weeklyProgressRows = weeklyWindows.length
-    ? await prisma.weeklyTaskProgress.findMany({
+  const weeklyProgressQuery = weeklyWindows.length
+    ? prisma.weeklyTaskProgress.findMany({
         where: {
           taskId: { in: weeklyTasks.map(({ task }) => task.id) },
           weekStart: {
@@ -402,27 +513,40 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
         orderBy: { weekStart: "asc" },
       })
     : [];
+
+  const quickTaskRecords = tasks.filter((task) => task.type === "ONE_OFF");
+  const quickTaskCompletionsQuery = quickTaskRecords.length
+    ? prisma.taskCompletion.findMany({
+        where: { taskId: { in: quickTaskRecords.map((task) => task.id) } },
+      })
+    : [];
+
+  const [completions, weeklyProgressRows, quickTaskCompletions] = await Promise.all([
+    completionsQuery, weeklyProgressQuery, quickTaskCompletionsQuery,
+  ]);
+  const completionsByTask = new Map<string, Map<DateKey, number>>();
+  for (const completion of completions) {
+    const key = dbDateToDateKey(completion.date);
+    const counts = completionsByTask.get(completion.taskId) ?? new Map<DateKey, number>();
+    counts.set(key, (counts.get(key) ?? 0) + (completion.count ?? 1));
+    completionsByTask.set(completion.taskId, counts);
+  }
+  const earlier = await loadEarlierStreaks(dailyTasks.map(({ task, todayKey, startDateKey }) => ({
+    task, todayKey, startDateKey, endDateKey: selectedDateKey ?? todayKey, counts: completionsByTask.get(task.id) ?? new Map<DateKey, number>(),
+  })));
   const weeklyProgressByTask = new Map(
     weeklyProgressRows.map((row) => [`${row.taskId}:${dbDateToDateKey(row.weekStart)}`, row.achievedCount]),
   );
 
-  const quickTaskRecords = tasks.filter((task) => task.type === "ONE_OFF");
-  const userPreferences = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { quickTaskCarryOver: true },
-  });
   const quickTaskCarryOver = userPreferences?.quickTaskCarryOver ?? false;
-  const quickTaskCompletions = quickTaskRecords.length
-    ? await prisma.taskCompletion.findMany({
-        where: { taskId: { in: quickTaskRecords.map((task) => task.id) } },
-      })
-    : [];
   const quickTasks = selectQuickTasks(quickTaskRecords, quickTaskCompletions, {
     date,
     selectedDateKey,
     carryOver: quickTaskCarryOver,
   });
   const undatedTasks = selectUndatedTasks(quickTaskRecords, quickTaskCompletions, date);
+  // With carry-over on they are already in today's list.
+  const leftovers = quickTaskCarryOver || selectedDateKey ? [] : selectLeftovers(quickTaskRecords, quickTaskCompletions, date);
 
   const taskData = eligibleSelectedDateTasks.map(({ task, timezone, todayKey }) => {
     const completionCounts = completionsByTask.get(task.id) ?? new Map<DateKey, number>();
@@ -454,7 +578,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
       todayKey,
       startDate: dbDateToDateKey(task.startDate),
       progress,
-      history: getTaskHistory(task, taskSelectedDateKey, completionCounts, progress.weekly),
+      history: getTaskHistory(task, taskSelectedDateKey, completionCounts, progress.weekly, earlier.byTask.get(task.id)),
       completedToday: task.frequency === "DAILY" && (completionCounts.get(todayKey) ?? 0) >= task.targetCount,
       selectedDateKey: taskSelectedDateKey,
       completedOnSelectedDate: (completionCounts.get(taskSelectedDateKey) ?? 0) >= task.targetCount,
@@ -521,8 +645,6 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     }];
   });
 
-  const paymentMonthKey = currentMonthKey(date);
-  const paymentItems = await loadPaymentMonthItems(user.id, paymentMonthKey, todayKeyFor(date));
   const paymentSummary = summarizePayments(paymentItems);
   const payments: PaymentPendingSummary = {
     monthKey: paymentMonthKey,
@@ -533,7 +655,8 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
 
   return {
     user,
-    clockSnapshots,
+    clock,
+    earlierDayStreak: earlier.days,
     progress: {
       daily: aggregateProgress(
         dashboardTasks
@@ -549,6 +672,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     tasks: dashboardTasks,
     quickTasks,
     undatedTasks,
+    leftovers,
     quickTaskCarryOver,
     projects,
     events,
@@ -556,21 +680,32 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
   };
 }
 
-/** Everything planned from Monday to Sunday of the week that holds the given day. */
-export async function getWeekData(date = new Date(), requestedDateKey?: string): Promise<WeekDay[]> {
+/** Everything planned on the days that `span` picks once it knows today. */
+async function loadPlannedDays(date: Date, span: (todayKey: DateKey) => { start: DateKey; length: number }) {
   const user = await requireCurrentUser();
-  const tasks = await prisma.task.findMany({
-    where: {
-      userId: user.id, isActive: true, deletedAt: null, undated: false,
-      type: { in: ["ROUTINE", "ONE_OFF", "EVENT"] },
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    include: { eventDayMarks: { orderBy: { date: "asc" } } },
-  });
-  const anchor = isValidDateKey(requestedDateKey)
-    ? requestedDateKey
-    : localDateKey(date, normalizeTimezone(tasks[0]?.timezone ?? "UTC"));
-  const week = getMondayWeekWindow(anchor);
+  // Today depends on the timezone, which arrives with the tasks: UTC gives the widest span it can turn out to be.
+  const utcToday = localDateKey(date, "UTC");
+  const first = span(addDays(utcToday, -1));
+  const last = span(addDays(utcToday, 1));
+  const [clock, tasks] = await Promise.all([
+    loadClock(user.id, date),
+    prisma.task.findMany({
+      where: {
+        userId: user.id, isActive: true, deletedAt: null, undated: false,
+        OR: [
+          { type: { in: ["ROUTINE", "EVENT"] } },
+          {
+            type: "ONE_OFF",
+            startDate: { gte: dateKeyToDbDate(first.start), lt: dateKeyToDbDate(addDays(last.start, last.length)) },
+          },
+        ],
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      include: { eventDayMarks: { orderBy: { date: "asc" } } },
+    }),
+  ]);
+  const todayKey = clock?.dateKey ?? utcToday;
+  const { start, length } = span(todayKey);
   const quickIds = tasks.filter((task) => task.type === "ONE_OFF").map((task) => task.id);
   const completions = tasks.length
     ? await prisma.taskCompletion.findMany({
@@ -578,13 +713,45 @@ export async function getWeekData(date = new Date(), requestedDateKey?: string):
           taskId: { in: tasks.map((task) => task.id) },
           // A quick task may have been ticked on a later day than its own.
           OR: [
-            { date: { gte: dateKeyToDbDate(week.start), lt: dateKeyToDbDate(week.end) } },
+            { date: { gte: dateKeyToDbDate(start), lt: dateKeyToDbDate(addDays(start, length)) } },
             { taskId: { in: quickIds } },
           ],
         },
       })
     : [];
-  return buildWeek({ weekStart: week.start, tasks, completions, now: date });
+  return { user, todayKey, days: buildWeek({ weekStart: start, length, tasks, completions, now: date }) };
+}
+
+export type WeekData = { todayKey: DateKey; days: WeekDay[]; previousDays: WeekDay[] };
+
+/** Everything planned from Monday to Sunday of the week that holds the given day, and of the week before. */
+export async function getWeekData(date = new Date(), requestedDateKey?: string): Promise<WeekData> {
+  const { todayKey, days } = await loadPlannedDays(date, (today) => ({
+    start: addDays(getMondayWeekWindow(isValidDateKey(requestedDateKey) ? requestedDateKey : today).start, -7), length: 14,
+  }));
+  return { todayKey, days: days.slice(7), previousDays: days.slice(0, 7) };
+}
+
+export type MonthData = {
+  user: { name: string };
+  monthKey: string;
+  todayKey: DateKey;
+  /** Whole weeks, so the first and last days may belong to the months around. */
+  days: WeekDay[];
+  payments: Array<{ id: string; title: string; amount: number; dateKey: DateKey; paid: boolean }>;
+};
+
+export async function getMonthData(date = new Date(), requestedMonthKey?: string): Promise<MonthData> {
+  let monthKey = "";
+  const { user, todayKey, days } = await loadPlannedDays(date, (today) => {
+    monthKey = isValidMonthKey(requestedMonthKey) ? requestedMonthKey : today.slice(0, 7);
+    return monthGrid(monthKey);
+  });
+  const payments = await loadPaymentMonthItems(user.id, monthKey, todayKey);
+  return {
+    user: { name: user.name }, monthKey, todayKey, days,
+    payments: payments.flatMap(({ id, title, amount, dueDateKey, paid }) => dueDateKey ? [{ id, title, amount, dateKey: dueDateKey, paid }] : []),
+  };
 }
 
 /** How much was completed on each day of a year, including tasks deleted since. */
@@ -799,16 +966,23 @@ export async function getPaymentsPageData(monthKey?: unknown): Promise<PaymentsP
 
   const selectedMonth = isValidMonthKey(monthKey) ? monthKey : currentMonthKey();
   const todayKey = todayKeyFor();
-  const items = sortPaymentItems(await loadPaymentMonthItems(user.id, selectedMonth, todayKey));
+  const isCurrentMonth = selectedMonth === currentMonthKey();
+  const previousMonthKey = addMonths(selectedMonth, -1);
+  const [monthItems, previousItems] = await Promise.all([
+    loadPaymentMonthItems(user.id, selectedMonth, todayKey),
+    isCurrentMonth ? loadPaymentMonthItems(user.id, previousMonthKey, todayKey) : [],
+  ]);
+  const items = sortPaymentItems(monthItems);
 
   return {
     user: { name: user.name, email: user.email },
     month: {
       monthKey: selectedMonth,
       monthLabel: monthLabel(selectedMonth),
-      isCurrentMonth: selectedMonth === currentMonthKey(),
+      isCurrentMonth,
       todayKey,
-      previousMonthKey: addMonths(selectedMonth, -1),
+      previousMonthKey,
+      previousPending: previousItems.filter((item) => !item.paid).length,
       nextMonthKey: addMonths(selectedMonth, 1),
       items,
       summary: summarizePayments(items),

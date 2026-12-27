@@ -29,6 +29,9 @@ model User {
   oauthApplications      OauthApplication[]
   oauthAccessTokens      OauthAccessToken[]
   oauthConsents          OauthConsent[]
+  notes                  Note[]
+  focusSessions          FocusSession[]
+  dayCheckins            DayCheckin[]
 }
 
 model Session {
@@ -132,6 +135,7 @@ model Task {
   weeklyProgress     WeeklyTaskProgress[]
   subtasks           TaskSubtask[]
   eventDayMarks      EventDayMark[]
+  focusSessions      FocusSession[]
 
   @@index([userId, isActive])
   @@index([userId, deletedAt])
@@ -187,6 +191,50 @@ model EventDayMark {
 
   @@id([taskId, date])
   @@index([taskId, date])
+}
+
+/// A card pinned to the cork board.
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  color     String   @default("yellow")
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, pinned, createdAt])
+}
+
+/// Time spent with the focus timer. The browser makes the id, so a retry never counts twice.
+model FocusSession {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  title     String   @default("")
+  minutes   Int
+  date      DateTime @db.Date
+  startedAt DateTime
+
+  @@index([userId, date])
+  @@index([taskId])
+}
+
+/// How the day felt, one row per day.
+model DayCheckin {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  mood      Int?
+  energy    Int?
+  /// A sentence about the day, like a one-line diary.
+  line      String?
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, date])
 }
 
 enum PaymentKind {

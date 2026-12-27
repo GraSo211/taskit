@@ -10,13 +10,7 @@ import {
   unlinkTelegram,
 } from "@/app/actions/notifications";
 import { DashboardShell } from "@/components/DashboardShell";
-import {
-  IconCalendar,
-  IconHistory,
-  IconHome,
-  IconTarget,
-  IconWallet,
-} from "@/components/icons";
+import {  } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import {
   getDevicePushEndpoint,
@@ -72,20 +66,11 @@ const notificationTypes = [
   },
 ] as const;
 
-const settingsNavigation = [
-  { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
-  { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
-  { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
-  { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> },
-  { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
-  { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> },
-  { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
-  { label: "Ajustes", href: "/settings/notifications", active: true, icon: <SettingsIcon /> },
-];
-
 export default function NotificationSettings({
+  userName,
   initialSettings,
 }: {
+  userName: string;
   initialSettings: NotificationSettingsView;
 }) {
   const router = useRouter();
@@ -234,17 +219,15 @@ export default function NotificationSettings({
   return (
     <DashboardShell
       greeting="Hola"
-      userName="tu espacio"
-      navItems={settingsNavigation}
+      userName={userName}
       onSignOut={signOutAndReturn}
-      heading="Ajustes de notificaciones"
+      heading="Avisos"
       description="Elige qué avisos quieres recibir y cuándo te viene mejor."
     >
       <form onSubmit={(event) => void save(event)} className="ui-enter space-y-5">
         <section className="ui-card-flat p-5 sm:p-6" aria-labelledby="channels-heading">
           <div className="mb-5">
-            <p className="ui-label">01 · Entrega</p>
-            <h2 id="channels-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">Canales</h2>
+            <h2 id="channels-heading" className="display-type text-xl text-[color:var(--text-primary)]">Canales</h2>
           </div>
           <div className="divide-y divide-[color:var(--line)]">
             <div className="flex flex-col gap-4 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
@@ -332,8 +315,7 @@ export default function NotificationSettings({
 
         <section className="ui-card-flat p-5 sm:p-6" aria-labelledby="types-heading">
           <div className="mb-5">
-            <p className="ui-label">02 · Qué recibir</p>
-            <h2 id="types-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">Tipos de aviso</h2>
+            <h2 id="types-heading" className="display-type text-xl text-[color:var(--text-primary)]">Tipos de aviso</h2>
           </div>
           <div className="divide-y divide-[color:var(--line)]">
             {notificationTypes.map(({ key, label, description }) => (
@@ -354,8 +336,7 @@ export default function NotificationSettings({
 
         <section className="ui-card-flat p-5 sm:p-6" aria-labelledby="schedule-heading">
           <div className="mb-5">
-            <p className="ui-label">03 · Cuándo avisar</p>
-            <h2 id="schedule-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">Horarios y límites</h2>
+            <h2 id="schedule-heading" className="display-type text-xl text-[color:var(--text-primary)]">Horarios y límites</h2>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <label htmlFor="lead-minutes" className="ui-label">
@@ -419,8 +400,7 @@ export default function NotificationSettings({
       {initialSettings.history.length > 0 && (
         <section className="ui-card-flat mt-5 p-5 sm:p-6" aria-labelledby="history-heading">
           <div className="mb-5">
-            <p className="ui-label">04 · Enviados</p>
-            <h2 id="history-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">
+            <h2 id="history-heading" className="display-type text-xl text-[color:var(--text-primary)]">
               Últimos avisos
             </h2>
           </div>
@@ -486,14 +466,5 @@ function SwitchRow({
         <span aria-hidden="true" className="pointer-events-none z-0 ml-1 size-5 rounded-full bg-[color:var(--text-muted)] transition-transform peer-checked:translate-x-5 peer-checked:bg-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-[color:var(--accent-soft)]" />
       </span>
     </label>
-  );
-}
-
-function SettingsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" strokeWidth="1.7" />
-      <path d="m19.4 13.5 1-1.5-1-1.5-1.8-.2a6.8 6.8 0 0 0-.7-1.7l.8-1.6-1.8-1-1.4 1.1a6.7 6.7 0 0 0-1.9-.5L12 4.8h-2l-.6 1.8a6.7 6.7 0 0 0-1.8.7L6 6.5 4.6 8l.8 1.7a6.8 6.8 0 0 0-.6 1.8l-1.7.7v2l1.8.6a6.7 6.7 0 0 0 .7 1.8l-.8 1.6 1.6 1.4 1.7-.8a6.8 6.8 0 0 0 1.8.6l.7 1.7h2l.6-1.8a6.8 6.8 0 0 0 1.8-.7l1.6.8 1.4-1.6-.8-1.7a6.8 6.8 0 0 0 .6-1.8l1.7-.6v-2l-1.8-.6Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
-    </svg>
   );
 }

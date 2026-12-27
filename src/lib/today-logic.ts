@@ -95,6 +95,7 @@ export type DashboardPatch =
   | { kind: "quickAdd"; task: QuickTask }
   | { kind: "quickMove"; taskId: string }
   | { kind: "quickToday"; taskId: string }
+  | { kind: "leftovers" }
   | { kind: "focus"; taskId: string; focused: boolean }
   | { kind: "event"; taskId: string; dateKey: string; completed: boolean };
 
@@ -109,6 +110,12 @@ export function applyDashboardPatch(data: DashboardData, patch: DashboardPatch):
       return { ...data, quickTasks: data.quickTasks.filter((task) => task.id !== patch.taskId) };
     case "quickToday":
       return planForToday(data, patch.taskId, false);
+    case "leftovers":
+      return {
+        ...data,
+        leftovers: [],
+        quickTasks: [...data.quickTasks, ...data.leftovers.map((task) => ({ ...task, dateKey: task.todayKey, startDate: task.todayKey, focused: false }))],
+      };
     case "focus": {
       const mark = <T extends { id: string; focused?: boolean }>(items: T[]) =>
         items.map((item) => item.id === patch.taskId ? { ...item, focused: patch.focused } : item);
@@ -218,4 +225,51 @@ export function recentTotals(tasks: readonly DashboardTask[]): Array<{ dateKey: 
     }
   }
   return [...totals].sort(([left], [right]) => left.localeCompare(right)).map(([dateKey, total]) => ({ dateKey, ...total }));
+}
+
+export type DayMark = { dateKey: string; done: boolean; due: boolean };
+
+/**
+ * Days in a row that end today. One without anything planned is skipped, and today only counts once it is done.
+ * `earlier` is the streak that was already running before the first of these days: it counts if none of them broke it.
+ */
+export function countStreak(days: readonly DayMark[], todayKey: string, earlier = 0): number {
+  let streak = 0;
+  for (const day of [...days].sort((left, right) => right.dateKey.localeCompare(left.dateKey))) {
+    if (day.dateKey > todayKey) continue;
+    if (day.done) streak += 1;
+    else if (day.due && day.dateKey !== todayKey) return streak;
+  }
+  return streak + earlier;
+}
+
+export function routineStreak(task: DashboardTask): number {
+  const points = task.history?.daily?.points ?? [];
+  return countStreak(points.map((point) => ({ dateKey: point.dateKey, done: point.completed, due: point.scheduled })), task.todayKey, task.history?.daily?.earlierStreak);
+}
+
+/** How many of the days it was due got done, in percent. Today only counts once it is done. */
+export function completionRate(task: DashboardTask): number | null {
+  const due = (task.history?.daily?.points ?? []).filter((point) => point.completed || (point.scheduled && point.dateKey < task.todayKey));
+  return due.length ? Math.round((due.filter((point) => point.completed).length / due.length) * 100) : null;
+}
+
+/** Days in a row with at least one routine done. */
+export function dayStreak(tasks: readonly DashboardTask[], earlier = 0): number {
+  const days = new Map<string, DayMark>();
+  for (const task of tasks) {
+    for (const point of task.history?.daily?.points ?? []) {
+      const day = days.get(point.dateKey) ?? { dateKey: point.dateKey, done: false, due: false };
+      days.set(point.dateKey, { ...day, done: day.done || point.completed, due: day.due || point.scheduled });
+    }
+  }
+  return tasks[0] ? countStreak([...days.values()], tasks[0].todayKey, earlier) : 0;
+}
+
+/** Everything ever completed adds up to a level, and each level asks for ten more than the last. It never goes down. */
+export function levelFor(completions: number): { level: number; missing: number } {
+  let level = 1;
+  let next = 10;
+  while (completions >= next) { level += 1; next += level * 10; }
+  return { level, missing: next - completions };
 }

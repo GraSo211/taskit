@@ -1,30 +1,30 @@
 import type { ReactNode } from "react";
+import { AppearanceKeeper } from "./appearance/AppearancePanel";
+import { NewDay } from "./NewDay";
+import { OfflineReady } from "./OfflineReady";
 import { AppNavigation } from "./AppNavigation";
-import type { NavItem } from "./types";
 
 type DashboardShellProps = {
   children: ReactNode;
-  navItems: NavItem[];
   greeting?: string;
   userName?: string;
   heading?: string;
   description?: string;
   createLabel?: string;
-  /** The page has its own primary action, so this one steps back. */
-  quietCreate?: boolean;
+  /** The page draws its own opening, so the shared header stays out of its way. */
+  hideHeader?: boolean;
   onCreate?: () => void;
   onSignOut?: () => void;
 };
 
 export function DashboardShell({
   children,
-  navItems,
   greeting = "Hola",
   userName = "",
   heading = "Un paso cada día",
-  description = "Pequeñas acciones, repetidas con calma, construyen la vida que quieres.",
+  description,
   createLabel = "Nueva tarea",
-  quietCreate = false,
+  hideHeader = false,
   onCreate,
   onSignOut,
 }: DashboardShellProps) {
@@ -33,39 +33,31 @@ export function DashboardShell({
       <a className="skip-link" href="#main-content">
         Saltar al contenido
       </a>
-      <AppNavigation
-        items={navItems}
-        onSignOut={onSignOut}
-        profile={{ name: userName }}
-      />
+      <AppNavigation onSignOut={onSignOut} profile={{ name: userName }} />
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">
-        <div className="dashboard-content mx-auto w-full px-6 py-7 sm:px-8 sm:py-9 xl:px-10">
-          <header className="dashboard-page-header ui-enter">
-            <div className={`dashboard-heading ${quietCreate ? "dashboard-heading-quiet" : ""} flex flex-wrap items-end justify-between gap-6`}>
+        <div className="dashboard-content mx-auto w-full">
+          {!hideHeader && <header className="dashboard-page-header">
+            <div className="dashboard-heading">
               <div className="min-w-0">
                 <p className="dashboard-greeting">
                   {greeting}, {userName}
                 </p>
-                <h1 className="display-type dashboard-title">
-                  {heading}
-                  <span className="text-[color:var(--accent-soft)]">.</span>
-                </h1>
+                <h1 className="display-type dashboard-title">{heading}</h1>
+                {description && <p className="dashboard-description">{description}</p>}
               </div>
               {onCreate && (
-                <button
-                  type="button"
-                  onClick={onCreate}
-                  className={quietCreate ? "ui-button-ghost" : "iris-button dashboard-create"}
-                >
+                <button type="button" onClick={onCreate} className="iris-button dashboard-create">
                   + {createLabel}
                 </button>
               )}
             </div>
-            {description && <p className="dashboard-description">{description}</p>}
-          </header>
+          </header>}
           {children}
         </div>
       </main>
+      <AppearanceKeeper />
+      <NewDay />
+      <OfflineReady />
     </div>
   );
 }

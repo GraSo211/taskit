@@ -15,19 +15,19 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "72px 80px",
-          background: "#111613",
-          color: "#F2EFE6",
+          background: "#F5F2EC",
+          color: "#221E1B",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none">
             <path
               d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"
-              stroke="#D9A36C"
+              stroke="#D6343F"
               strokeLinecap="round"
               strokeWidth="1.65"
             />
-            <circle cx="12" cy="12" r="3.1" fill="#D9A36C" />
+            <circle cx="12" cy="12" r="3.1" fill="#D6343F" />
           </svg>
           <div style={{ fontSize: 44, fontWeight: 600, display: "flex" }}>Taskit</div>
         </div>
@@ -35,11 +35,11 @@ export default function OpengraphImage() {
           <div style={{ fontSize: 112, lineHeight: 1.05, display: "flex" }}>
             Un paso cada día.
           </div>
-          <div style={{ fontSize: 34, color: "#C3CBC3", display: "flex" }}>
+          <div style={{ fontSize: 34, color: "#5C544D", display: "flex" }}>
             Tareas, rutinas y metas en un espacio tranquilo.
           </div>
         </div>
-        <div style={{ display: "flex", height: 8, width: 240, background: "#8FBAB1", borderRadius: 4 }} />
+        <div style={{ display: "flex", height: 8, width: 240, background: "#D6343F", borderRadius: 4 }} />
       </div>
     ),
     size,

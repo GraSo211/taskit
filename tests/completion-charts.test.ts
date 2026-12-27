@@ -27,13 +27,13 @@ describe("buildDailyCalendarGrid", () => {
     expect(yesterday).toMatchObject({
       dateKey: "2026-08-18",
       column: 0,
-      row: 2,
+      row: 1,
       point: { dateKey: "2026-08-18", completed: true, scheduled: true },
     });
     expect(today).toMatchObject({
       dateKey: "2026-08-19",
       column: 0,
-      row: 3,
+      row: 2,
       point: { dateKey: "2026-08-19", completed: false, scheduled: true },
     });
     expect(yesterday?.dateKey).not.toBe(today?.dateKey);

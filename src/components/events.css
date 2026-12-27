@@ -1,0 +1,25 @@
+/* An event is a loyalty card: each day kept gets its star. */
+.ev { min-width: 0; border-radius: var(--radius-lg); background: var(--paper); padding: clamp(1.1rem, 2.6vw, 1.7rem); box-shadow: var(--shadow-card); }
+.ev header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.ev h2 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; overflow-wrap: anywhere; }
+.ev p { margin: .3rem 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.ev .ev-count { flex: none; margin: 0; font-size: 15px; }
+.ev-count strong { color: var(--accent-soft); font-family: var(--font-display); font-size: 34px; line-height: 1; }
+.ev-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 1rem .4rem; margin: 1.3rem 0 0; padding: 0; list-style: none; }
+.ev-day { display: grid; min-width: 0; justify-items: center; align-content: start; gap: .35rem; }
+.ev-name { color: var(--text-secondary); font-size: 13px; }
+.ev-day[data-today="true"] .ev-name { color: var(--accent-soft); font-weight: 700; }
+.ev-stamp { display: grid; width: 58px; height: 58px; place-items: center; border: 2px dashed var(--line-strong); border-radius: 50%; background: none; padding: 0; color: var(--text-muted); font: 600 18px/1 var(--font-display); }
+button.ev-stamp { border-color: var(--text-muted); color: var(--text-primary); cursor: pointer; transition: transform 160ms ease-out; }
+button.ev-stamp:hover { border-color: var(--accent); transform: scale(1.06); }
+.ev-day[data-status="COMPLETED"] .ev-stamp { border: 0; background: var(--accent); color: var(--accent-ink); transform: rotate(-8deg); }
+.ev-day[data-status="COMPLETED"] .ev-stamp path { fill: currentColor; }
+.ev-day[data-status="FAILED"] .ev-stamp { border-style: solid; border-color: var(--line-strong); color: var(--danger); }
+.ev-day[data-status="BLOCKED"] .ev-stamp { opacity: .55; }
+.ev-day[data-today="true"] .ev-stamp { outline: 2px solid var(--accent-soft); outline-offset: 4px; }
+.ev-miss { display: inline-flex; min-height: 28px; align-items: center; gap: .25rem; border: 0; background: none; padding: 0 .35rem; margin-top: .15rem; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.ev-miss:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.ev footer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1.3rem; }
+.ev footer p { margin: 0 auto 0 0; }
+.ev[data-complete="true"] footer p { color: var(--accent-soft); font-weight: 600; }
+@media (max-width: 560px) { .ev-days { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: .8rem .2rem; } .ev-stamp { width: 48px; height: 48px; font-size: 16px; } .ev-miss { padding: 0; white-space: nowrap; } }

@@ -15,7 +15,6 @@ export function ProjectDeleteDialog({ title, error, busy, onClose, onConfirm }: 
   return (
     <div className="vw-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
       <section ref={dialogRef} onKeyDown={onKeyDown} className="vw-dialog vw-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-project-title" aria-describedby="delete-project-description" data-lenis-prevent>
-        <p className="ui-label vw-eyebrow">Eliminar proyecto</p>
         <h2 id="delete-project-title" className="display-type mt-2 text-2xl">¿Eliminar este proyecto?</h2>
         <p id="delete-project-description" className="mt-2 text-sm leading-6 text-[color:var(--text-secondary)]"><strong className="text-[color:var(--text-primary)]">{title}</strong> y sus tareas dejarán de aparecer en tus proyectos.</p>
         {error && <p className="vw-state-message mt-4" role="alert">{error}</p>}

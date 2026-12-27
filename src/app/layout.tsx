@@ -1,13 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins } from "next/font/google";
+import { Caveat, Figtree, Gabarito } from "next/font/google";
+import { LOOK_SCRIPT } from "@/lib/appearance";
 import "./globals.css";
 
-const poppins = Poppins({
-  variable: "--font-poppins",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
+const body = Figtree({ variable: "--font-body", subsets: ["latin"], display: "swap" });
+const titles = Gabarito({ variable: "--font-title", subsets: ["latin"], display: "swap" });
+const script = Caveat({ variable: "--font-script", subsets: ["latin"], weight: "600", display: "swap" });
 
 function resolveSiteUrl(): URL {
   const candidates = [
@@ -52,7 +50,8 @@ export const metadata: Metadata = {
 
 // "cover" is what gives env(safe-area-inset-*) a value on notched phones.
 export const viewport: Viewport = {
-  themeColor: "#1A1C21",
+  // Only until the page knows its own colors; see syncBrowserBar.
+  themeColor: "#F5F2EC",
   viewportFit: "cover",
 };
 
@@ -60,9 +59,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es-ES"
-      className={`${poppins.variable} antialiased`}
+      className={`${body.variable} ${titles.variable} ${script.variable} antialiased`}
+      // The script below sets the colors before the first paint.
+      suppressHydrationWarning
     >
-      <body className="flex min-h-svh flex-col">{children}</body>
+      <body className="flex min-h-svh flex-col">
+        <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }

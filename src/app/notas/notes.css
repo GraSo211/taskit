@@ -1,0 +1,49 @@
+.nt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: 1rem; }
+.nt-filter { display: inline-flex; border-radius: var(--radius-pill); background: var(--surface); padding: 3px; box-shadow: var(--shadow-card); }
+.nt-filter button { min-height: 42px; border: 0; border-radius: var(--radius-pill); background: none; padding: 0 1.1rem; color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.nt-filter button:hover { color: var(--text-primary); }
+.nt-filter button[aria-pressed="true"] { background: var(--text-primary); color: var(--canvas); }
+.nt-status { color: var(--text-secondary); font-size: 14px; }
+.nt-status button { min-height: 44px; border: 0; background: none; color: var(--accent-soft); font: inherit; font-weight: 600; cursor: pointer; }
+
+.nt-board { min-height: 60vh; border: 12px solid var(--cork-frame); border-radius: 20px; background-color: var(--cork); background-image: radial-gradient(var(--cork-dot) 1.1px, transparent 1.6px), radial-gradient(rgb(255 236 206 / 18%) 1px, transparent 1.5px); background-position: 0 0, 7px 9px; background-size: 17px 19px, 13px 15px; padding: clamp(1rem, 3vw, 2.2rem); box-shadow: inset 0 3px 12px rgb(0 0 0 / 28%), var(--shadow-card); }
+.nt-grid { columns: 15rem; column-gap: 1.6rem; }
+/* The padding keeps the tape, which sticks out, in the same column as its note. */
+.nt-slot { break-inside: avoid; padding: 12px 0 1.3rem; }
+.nt { position: relative; min-width: 0; border-radius: 3px 3px 3px 22px; background: var(--note); padding: 2.1rem 1.1rem 1.2rem; box-shadow: 0 1px 1px rgb(0 0 0 / 14%), 0 10px 16px -6px rgb(40 22 6 / 42%); color: var(--note-ink); transform: rotate(var(--tilt)); }
+article.nt { min-height: 8rem; transition: transform 180ms ease-out; }
+article.nt:hover { transform: rotate(0) translateY(-2px); }
+.nt[aria-busy="true"] { opacity: .7; }
+.nt-open { position: absolute; inset: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.nt-text { position: relative; font-family: var(--font-hand); font-size: 25px; font-weight: 600; line-height: 1.12; overflow-wrap: anywhere; pointer-events: none; }
+.nt-text p { min-height: 1.12em; margin: 0; }
+.nt-item { display: flex; width: 100%; min-height: 36px; align-items: center; gap: .55rem; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; pointer-events: auto; cursor: pointer; }
+.nt-item span { display: grid; width: 20px; height: 20px; flex: none; place-items: center; border: 2px solid currentColor; border-radius: 5px; }
+.nt-item[aria-pressed="true"] { text-decoration: line-through; opacity: .68; }
+
+/* A strip of tape holds each note; pinning it swaps the tape for a pin. */
+.nt::before { position: absolute; top: -9px; left: 50%; width: 84px; height: 24px; background: rgb(255 252 235 / 62%); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); content: ""; transform: translateX(-50%) rotate(-2deg); }
+.nt[data-pinned="true"]::before { top: -8px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 12%, transparent 26%), var(--accent); box-shadow: 1px 7px 5px rgb(0 0 0 / 34%), inset -3px -3px 5px rgb(0 0 0 / 22%); transform: translateX(-50%); }
+.nt-pin { position: absolute; z-index: 1; top: 0; right: 0; display: grid; width: 44px; height: 44px; place-items: center; border: 0; background: none; color: var(--note-ink); opacity: .6; cursor: pointer; }
+.nt-pin:hover, .nt-pin:focus-visible, .nt-pin[aria-pressed="true"] { opacity: 1; }
+.nt-pin[aria-pressed="true"] path { fill: currentColor; }
+
+.nt-form { transform: none; }
+.nt-form textarea { display: block; width: 100%; border: 0; background: none; padding: 0; color: inherit; font-family: var(--font-hand); font-size: 25px; font-weight: 600; line-height: 1.2; resize: none; outline: none; field-sizing: content; min-height: 5.5rem; }
+.nt-form:focus-within { outline: 3px solid var(--text-primary); outline-offset: 3px; }
+.nt-form textarea::placeholder { color: rgb(43 38 32 / 72%); }
+.nt-tools, .nt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.nt-tools { justify-content: space-between; margin-top: .6rem; }
+.nt-colors { display: flex; margin-left: -6px; }
+.nt-colors button { width: 30px; height: 44px; border: 0; background: none; padding: 0; cursor: pointer; }
+.nt-colors button::before { display: block; width: 22px; height: 22px; margin: auto; background: var(--swatch); border: 1.5px solid rgb(43 38 32 / 55%); border-radius: 50%; content: ""; }
+.nt-colors button[aria-pressed="true"]::before { outline: 2.5px solid var(--note-ink); outline-offset: 1px; }
+.nt-actions { margin-top: .3rem; }
+.nt-actions button[type="submit"] { min-height: 44px; border: 0; border-radius: var(--radius-pill); background: var(--note-ink); padding: 0 1.1rem; color: var(--note); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.nt-actions button[type="submit"]:disabled { opacity: .45; cursor: default; }
+.nt-plain { min-height: 44px; border: 0; background: none; padding: 0 .5rem; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.nt-plain:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nt-delete { margin-left: auto; }
+.nt-none { margin: 1rem 0 0; color: #fff; font-family: var(--font-hand); font-size: 26px; text-align: center; }
+@media (max-width: 639px) { .nt-board { border-width: 8px; padding: 1.2rem .9rem; } }
+@media (prefers-reduced-motion: reduce) { article.nt { transition: none; } }

@@ -1,18 +1,35 @@
+import { IconCheck, IconStar } from "@/components/icons";
 import type { EventDayStatus, EventMode, EventDayOutcome } from "@/lib/event-logic";
-import { EventCell } from "./EventCell";
+import { formatDay } from "@/lib/display-text";
 
 export type EventViewModel = { id: string; title: string; description: string | null; type: "EVENT"; mode: EventMode; duration: number; failurePolicy: "STOP" | "CONTINUE"; timezone: string; startDate: string; todayKey: string; days: Array<{ dateKey: string; status: EventDayStatus; outcome: EventDayOutcome | null }> };
 
-function shortDate(dateKey: string) { return new Intl.DateTimeFormat("es", { weekday: "short", day: "numeric" }).format(new Date(`${dateKey}T12:00:00`)).replace(".", ""); }
+type Mark = (taskId: string, dateKey: string, outcome: EventDayOutcome | null) => void;
+const statusText: Record<EventDayStatus, string> = { UPCOMING: "todavía no llega", PENDING: "sin marcar", COMPLETED: "cumplido", FAILED: "no salió", BLOCKED: "ya no cuenta" };
 
-export function EventGrid({ event, onOutcome }: { event: EventViewModel; onOutcome: (taskId: string, dateKey: string, outcome: EventDayOutcome | null) => void }) {
-  const dayColumn = event.mode === "MANUAL" ? "5.75rem" : "2.75rem";
-  return <div className="vw-grid-scroll mt-5 pb-2 outline-offset-4" data-lenis-prevent tabIndex={0} aria-label={`Cronograma de ${event.title}. Desliza horizontalmente para ver todos los días.`}>
-    <div className="grid min-w-max gap-1" style={{ gridTemplateColumns: `6.5rem repeat(${event.days.length}, minmax(${dayColumn}, 1fr))` }} role="grid" aria-label={`Días del evento ${event.title}`}>
-      <div className="flex items-end pb-2 text-xs text-[color:var(--text-muted)]" aria-hidden="true">Día</div>
-      {event.days.map((day) => <div className={`vw-day-header flex min-h-11 flex-col items-center justify-center text-center text-xs capitalize leading-tight text-[color:var(--text-muted)] ${day.dateKey === event.todayKey ? "vw-day-header-today" : ""}`} role="columnheader" key={day.dateKey}>{shortDate(day.dateKey)}{day.dateKey === event.todayKey && <strong className="mt-1 text-[10px] font-semibold uppercase tracking-[.08em]">Hoy</strong>}</div>)}
-      <div className="flex min-h-11 items-center overflow-hidden pr-2 text-xs text-[color:var(--text-secondary)]" role="rowheader" title={event.title}><span className="truncate">{event.title}</span></div>
-      {event.days.map((day) => <EventCell key={day.dateKey} taskId={event.id} todayKey={event.todayKey} mode={event.mode} {...day} onOutcome={onOutcome} />)}
-    </div>
-  </div>;
+/** One stamp per day, as on a loyalty card. */
+export function EventGrid({ event, onOutcome }: { event: EventViewModel; onOutcome: Mark }) {
+  return <ol className="ev-days" aria-label={`Días de ${event.title}`}>
+    {event.days.map((day) => <Day key={day.dateKey} event={event} day={day} onOutcome={onOutcome} />)}
+  </ol>;
+}
+
+function Day({ event, day: { dateKey, status, outcome }, onOutcome }: { event: EventViewModel; day: EventViewModel["days"][number]; onOutcome: Mark }) {
+  const isToday = dateKey === event.todayKey;
+  const editable = dateKey <= event.todayKey && status !== "BLOCKED" && status !== "UPCOMING";
+  const automatic = event.mode === "AUTOMATIC";
+  const name = formatDay(dateKey, { weekday: "long", day: "numeric", month: "long" });
+  const done = status === "COMPLETED";
+  const failed = status === "FAILED";
+  const stamp = <>{done ? <IconStar className="size-6" /> : failed ? <span aria-hidden="true">✕</span> : <span aria-hidden="true">{Number(dateKey.slice(8))}</span>}</>;
+  return <li className="ev-day" data-status={status} data-today={isToday} aria-current={isToday ? "date" : undefined}>
+    <span className="ev-name" aria-hidden="true">{isToday ? "Hoy" : `${formatDay(dateKey, { weekday: "short" })} ${Number(dateKey.slice(8))}`}</span>
+    {editable && !automatic
+      ? <button type="button" className="ev-stamp" aria-pressed={done} aria-label={`${name}: ${statusText[status]}. ${done ? "Quitar el sello" : "Marcar como cumplido"}`}
+        onClick={() => onOutcome(event.id, dateKey, outcome === "COMPLETED" ? null : "COMPLETED")}>{stamp}</button>
+      : <span className="ev-stamp" role="img" aria-label={`${name}: ${statusText[status]}`}>{stamp}</span>}
+    {/* A past manual day counts as missed with or without a mark, so there is nothing to undo there: only its stamp can change it. */}
+    {editable && (!failed || automatic || isToday) && <button type="button" className="ev-miss" aria-pressed={failed} aria-label={failed ? `Quitar el fallo del ${name}` : `Marcar que no salió el ${name}`}
+      onClick={() => onOutcome(event.id, dateKey, failed ? null : "FAILED")}>{failed ? <><IconCheck className="size-3" />Deshacer</> : "No salió"}</button>}
+  </li>;
 }

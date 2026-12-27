@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   completionUpsert: vi.fn(),
   userFindUnique: vi.fn(),
   logUpdateMany: vi.fn(),
+  noteFindMany: vi.fn(),
+  paymentFindMany: vi.fn(),
+  focusCreate: vi.fn(),
+  checkinUpsert: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
@@ -25,11 +29,14 @@ vi.mock("@/lib/prisma", () => ({
     task: { findFirst: mocks.taskFindFirst, create: mocks.taskCreate, update: mocks.taskUpdate, findMany: mocks.taskFindMany },
     taskCompletion: { findMany: vi.fn(async () => []), upsert: mocks.completionUpsert },
     user: { findUnique: mocks.userFindUnique },
-    payment: { findFirst: mocks.paymentFindFirst, update: mocks.paymentUpdate },
+    note: { findMany: mocks.noteFindMany },
+    payment: { findFirst: mocks.paymentFindFirst, findMany: mocks.paymentFindMany, update: mocks.paymentUpdate },
     paymentCategory: { findFirst: mocks.categoryFindFirst },
     notificationPreference: { findUnique: mocks.prefFindUnique, upsert: mocks.prefUpsert },
     notificationLog: { findMany: vi.fn(async () => []), updateMany: mocks.logUpdateMany },
     telegramLink: { findUnique: vi.fn(async () => null) },
+    focusSession: { createMany: mocks.focusCreate },
+    dayCheckin: { upsert: mocks.checkinUpsert },
     pushSubscription: { count: vi.fn(async () => 0) },
   },
 }));
@@ -183,4 +190,38 @@ it("snoozes only the user's own notifications", async () => {
   expect(await call("posponer_aviso", { notificationId: "n1" })).toMatchObject({ isError: false });
   expect(mocks.logUpdateMany.mock.calls[0][0].where).toEqual({ id: "n1", userId: "u1" });
   expect(await call("posponer_aviso", { notificationId: "n2" })).toMatchObject({ isError: true });
+});
+
+it("records a focus session that just ended", async () => {
+  vi.useFakeTimers({ now: new Date("2026-12-22T15:00:00.000Z"), toFake: ["Date"] });
+  mocks.prefFindUnique.mockResolvedValue({ timezone: TZ });
+  expect(await call("registrar_enfoque", { minutes: 30, title: "Leer" })).toMatchObject({ isError: false });
+  expect(mocks.focusCreate.mock.calls[0][0].data[0]).toMatchObject({ userId: "u1", minutes: 30, title: "Leer", startedAt: new Date("2026-12-22T14:30:00.000Z"), date: day("2026-12-22") });
+  vi.useRealTimers();
+});
+
+it("saves the mood of today when no day is given", async () => {
+  vi.useFakeTimers({ now: new Date("2026-12-23T01:00:00.000Z"), toFake: ["Date"] });
+  mocks.prefFindUnique.mockResolvedValue({ timezone: TZ });
+  await call("registrar_animo", { mood: 4 });
+  expect(mocks.checkinUpsert.mock.calls[0][0]).toMatchObject({ where: { userId_date: { userId: "u1", date: day("2026-12-22") } }, update: { mood: 4 } });
+  vi.useRealTimers();
+});
+
+describe("buscar", () => {
+  it("looks through tasks, subtasks, notes and payments, only among what belongs to the user", async () => {
+    const base = { frequency: null, undated: false, startDate: day("2026-01-05"), timezone: TZ, subtasks: [] };
+    mocks.taskFindMany.mockResolvedValue([
+      { ...base, id: "t1", type: "ONE_OFF", title: "Pintar la reja", undated: true },
+      { ...base, id: "p1", type: "PROJECT", title: "Casa", subtasks: [{ id: "s1", title: "Pintar el baño" }] },
+    ]);
+    mocks.noteFindMany.mockResolvedValue([{ id: "n1", text: "Colores\n- pintar en verde", color: "yellow", pinned: false, createdAt: new Date(0) }]);
+    mocks.paymentFindMany.mockResolvedValue([{ id: "y1", title: "Pintor", category: { name: "Casa" } }]);
+
+    const found = JSON.parse((await call("buscar", { text: "PINT" })).content[0].text) as Array<{ id: string }>;
+    expect(found.map((item) => item.id)).toEqual(["t1", "s1", "y1", "n1"]);
+    for (const query of [mocks.taskFindMany, mocks.noteFindMany, mocks.paymentFindMany]) {
+      expect(query.mock.calls[0][0].where).toMatchObject({ userId: "u1" });
+    }
+  });
 });

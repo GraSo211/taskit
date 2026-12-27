@@ -7,23 +7,35 @@ import { QuickTaskEditForm } from "@/components/QuickTasksSection";
 import type { DashboardData, DashboardTask, QuickTask } from "@/lib/dashboard-types";
 import { addDays, localDateKey } from "@/lib/task-time";
 import { splitLines, type Captured } from "@/lib/quick-capture";
-import { buildToday, FOCUS_LIMIT, groupByMoment, nextTapCount, nextUp, type TodayItem } from "@/lib/today-logic";
-import { EventCard, HeroCard, PaymentsCard, RhythmCard, RoutinesCard } from "./BentoCards";
+import { buildToday, dayStreak, FOCUS_LIMIT, groupByMoment, nextTapCount, nextUp, type TodayItem } from "@/lib/today-logic";
+import type { TodayExtras } from "@/lib/personal-data";
+import { EventCard, PaymentsCard, RhythmCard } from "./BentoCards";
 import { BrainDump } from "./BrainDump";
-import { describeCapture, deviceClock, longDate, readCapture } from "./capture-text";
+import { describeCapture, deviceClock, readCapture } from "./capture-text";
+import { CheckinCard } from "./CheckinCard";
+import { FocusCard } from "./FocusCard";
+import { HabitTiles } from "./HabitTiles";
+import { Leftovers } from "./Leftovers";
+import { TodayHero } from "./TodayHero";
+import { longDate } from "@/lib/display-text";
 import "./today.css";
 import "./bento.css";
+import "./hoy.css";
 
 export type NewQuickTask = { title: string; reminderTime: string | null; dateKey: string | null; timezone: string };
 
 type TodayViewProps = {
   data: DashboardData;
+  extras: TodayExtras;
+  switcher: ReactNode;
   onCount: (item: TodayItem, count: number) => void;
   onAdd: (task: NewQuickTask) => Promise<boolean>;
   onCapture: (items: Captured[]) => Promise<boolean>;
   onMove: (task: QuickTask, dateKey: string) => Promise<boolean>;
+  onBringLeftovers: (tasks: QuickTask[]) => Promise<boolean>;
   onFocus: (item: TodayItem, focused: boolean) => void;
   onEditRoutine: (task: DashboardTask) => void;
+  onCreateRoutine: () => void;
 };
 
 function watchMinute(onChange: () => void) {
@@ -31,24 +43,26 @@ function watchMinute(onChange: () => void) {
   return () => clearInterval(timer);
 }
 
-export function TodayView({ data, onCount, onAdd, onCapture, onMove, onFocus, onEditRoutine }: TodayViewProps) {
+export function TodayView({ data, extras, switcher, onCount, onAdd, onCapture, onMove, onBringLeftovers, onFocus, onEditRoutine, onCreateRoutine }: TodayViewProps) {
   // Only the device knows the hour, so the server renders this part empty.
   const clock = useSyncExternalStore(watchMinute, () => deviceClock().time, () => null);
   const [moved, setMoved] = useState<QuickTask | null>(null);
   const { day, week, undated } = useMemo(() => buildToday(data), [data]);
-  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clockSnapshots[0]?.dateKey;
+  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clock?.dateKey;
   // Only what was already done on arrival is tucked away. Anything ticked now stays
   // put, so the list never moves under the finger and a mistake is one tap to undo.
   // Keys carry the day because the page may stay open past midnight.
   const arrivalKey = (item: TodayItem) => `${todayKey}:${item.key}`;
   const [doneOnArrival] = useState(() => new Set(day.filter((item) => item.done).map(arrivalKey)));
   const focus = day.filter((item) => item.focused);
-  const open = day.filter((item) => !item.focused && !(item.done && doneOnArrival.has(arrivalKey(item))));
+  // Routines have their own tiles, so the list holds what only happens today.
+  const routines = day.filter((item) => item.kind === "DAILY");
+  const rest = day.filter((item) => !item.focused && item.kind !== "DAILY");
+  const open = rest.filter((item) => !(item.done && doneOnArrival.has(arrivalKey(item))));
   const groups = groupByMoment(open);
   const next = clock ? nextUp(day, clock) : null;
-  const tucked = day.filter((item) => !item.focused && item.done && doneOnArrival.has(arrivalKey(item)));
+  const tucked = rest.filter((item) => item.done && doneOnArrival.has(arrivalKey(item)));
   const doneCount = day.filter((item) => item.done).length;
-  const allDone = day.length > 0 && doneCount === day.length;
   async function postpone(task: QuickTask) {
     // Tomorrow counted from now: the page may have been open since yesterday.
     const today = localDateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -65,23 +79,17 @@ export function TodayView({ data, onCount, onAdd, onCapture, onMove, onFocus, on
   const dateKey = todayKey ?? (clock ? deviceClock().today : null);
 
   return <div className="td">
-    <div className="bt-top">
-      <HeroCard dateKey={dateKey} done={doneCount} total={day.length} next={next} />
-      <section className="bt" aria-labelledby="bt-capture">
-        <header className="bt-head"><h2 id="bt-capture">Apuntar</h2></header>
-        <QuickCapture onAdd={onAdd} onCapture={onCapture} />
-      </section>
-      <section className="bt bt-focus" aria-labelledby="bt-focus">
-        <header className="bt-head"><h2 id="bt-focus">Las {FOCUS_LIMIT} de hoy</h2>{focus.length > 0 && <p>{focus.filter((item) => item.done).length} de {focus.length}</p>}</header>
-        {focus.length > 0 ? <ul className="td-list">{focus.map(row)}</ul>
-          : <p className="bt-hint"><IconStar className="size-5" />Marca con la estrella lo que más importa hoy.</p>}
-      </section>
-    </div>
+    <TodayHero clock={clock} dateKey={dateKey} name={data.user.name} done={doneCount} total={day.length} next={next}
+      streak={dayStreak(data.tasks, data.earlierDayStreak)} completions={extras.completions} switcher={switcher} />
+    <section className="bt hy-capture" aria-label="Apuntar"><QuickCapture onAdd={onAdd} onCapture={onCapture} /></section>
+    {data.leftovers.length > 0 && <Leftovers tasks={data.leftovers} onBring={onBringLeftovers} />}
 
-    <div className="bt-main">
-      <div className="bt-plan">
+    <div className="hy-grid">
+      <div className="hy-main">
+        <HabitTiles items={routines} onCount={onCount} onEdit={onEditRoutine} onCreate={onCreateRoutine} />
+
         <section className="bt" aria-labelledby="td-day">
-          <header className="bt-head"><h2 id="td-day">{focus.length > 0 ? "El resto del día" : "Plan del día"}</h2></header>
+          <header className="bt-head"><h2 id="td-day">Tareas</h2></header>
           <div role="status" className="td-moved">{moved && <>
             <span>«{moved.title}» pasa a mañana.</span>
             <button type="button" className="td-link" onClick={() => void undoPostpone(moved)}>Deshacer</button>
@@ -90,8 +98,8 @@ export function TodayView({ data, onCount, onAdd, onCapture, onMove, onFocus, on
             {groups.length > 1 && <h3>{group.label}</h3>}
             <ul className="td-list">{group.items.map(row)}</ul>
           </div>)}
-          {open.length === 0 && <p className="td-empty">{day.length === 0 ? "No tienes nada para hoy."
-            : allDone ? "Todo hecho por hoy." : "No queda nada más aparte de las elegidas."}</p>}
+          {open.length === 0 && <p className="td-empty">{rest.length > 0 ? "Hecho todo lo de esta lista."
+            : focus.some((item) => item.kind !== "DAILY") ? "No hay nada más aparte de las elegidas." : "Nada apuntado para hoy."}</p>}
           {tucked.length > 0 && <details className="td-done">
             <summary>Ya hechas ({tucked.length})</summary>
             <ul className="td-list">{tucked.map(row)}</ul>
@@ -99,19 +107,25 @@ export function TodayView({ data, onCount, onAdd, onCapture, onMove, onFocus, on
         </section>
 
         <UndatedSection items={undated} row={row} onAdd={onAdd} />
+        <div className="hy-pair">
+          <EventCard events={data.events} todayKey={dateKey} />
+          <PaymentsCard payments={data.payments} />
+        </div>
       </div>
 
-      <div className="bt-side">
+      <div className="hy-side">
+        <section className="bt hy-three" aria-labelledby="bt-focus">
+          <header className="bt-head"><h2 id="bt-focus">Las {FOCUS_LIMIT} de hoy</h2>{focus.length > 0 && <p>{focus.filter((item) => item.done).length} de {focus.length}</p>}</header>
+          {focus.length > 0 ? <ul className="td-list">{focus.map(row)}</ul>
+            : <p className="bt-hint"><IconStar className="size-5" />Marca con la estrella lo que más importa hoy.</p>}
+        </section>
+        {dateKey && <CheckinCard checkins={extras.checkins} dateKey={dateKey} />}
+        {dateKey && <FocusCard sessions={extras.focusSessions} dateKey={dateKey} />}
         {week.length > 0 && <section className="bt" aria-labelledby="td-week">
           <header className="bt-head"><h2 id="td-week">Metas de la semana</h2><Link href="/weekly">Ver semana</Link></header>
           <ul className="td-list">{week.map(row)}</ul>
         </section>}
         <RhythmCard tasks={data.tasks} />
-        <RoutinesCard tasks={data.tasks} onEdit={onEditRoutine} />
-        <div className="bt-stack">
-          <EventCard events={data.events} todayKey={dateKey} />
-          <PaymentsCard payments={data.payments} />
-        </div>
       </div>
     </div>
   </div>;
@@ -172,7 +186,7 @@ function TodayRow({ item, canFocus, onCount, onFocus, onPlanToday, onPostpone, o
     {item.note && <span className="td-note">{item.note}</span>}
   </>;
 
-  return <li className={`td-row ${item.done ? "is-done" : ""}`} aria-busy={saving}>
+  return <li data-find={item.id} className={`td-row ${item.done ? "is-done" : ""}`} aria-busy={saving}>
     <button type="button" className="td-check" disabled={saving} aria-label={tapLabel} aria-pressed={multi ? undefined : item.done}
       onClick={() => onCount(item, nextTapCount(item.count, item.target))}>
       <span>{item.done ? <IconCheck className="size-4" /> : multi ? <IconPlus className="size-4" /> : null}</span>

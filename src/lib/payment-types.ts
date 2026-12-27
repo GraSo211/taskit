@@ -44,6 +44,8 @@ export type PaymentsMonthView = {
   isCurrentMonth: boolean;
   todayKey: string;
   previousMonthKey: string;
+  /** Payments of the month before still not marked as paid. Only told on the current month. */
+  previousPending: number;
   nextMonthKey: string;
   items: PaymentMonthItem[];
   summary: PaymentMonthSummary;

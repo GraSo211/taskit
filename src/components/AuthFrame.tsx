@@ -1,6 +1,7 @@
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { BrandMark } from "./BrandMark";
+import { Scene } from "./scene/Scene";
 
 type AuthFrameProps = {
   title: string;
@@ -19,16 +20,15 @@ export function AuthFrame({
 }: AuthFrameProps) {
   return (
     <main className="auth-frame vw-auth-frame">
-      <aside className="auth-story vw-auth-story" aria-label="La idea de Taskit">
+      <aside className="auth-story" aria-label="La idea de Taskit">
+        <div className="auth-scene"><Scene scene="pradera" phase="tarde" done={7} total={9} /></div>
         <BrandMark href="/inicio" />
         <div className="auth-story-copy">
-          <p>Un paso cada día</p>
-          <h2>Tu espacio para avanzar.</h2>
+          <h2>Un paso cada día.</h2>
           <span>
             Menos ruido para tus días. Más sitio para lo que quieres cuidar.
           </span>
         </div>
-        <p className="auth-story-foot">A tu ritmo. Sin hacerlo todo hoy.</p>
       </aside>
 
       <section className="auth-content vw-auth-content" aria-labelledby="auth-title">
@@ -37,7 +37,6 @@ export function AuthFrame({
             <BrandMark href="/inicio" />
           </div>
           <div className="auth-intro">
-            <p className="auth-kicker">Tu espacio Taskit</p>
             <h1 id="auth-title">{title}</h1>
             {description && <p className="auth-description">{description}</p>}
           </div>

@@ -15,7 +15,7 @@ import {
 import { restoreTask } from "./tasks";
 
 function revalidateEventViews() {
-  for (const path of ["/", "/dashboard", "/daily", "/weekly", "/projects", "/events", "/history"]) {
+  for (const path of ["/", "/dashboard", "/daily", "/weekly", "/calendar", "/projects", "/events", "/history"]) {
     revalidatePath(path);
   }
 }

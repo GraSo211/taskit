@@ -107,6 +107,7 @@ export async function createTask(input: unknown) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
+  revalidatePath("/calendar");
   revalidatePath("/weekly");
   return { id: task.id };
 }
@@ -162,6 +163,7 @@ export async function updateTask(input: unknown, values?: unknown) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
+  revalidatePath("/calendar");
   return { id: task.id };
 }
 
@@ -212,6 +214,7 @@ async function setTaskCompletionForInput(input: unknown, completed: boolean) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
+  revalidatePath("/calendar");
   return { completed };
 }
 
@@ -286,6 +289,7 @@ export async function setDailyCompletionCount(input: unknown) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/daily");
+  revalidatePath("/calendar");
   revalidatePath("/weekly");
   return { taskId: task.id, dateKey: data.dateKey, count: data.count };
 }

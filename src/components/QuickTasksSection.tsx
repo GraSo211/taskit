@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createQuickTask, deleteQuickTask, setQuickTaskCarryOver, updateQuickTask } from "@/app/actions/quick-tasks";
 import { IconCheck } from "@/components/icons";
 import type { QuickTask } from "@/lib/dashboard-types";
+import { longDate } from "@/lib/display-text";
 
 
 export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver, onToggle }: { tasks: QuickTask[]; selectedDateKey: string; todayKey: string; carryOver: boolean; onToggle: (task: QuickTask) => void }) {
@@ -18,7 +19,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
   const [addedConfirmation, setAddedConfirmation] = useState("");
   const carryEnabled = optimisticCarry !== null && optimisticCarry !== carryOver ? optimisticCarry : carryOver;
   const completedCount = tasks.filter((task) => task.completed).length;
-  const selectedDateLabel = selectedDateKey === todayKey ? "hoy" : `el ${new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedDateKey}T12:00:00`))}`;
+  const selectedDateLabel = selectedDateKey === todayKey ? "hoy" : `el ${longDate(selectedDateKey)}`;
 
   async function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +42,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
       setTitle("");
       setTime("");
       if (addedDateKey !== selectedDateKey) {
-        const readableDate = new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${addedDateKey}T12:00:00`));
+        const readableDate = longDate(addedDateKey);
         setAddedConfirmation(`Añadida para el ${readableDate}.`);
       }
       router.refresh();
@@ -70,14 +71,10 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
   }
 
   return (
-    <section aria-labelledby="quick-tasks-heading" className="kb-quick-section ui-card-flat mb-8">
-      <header className="kb-quick-header mb-6">
-        <p className="ui-label">Sin rutina</p>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 id="quick-tasks-heading" className="display-type kb-section-title text-[color:var(--text-primary)]">Del momento</h2>
-          <span aria-live="polite" className="text-sm tabular-nums text-[color:var(--text-muted)]">{completedCount} de {tasks.length}</span>
-        </div>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-[color:var(--text-secondary)]">Lo que surge y no forma parte de tu rutina. Tareas para {selectedDateLabel}.</p>
+    <section aria-labelledby="quick-tasks-heading" className="kb-quick-section ui-card-flat mt-8">
+      <header className="kb-quick-header mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 id="quick-tasks-heading" className="kb-section-title">Tareas {selectedDateKey === todayKey ? "de hoy" : `d${selectedDateLabel}`}</h2>
+        {tasks.length > 0 && <span aria-live="polite" className="text-sm tabular-nums text-[color:var(--text-secondary)]">{completedCount} de {tasks.length}</span>}
       </header>
 
       {error && <p role="alert" className="mb-4 rounded-[var(--radius-sm)] border border-[color:var(--danger)]/40 bg-[color:var(--surface)] px-4 py-3 text-sm text-[color:var(--danger)]">{error}</p>}
@@ -96,7 +93,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
           />
         </label>
         <label htmlFor="quick-task-new-time" className="kb-form-label text-xs font-medium text-[color:var(--text-secondary)]">
-          Hora <span className="text-[color:var(--text-muted)]">(opcional)</span>
+          Hora <span className="text-[color:var(--text-secondary)]">(opcional)</span>
           <input
             id="quick-task-new-time"
             type="time"
@@ -124,15 +121,15 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
       </form>
       {addedConfirmation && <p role="status" aria-live="polite" className="mt-3 text-sm text-[color:var(--secondary)]">{addedConfirmation}</p>}
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-3">
         {tasks.length ? tasks.map((task) => <QuickTaskRow key={task.id} task={task} dateKey={selectedDateKey} todayKey={todayKey} onToggle={onToggle} />) : (
           <p className="kb-empty rounded-[var(--radius-md)] px-5 py-5 text-sm leading-6 text-[color:var(--text-secondary)]">
-            Todavía no hay tareas del momento. Añade aquí un primer paso para tenerlo a mano junto a tus rutinas.
+            No hay tareas sueltas para este día.
           </p>
         )}
       </div>
 
-      <div className="kb-carry-setting ui-card-flat mt-5 flex flex-wrap items-start gap-3 p-4">
+      <div className="kb-carry-setting ui-card-flat mt-5 flex flex-wrap items-start gap-3">
         <button
           type="button"
           role="switch"
@@ -204,11 +201,11 @@ export function QuickTaskEditForm({ task, onClose }: { task: QuickTask; onClose:
         <input ref={titleInputRef} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy} maxLength={120} required className="ui-field mt-1 w-full min-w-0" />
       </label>
       <label className="text-xs font-medium text-[color:var(--text-secondary)]">
-        Hora <span className="text-[color:var(--text-muted)]">(opcional)</span>
+        Hora <span className="text-[color:var(--text-secondary)]">(opcional)</span>
         <input type="time" value={time} onChange={(event) => setTime(event.target.value)} disabled={busy} className="ui-field mt-1 w-full min-w-0" />
       </label>
       <label className="text-xs font-medium text-[color:var(--text-secondary)]">
-        Día <span className="text-[color:var(--text-muted)]">{time ? "(necesario si tiene hora)" : "(vacío = sin fecha)"}</span>
+        Día <span className="text-[color:var(--text-secondary)]">{time ? "(necesario si tiene hora)" : "(vacío = sin fecha)"}</span>
         <input type="date" value={date} min={date === task.startDate ? undefined : task.todayKey} onChange={(event) => setDate(event.target.value)} disabled={busy} required={Boolean(time)} className="ui-field mt-1 w-full min-w-0" />
       </label>
       {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}

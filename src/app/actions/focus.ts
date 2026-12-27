@@ -32,6 +32,6 @@ export async function setTaskFocus(input: { taskId: string; focused: boolean }):
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
-  for (const path of ["/", "/daily", "/weekly"]) revalidatePath(path);
+  for (const path of ["/", "/daily", "/weekly", "/calendar"]) revalidatePath(path);
   return { id: task.id, focused };
 }
