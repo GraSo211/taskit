@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppearanceKeeper } from "./appearance/AppearancePanel";
+import { OfflineReady } from "./OfflineReady";
 import { AppNavigation } from "./AppNavigation";
 
 type DashboardShellProps = {
@@ -54,6 +55,7 @@ export function DashboardShell({
         </div>
       </main>
       <AppearanceKeeper />
+      <OfflineReady />
     </div>
   );
 }
