@@ -136,49 +136,14 @@
 .vw-history-empty { padding: 1.5rem; color: var(--text-secondary); line-height: 1.65; }
 
 .vw-auth-frame { background: var(--canvas); }
-.vw-auth-story { background: radial-gradient(ellipse at 75% 20%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 48%), linear-gradient(145deg, var(--canvas-raised), var(--canvas)); }
-.vw-auth-story::before { border-color: color-mix(in srgb, var(--accent-soft) 12%, transparent); }
-.vw-auth-story::after { border-color: color-mix(in srgb, var(--teal) 9%, transparent); }
 .vw-auth-content { padding: clamp(1rem, 5vw, 4rem); }
 .vw-auth-panel { width: min(100%, 28rem); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: clamp(1.25rem, 4vw, 2.25rem); box-shadow: var(--shadow-soft); }
 .vw-auth-panel .auth-intro { margin-top: 2.25rem; }
-.vw-auth-panel .auth-intro h1,
-.vw-auth-story-copy h2 { font-family: var(--font-sans); font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 700; letter-spacing: -.04em; line-height: 1.04; }
-.vw-auth-panel .auth-kicker { color: var(--accent-soft); }
+.vw-auth-panel .auth-intro h1 { font-family: var(--font-display); font-size: clamp(2.2rem, 4vw, 3rem); letter-spacing: -.03em; line-height: 1.04; }
 .vw-auth-panel .auth-description { color: var(--text-secondary); }
 .vw-auth-panel .auth-footer { border-color: var(--line); }
 .vw-auth-panel .button-primary { width: 100%; justify-content: center; }
 .vw-auth-panel .auth-back { color: var(--text-secondary); }
-
-.vw-landing { background: radial-gradient(ellipse at 75% 15%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 35%), var(--canvas); }
-.vw-landing .hero-title { max-width: 11ch; font-family: var(--font-sans); font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.05; }
-.vw-landing .hero-eyebrow { color: var(--accent-soft); }
-.vw-landing .hero-description { color: var(--text-secondary); }
-.vw-landing .button-primary { border-color: transparent; background: var(--accent); color: var(--accent-ink); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 22%, transparent); }
-.vw-landing .button-primary:hover { background: var(--accent-deep); }
-.vw-landing .proof-number { border-color: color-mix(in srgb, var(--accent-soft) 35%, transparent); color: var(--accent-soft); font-family: var(--font-sans); }
-.vw-landing .day-card { border-color: var(--line-strong); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-soft); transform: rotate(1deg); }
-.vw-landing .day-date { font-family: var(--font-sans); font-weight: 600; }
-.vw-landing .day-overline { color: var(--accent-soft); }
-.vw-landing .day-progress { color: var(--text-secondary); }
-.vw-landing .progress-line span { background: linear-gradient(90deg, var(--accent), var(--accent-soft)); }
-.vw-landing .day-task { border-color: var(--line); }
-.vw-landing .task-check { border-color: var(--line-strong); color: var(--text-primary); }
-.vw-landing .is-done .task-check { border-color: var(--success); background: var(--success); color: var(--canvas); }
-.vw-landing .day-card-foot { color: var(--text-secondary); }
-.vw-landing .foot-spark { color: var(--accent-soft); }
-.vw-landing .landing-principles { font-family: var(--font-sans); }
-.vw-landing .landing-principles > span { color: var(--accent-soft); }
-.vw-landing .section-kicker { color: var(--accent-soft); }
-.vw-landing .section-intro h2,
-.vw-landing .landing-last-call h2 { font-family: var(--font-sans); font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 700; line-height: 1.1; }
-.vw-landing .benefit-card { border-color: var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
-.vw-landing .benefit-card h3 { font-family: var(--font-sans); font-weight: 600; }
-.vw-landing .benefit-number { color: var(--accent-soft); }
-.vw-landing .benefit-rule { background: var(--accent); }
-.vw-landing .landing-last-call { background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 5%, transparent), color-mix(in srgb, var(--teal) 4%, transparent)); }
-.vw-landing .last-call-glow { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
-.vw-landing .landing-footer > p { font-family: var(--font-sans); }
 
 @media (max-width: 700px) {
   .vw-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
@@ -193,7 +158,6 @@
   .vw-dialog-backdrop { align-items: end; padding: .5rem; }
   .vw-dialog { max-height: calc(100svh - 1rem); border-radius: var(--radius-md); }
   .vw-dialog-actions { position: sticky; }
-  .vw-landing .day-card { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -201,6 +165,5 @@
   .vw-payments *,
   .vw-payment-admin *,
   .vw-history *,
-  .vw-landing *,
   .vw-auth-frame * { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

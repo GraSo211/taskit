@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DashboardData, DashboardEvent, DashboardTask, QuickTask } from "../src/lib/dashboard-types";
-import { applyDashboardPatch, buildToday, groupByMoment, nextTapCount, nextUp, recentDays, recentTotals } from "../src/lib/today-logic";
+import { applyDashboardPatch, buildToday, countStreak, dayStreak, groupByMoment, levelFor, nextTapCount, nextUp, recentDays, recentTotals } from "../src/lib/today-logic";
 
 const TODAY = "2026-12-22";
 const progress = (completed: number, target: number) => ({
@@ -180,5 +180,30 @@ describe("the last seven days", () => {
     expect(totals).toHaveLength(7);
     expect(totals[3]).toEqual({ dateKey: "2026-12-19", done: 2, due: 2 });
     expect(totals[6]).toEqual({ dateKey: TODAY, done: 0, due: 2 });
+  });
+});
+
+describe("streaks and levels", () => {
+  const mark = (dateKey: string, done: boolean, due = true) => ({ dateKey, done, due });
+
+  it("does not break on today or on days off", () => {
+    expect(countStreak([mark("2026-12-18", true), mark("2026-12-19", false, false), mark("2026-12-20", true), mark("2026-12-21", true), mark(TODAY, false)], TODAY)).toBe(3);
+    expect(countStreak([mark("2026-12-20", true), mark("2026-12-21", false), mark(TODAY, true)], TODAY)).toBe(1);
+    expect(countStreak([], TODAY)).toBe(0);
+  });
+
+  it("counts a day when any routine was done", () => {
+    const task = (id: string, yesterday: boolean, today: boolean) => routine({ id, history: { daily: { startDate: "2026-12-21", endDate: TODAY, points: [
+      { dateKey: "2026-12-21", completed: yesterday, scheduled: true, count: yesterday ? 1 : 0 },
+      { dateKey: TODAY, completed: today, scheduled: true, count: today ? 1 : 0 },
+    ] } } });
+    expect(dayStreak([task("a", true, false), task("b", false, true)])).toBe(2);
+    expect(dayStreak([])).toBe(0);
+  });
+
+  it("asks for ten more on each level", () => {
+    expect([0, 9, 10, 29, 30, 60].map(levelFor)).toEqual([
+      { level: 1, missing: 10 }, { level: 1, missing: 1 }, { level: 2, missing: 20 }, { level: 2, missing: 1 }, { level: 3, missing: 30 }, { level: 4, missing: 40 },
+    ]);
   });
 });

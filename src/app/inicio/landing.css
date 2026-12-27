@@ -1,0 +1,52 @@
+.ld { overflow: clip; padding: 12px; }
+.ld-hero { position: relative; isolation: isolate; display: flex; min-height: min(calc(100svh - 24px), 54rem); flex-direction: column; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-raised); padding: clamp(1rem, 2.6vw, 2rem) clamp(1.1rem, 4vw, 3.5rem) clamp(1.1rem, 3vw, 2.4rem); color: #fff; }
+.ld-hero[data-ink="dark"] { color: #17302A; }
+/* Clouds would pass behind the words. */
+.ld-scene .scene-slow { opacity: 0; }
+.ld-scene { position: absolute; z-index: -1; inset: 0; }
+.ld-header { display: flex; align-items: center; justify-content: space-between; }
+.ld-header .brand-word { color: inherit; }
+.ld-login { display: inline-flex; min-height: 44px; align-items: center; color: inherit; font-weight: 600; text-decoration: none; }
+.ld-login:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ld-hero-body { max-width: 40rem; margin-top: clamp(1.8rem, 7vh, 5rem); }
+.ld h1 { margin: 0; font-family: var(--font-display); font-size: clamp(3rem, 7.4vw, 5.9rem); font-weight: 700; letter-spacing: -.035em; line-height: .98; text-wrap: balance; }
+.ld-hero-body p { max-width: 32rem; margin: 1.1rem 0 1.6rem; font-size: clamp(1.05rem, 1.5vw, 1.25rem); font-weight: 500; line-height: 1.5; text-wrap: pretty; }
+.ld-cta { min-height: 52px; padding: 0 1.8rem; font-size: 16px; }
+
+.ld-try { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; padding-top: 2rem; }
+.ld-try button { display: inline-flex; min-height: 48px; align-items: center; gap: .6rem; border: 0; border-radius: var(--radius-pill); background: rgb(255 253 248 / 94%); padding: 0 1.15rem 0 .8rem; box-shadow: 0 4px 14px rgb(0 0 0 / 16%); color: #2B2620; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: transform 160ms ease-out; }
+.ld-try button:hover { transform: translateY(-2px); }
+.ld-try button:focus-visible { outline: 3px solid #17302A; outline-offset: 3px; }
+.ld-try span { display: grid; width: 24px; height: 24px; place-items: center; border: 2px solid #7C746A; border-radius: 50%; }
+.ld-try [aria-pressed="true"] span { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+
+.ld-row { display: grid; width: min(100% - 1.5rem, 74rem); gap: 2rem; margin: 0 auto; padding-top: clamp(4.5rem, 10vw, 8rem); }
+.ld-copy { align-self: center; }
+.ld h2 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: clamp(1.9rem, 3.7vw, 3rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.08; text-wrap: balance; }
+.ld-copy p, .ld-colors > p { max-width: 30rem; margin: .9rem 0 0; color: var(--text-secondary); font-size: 1.1rem; line-height: 1.55; text-wrap: pretty; }
+.ld-row .dial { width: min(100%, 25rem); justify-self: center; }
+.ld-calendar { min-width: 0; }
+.ld-month { position: absolute; right: 0; bottom: 0; left: 0; margin: 0; background: linear-gradient(transparent, rgb(8 14 24 / 66%)); padding: 2.6rem 1.2rem .6rem; color: #fff; font-family: var(--font-display); font-size: clamp(2.3rem, 5vw, 3.4rem); font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.ld-board { display: grid; min-height: 0; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); align-items: start; gap: 1.6rem; }
+
+.ld-colors { display: grid; justify-items: center; padding: clamp(5rem, 11vw, 9rem) 1rem clamp(4rem, 8vw, 6rem); text-align: center; }
+.ld-colors .ld-cta { margin-top: 2.4rem; }
+.ld-swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin-top: 1.8rem; }
+.ld-swatches button { display: grid; min-width: 78px; justify-items: center; gap: .5rem; border: 0; border-radius: var(--radius-md); background: none; padding: .7rem .4rem; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.ld-swatches button:hover { color: var(--text-primary); }
+.ld-swatches i { width: 46px; height: 46px; border-radius: 50%; }
+.ld-swatches [aria-pressed="true"] { color: var(--text-primary); font-weight: 600; }
+.ld-swatches [aria-pressed="true"] i { box-shadow: 0 0 0 4px var(--canvas), 0 0 0 7px var(--text-primary); }
+.ld-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 1.4rem 1rem; color: var(--text-secondary); }
+.ld-footer p { margin: 0; }
+
+@media (min-width: 860px) {
+  .ld-row { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(3rem, 7vw, 6rem); }
+  .ld-flip > .ld-copy { order: 1; }
+  .ld-hero .scene-slots { transform: translateX(150px); }
+}
+@media (max-width: 859px) {
+  .ld-scene .scene-drift { opacity: 0; }
+  .ld-try button { min-height: 44px; padding-right: .9rem; font-size: 14px; }
+  /* The page still has to scroll with a finger on the dial. */
+  .ld-row .dial { width: min(100%, 18rem); touch-action: pan-y; } }

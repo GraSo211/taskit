@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   completionUpsert: vi.fn(),
   userFindUnique: vi.fn(),
   logUpdateMany: vi.fn(),
+  focusCreate: vi.fn(),
+  checkinUpsert: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
@@ -30,6 +32,8 @@ vi.mock("@/lib/prisma", () => ({
     notificationPreference: { findUnique: mocks.prefFindUnique, upsert: mocks.prefUpsert },
     notificationLog: { findMany: vi.fn(async () => []), updateMany: mocks.logUpdateMany },
     telegramLink: { findUnique: vi.fn(async () => null) },
+    focusSession: { createMany: mocks.focusCreate },
+    dayCheckin: { upsert: mocks.checkinUpsert },
     pushSubscription: { count: vi.fn(async () => 0) },
   },
 }));
@@ -183,4 +187,20 @@ it("snoozes only the user's own notifications", async () => {
   expect(await call("posponer_aviso", { notificationId: "n1" })).toMatchObject({ isError: false });
   expect(mocks.logUpdateMany.mock.calls[0][0].where).toEqual({ id: "n1", userId: "u1" });
   expect(await call("posponer_aviso", { notificationId: "n2" })).toMatchObject({ isError: true });
+});
+
+it("records a focus session that just ended", async () => {
+  vi.useFakeTimers({ now: new Date("2026-12-22T15:00:00.000Z"), toFake: ["Date"] });
+  mocks.prefFindUnique.mockResolvedValue({ timezone: TZ });
+  expect(await call("registrar_enfoque", { minutes: 30, title: "Leer" })).toMatchObject({ isError: false });
+  expect(mocks.focusCreate.mock.calls[0][0].data[0]).toMatchObject({ userId: "u1", minutes: 30, title: "Leer", startedAt: new Date("2026-12-22T14:30:00.000Z"), date: day("2026-12-22") });
+  vi.useRealTimers();
+});
+
+it("saves the mood of today when no day is given", async () => {
+  vi.useFakeTimers({ now: new Date("2026-12-23T01:00:00.000Z"), toFake: ["Date"] });
+  mocks.prefFindUnique.mockResolvedValue({ timezone: TZ });
+  await call("registrar_animo", { mood: 4 });
+  expect(mocks.checkinUpsert.mock.calls[0][0]).toMatchObject({ where: { userId_date: { userId: "u1", date: day("2026-12-22") } }, update: { mood: 4 } });
+  vi.useRealTimers();
 });

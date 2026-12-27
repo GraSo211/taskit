@@ -52,7 +52,7 @@
 .hb-side button { display: grid; width: 40px; height: 44px; place-items: center; border: 0; border-radius: 14px; background: none; color: color-mix(in oklab, var(--text-primary) 75%, var(--hb)); font-size: 22px; cursor: pointer; }
 .hb-side button:hover { background: color-mix(in oklab, var(--hb) 34%, transparent); }
 .hb-text { grid-column: 1 / -1; align-self: end; min-width: 0; pointer-events: none; }
-.hb-text button { position: relative; display: -webkit-box; max-width: 100%; overflow: hidden; border: 0; background: none; padding: 0; color: inherit; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.2; text-align: left; overflow-wrap: anywhere; pointer-events: auto; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.hb-text button { position: relative; display: -webkit-box; max-width: 100%; overflow: hidden; border: 0; background: none; padding: 0; color: inherit; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.2; text-align: left; overflow-wrap: anywhere; pointer-events: auto; min-height: 24px; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .hb-text button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hb-text p { margin: .2rem 0 0; overflow: hidden; color: color-mix(in oklab, currentColor 78%, transparent); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hb-foot { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; margin: 0; pointer-events: none; }

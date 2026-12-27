@@ -57,10 +57,13 @@ export function NotesClient({ userName, notes: serverNotes }: { userName: string
     setEditing(null);
     if (await mutate({ kind: "remove", id: note.id }, () => deleteNote({ noteId: note.id }), "No pudimos quitar la nota. Inténtalo de nuevo.")) setRemoved(note);
   }
-  async function convert(note: BoardNote) {
+  async function convert(note: BoardNote, text: string) {
     setEditing(null);
     const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-    if (await mutate({ kind: "remove", id: note.id }, () => noteToTask({ noteId: note.id, timezone: timeZone }), "No pudimos convertirla en tarea. Inténtalo de nuevo.")) {
+    if (await mutate({ kind: "remove", id: note.id }, async () => {
+      if (text !== note.text) await updateNote({ noteId: note.id, text });
+      return noteToTask({ noteId: note.id, timezone: timeZone });
+    }, "No pudimos convertirla en tarea. Inténtalo de nuevo.")) {
       setStatus("Ahora es una tarea sin fecha. La verás en Hoy.");
     }
   }
@@ -85,7 +88,7 @@ export function NotesClient({ userName, notes: serverNotes }: { userName: string
       <div className="nt-grid">
         <div className="nt-slot"><NoteForm onSave={add} /></div>
         {ordered.map((note) => <div key={note.id} className="nt-slot">{editing === note.id
-          ? <NoteForm note={note} onClose={() => setEditing(null)} onDelete={() => void remove(note)} onConvert={() => void convert(note)}
+          ? <NoteForm note={note} onClose={() => setEditing(null)} onDelete={() => void remove(note)} onConvert={(text) => void convert(note, text)}
             onSave={async (draft) => { setEditing(null); return change(note, draft); }} />
           : <NoteCard note={note} onEdit={() => setEditing(note.id)} onPin={() => void change(note, { pinned: !note.pinned })}
             onToggle={(line) => void change(note, { text: toggleNoteLine(note.text, line) })} />}</div>)}
@@ -111,7 +114,7 @@ function NoteCard({ note, onEdit, onPin, onToggle }: { note: BoardNote; onEdit: 
 }
 
 function NoteForm({ note, onSave, onClose, onDelete, onConvert }: {
-  note?: BoardNote; onSave: (draft: Draft) => Promise<boolean>; onClose?: () => void; onDelete?: () => void; onConvert?: () => void;
+  note?: BoardNote; onSave: (draft: Draft) => Promise<boolean>; onClose?: () => void; onDelete?: () => void; onConvert?: (text: string) => void;
 }) {
   const [text, setText] = useState(note?.text ?? "");
   const [color, setColor] = useState<NoteColor>(note?.color ?? "yellow");
@@ -148,7 +151,7 @@ function NoteForm({ note, onSave, onClose, onDelete, onConvert }: {
     <div className="nt-actions">
       <button type="submit" disabled={!clean}>{note ? "Guardar" : "Clavar nota"}</button>
       {onClose && <button type="button" className="nt-plain" onClick={onClose}>Cancelar</button>}
-      {onConvert && clean.length <= TASK_TITLE_LIMIT && <button type="button" className="nt-plain" onClick={onConvert}>Pasar a tarea</button>}
+      {onConvert && clean.length <= TASK_TITLE_LIMIT && <button type="button" className="nt-plain" onClick={() => onConvert(clean)}>Pasar a tarea</button>}
       {onDelete && <button type="button" className="nt-plain nt-delete" aria-label="Quitar la nota" title="Quitar" onClick={onDelete}><IconTrash className="size-5" /></button>}
     </div>
   </form>;
