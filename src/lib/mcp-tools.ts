@@ -1,7 +1,11 @@
+import { randomUUID } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { saveCheckin, saveFocusSession } from "@/app/actions/day";
 import { createEvent, deleteEvent, setEventDayOutcome, updateEvent } from "@/app/actions/events";
+import { createNote, deleteNote, noteToTask, updateNote } from "@/app/actions/notes";
 import {
   createTelegramLink,
   removePushSubscriptions,
@@ -40,6 +44,7 @@ import {
 import {
   getDashboardData,
   getHistoryData,
+  getMonthData,
   getOwnedTask,
   getPaymentAdminData,
   getPaymentsPageData,
@@ -53,8 +58,11 @@ import { defineTool, type McpTool } from "@/lib/mcp-server";
 import { completeAllToday, createQuickTaskFor, getUserTimezone, listTodayTasks, setTodayTaskDone } from "@/lib/mcp-tasks";
 import { getNotificationSettings } from "@/lib/notification-preferences";
 import { currentMonthKey, isValidMonthKey } from "@/lib/payment-logic";
+import { getCheckins, getFocusSessions, getNotes } from "@/lib/personal-data";
+import { ENERGY_LABELS, FOCUS_MAX_MINUTES, MOOD_LABELS, NOTE_COLORS, NOTE_MAX_LENGTH } from "@/lib/personal-types";
 import { prisma } from "@/lib/prisma";
-import { dbDateToDateKey, getMondayWeekWindow, isValidDateKey, localDateKey, normalizeTimezone } from "@/lib/task-time";
+import { addDays, dbDateToDateKey, getMondayWeekWindow, isValidDateKey, localDateKey, normalizeTimezone } from "@/lib/task-time";
+import type { WeekDay } from "@/lib/week-logic";
 
 // Every tool runs as the user set by runAsUser() and goes through the same
 // server actions as the web app, so validation and ownership rules are shared.
@@ -242,6 +250,11 @@ const todayTools = [
   }),
 ];
 
+const plannedDay = (day: WeekDay) => ({
+  dateKey: day.dateKey,
+  items: day.items.map(({ id: taskId, kind, title: name, time: hour, done, count, target }) => ({ id: taskId, kind, title: name, time: hour, done, count, target })),
+});
+
 const planningTools = [
   defineTool({
     name: "listar_tareas_sin_fecha",
@@ -266,10 +279,18 @@ const planningTools = [
     description: "Devuelve de lunes a domingo las rutinas diarias, tareas rápidas y eventos de cada día. Sin dateKey, la semana actual.",
     annotations: READ,
     input: z.strictObject({ dateKey: dateKey.optional().describe("Cualquier día de la semana buscada, YYYY-MM-DD") }),
-    run: async (args) => (await getWeekData(new Date(), args.dateKey)).map((day) => ({
-      dateKey: day.dateKey,
-      items: day.items.map(({ id: taskId, kind, title: name, time: hour, done, count, target }) => ({ id: taskId, kind, title: name, time: hour, done, count, target })),
-    })),
+    run: async (args) => (await getWeekData(new Date(), args.dateKey)).map(plannedDay),
+  }),
+  defineTool({
+    name: "ver_mes",
+    title: "Ver el mes",
+    description: "Devuelve cada día del mes con sus rutinas diarias, tareas rápidas y eventos, y los pagos con día de vencimiento. Sin monthKey, el mes actual.",
+    annotations: READ,
+    input: z.strictObject({ monthKey: monthKey.optional() }),
+    run: async (args) => {
+      const month = await getMonthData(new Date(), args.monthKey);
+      return { monthKey: month.monthKey, days: month.days.filter((day) => day.dateKey.startsWith(month.monthKey)).map(plannedDay), payments: month.payments };
+    },
   }),
   defineTool({
     name: "ver_anio",
@@ -800,6 +821,115 @@ const notificationTools = [
   }),
 ];
 
+const noteText = z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe("Texto de la nota. Cada línea que empieza con «- » es un ítem de lista, y con «- [x] », uno ya hecho");
+const noteColor = z.enum(NOTE_COLORS).describe("Color del papel");
+const pinned = z.boolean().describe("true la fija arriba de todo");
+
+const noteTools = [
+  defineTool({
+    name: "listar_notas",
+    title: "Listar las notas",
+    description: "Devuelve las notas del corcho, primero las fijadas y después las más nuevas.",
+    annotations: READ,
+    input: none,
+    run: getNotes,
+  }),
+  defineTool({
+    name: "crear_nota",
+    title: "Crear una nota",
+    description: "Clava una nota en el corcho, para ideas, datos o listas. Lo que haya que hacer va mejor como tarea.",
+    annotations: CREATE,
+    input: z.strictObject({ text: noteText, color: noteColor.optional(), pinned: pinned.optional() }),
+    run: createNote,
+  }),
+  defineTool({
+    name: "editar_nota",
+    title: "Editar una nota",
+    description: "Cambia el texto, el color o si está fijada. El texto se reemplaza entero.",
+    annotations: UPDATE,
+    input: z.strictObject({ noteId: id("de la nota"), text: noteText.optional(), color: noteColor.optional(), pinned: pinned.optional() }),
+    run: updateNote,
+  }),
+  defineTool({
+    name: "convertir_nota_en_tarea",
+    title: "Convertir una nota en tarea",
+    description: "Pasa una nota de hasta 120 caracteres a tarea sin fecha y la quita del corcho.",
+    annotations: { destructiveHint: false, idempotentHint: false },
+    input: z.strictObject({ noteId: id("de la nota") }),
+    run: async ({ noteId }) => noteToTask({ noteId, timezone: await getUserTimezone((await requireCurrentUser()).id) }),
+  }),
+  defineTool({
+    name: "eliminar_nota",
+    title: "Eliminar una nota",
+    description: "Elimina una nota de forma permanente. No se puede restaurar.",
+    annotations: DELETE,
+    input: z.strictObject({ noteId: id("de la nota") }),
+    run: deleteNote,
+  }),
+];
+
+const daysBack = z.number().int().min(1).max(366).default(30).describe("Cuántos días hacia atrás, contando hoy");
+
+/** Today for the user, and the first of the days asked for. */
+async function recentSpan(days: number) {
+  const today = localDateKey(new Date(), await getUserTimezone((await requireCurrentUser()).id));
+  return { from: addDays(today, 1 - days), today };
+}
+const scale = (labels: readonly string[]) => labels.map((label, index) => `${index + 1} ${label.toLowerCase()}`).join(", ");
+
+const wellbeingTools = [
+  defineTool({
+    name: "ver_enfoque",
+    title: "Ver el tiempo de enfoque",
+    description: "Devuelve las sesiones del temporizador de enfoque, de la más nueva a la más vieja, y el total de minutos.",
+    annotations: READ,
+    input: z.strictObject({ days: daysBack }),
+    run: async ({ days }) => {
+      const { from, today } = await recentSpan(days);
+      const sessions = await getFocusSessions(from, today);
+      return { totalMinutes: sessions.reduce((sum, session) => sum + session.minutes, 0), sessions };
+    },
+  }),
+  defineTool({
+    name: "registrar_enfoque",
+    title: "Registrar una sesión de enfoque",
+    description: "Anota un rato de enfoque que terminó recién, hecho sin el temporizador de la web.",
+    annotations: CREATE,
+    input: z.strictObject({
+      minutes: z.number().int().min(1).max(FOCUS_MAX_MINUTES),
+      title: z.string().trim().max(120).optional().describe("En qué trabajó"),
+      taskId: id("de la tarea, si fue en una").optional(),
+    }),
+    run: async (args) => {
+      const timezone = await getUserTimezone((await requireCurrentUser()).id);
+      return saveFocusSession({ ...args, id: randomUUID(), timezone, startedAt: new Date(Date.now() - args.minutes * 60_000).toISOString() });
+    },
+  }),
+  defineTool({
+    name: "ver_animo",
+    title: "Ver el ánimo y la energía",
+    description: `Devuelve el ánimo (${scale(MOOD_LABELS)}) y la energía (${scale(ENERGY_LABELS)}) de los días anotados.`,
+    annotations: READ,
+    input: z.strictObject({ days: daysBack }),
+    run: async ({ days }) => {
+      const { from, today } = await recentSpan(days);
+      return getCheckins(from, today);
+    },
+  }),
+  defineTool({
+    name: "registrar_animo",
+    title: "Registrar el ánimo del día",
+    description: `Anota cómo va un día: ánimo (${scale(MOOD_LABELS)}) y energía (${scale(ENERGY_LABELS)}). Sin dateKey, hoy. Lo que se omite no cambia.`,
+    annotations: UPDATE,
+    input: z.strictObject({
+      dateKey: dateKey.optional(),
+      mood: z.number().int().min(1).max(5).nullable().optional(),
+      energy: z.number().int().min(1).max(5).nullable().optional(),
+    }),
+    run: async (args) => saveCheckin({ ...args, dateKey: args.dateKey ?? (await recentSpan(1)).today }),
+  }),
+];
+
 export const MCP_TOOLS: readonly McpTool[] = [
   ...todayTools,
   ...planningTools,
@@ -809,5 +939,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   ...eventTools,
   ...historyTools,
   ...paymentTools,
+  ...noteTools,
+  ...wellbeingTools,
   ...notificationTools,
 ];

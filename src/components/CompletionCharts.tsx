@@ -1,6 +1,6 @@
 type DailyPoint = { dateKey: string; completed: boolean; scheduled: boolean; count: number };
 export type DailyGridCell = { dateKey: string; point?: DailyPoint; column: number; row: number };
-export type TaskHistory = { daily?: { startDate: string; endDate: string; points: DailyPoint[] }; weekly?: { weekStart: string; weekEnd: string; completed: number; target: number } };
+export type TaskHistory = { daily?: { startDate: string; endDate: string; points: DailyPoint[] } };
 const dayLabels = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 function parseDateKey(dateKey: string) { const [year, month, day] = dateKey.split("-").map(Number); return new Date(Date.UTC(year, month - 1, day)); }
 function dateKeyFromDate(date: Date) { return date.toISOString().slice(0, 10); }
@@ -9,19 +9,13 @@ export function buildDailyCalendarGrid(points: DailyPoint[], weeks = 12): DailyG
 
 export function nextDailyCount(count: number, target: number) { return count >= target ? 0 : count + 1; }
 
-type CompletionChartProps = { history?: TaskHistory; title: string; frequency: "DAILY" | "WEEKLY"; targetCount?: number; todayKey: string; startDate?: string; onToggle: (dateKey: string, completed: boolean) => void; onAdjust?: (dateKey: string, count: number) => void };
-export function CompletionChart({ history, title, frequency, targetCount, todayKey, startDate, onToggle, onAdjust }: CompletionChartProps) {
-  void startDate;
-  if (frequency === "DAILY" && history?.daily) return <DailyCompletionChart history={history.daily} title={title} targetCount={targetCount} todayKey={todayKey} onToggle={onToggle} onAdjust={onAdjust} />;
-  if (frequency === "WEEKLY" && history?.weekly) return <WeeklyCompletionChart history={history.weekly} title={title} />;
-  return null;
+type CompletionChartProps = { history?: TaskHistory; title: string; targetCount?: number; todayKey: string; onToggle: (dateKey: string, completed: boolean) => void; onAdjust?: (dateKey: string, count: number) => void };
+export function CompletionChart({ history, title, targetCount, todayKey, onToggle, onAdjust }: CompletionChartProps) {
+  if (!history?.daily) return null;
+  return <DailyCompletionChart history={history.daily} title={title} targetCount={targetCount} todayKey={todayKey} onToggle={onToggle} onAdjust={onAdjust} />;
 }
 
 function DailyCompletionChart({ history, title, targetCount = 1, todayKey, onToggle, onAdjust }: { history: NonNullable<TaskHistory["daily"]>; title: string; targetCount?: number; todayKey: string; onToggle: (dateKey: string, completed: boolean) => void; onAdjust?: (dateKey: string, count: number) => void }) {
   const cells = buildDailyCalendarGrid(history.points);
   return <section className="completion-chart daily-chart" aria-label={`Historial de ${title}`}><div className="completion-chart-heading"><div><p className="chart-eyebrow">Últimas 12 semanas</p><h3 className="chart-title">Constancia</h3></div><span className="chart-range">{history.startDate} — {history.endDate}</span></div><div className="chart-scroll" data-lenis-prevent><div className="daily-grid-layout" data-lenis-prevent><div className="daily-day-labels" aria-hidden="true">{dayLabels.map((day) => <span key={day}>{day}</span>)}</div><div className="daily-grid" role="grid" aria-label={`Contribuciones de ${title}, semanas de domingo a sábado, de ${history.startDate} a ${history.endDate}`}>{cells.map((cell) => { const point = cell.point; const multi = targetCount > 1; const status = point ? point.scheduled ? multi ? `${point.count} de ${targetCount} repeticiones${point.completed ? ", completada" : ", pendiente"}` : point.completed ? "completada" : "programada, pendiente" : "no programada" : "fuera del rango disponible"; const editable = Boolean(point && cell.dateKey <= todayKey); const action = editable ? multi ? point && point.count >= targetCount ? ". Pulsar para reiniciar las repeticiones" : ". Pulsar para añadir una repetición" : ". Pulsar para cambiar el estado" : cell.dateKey > todayKey ? ". Fecha futura" : ""; const label = `${cell.dateKey}: ${status}${action}`; const content = point ? multi ? point.count > 0 || point.scheduled ? String(point.count) : "–" : point.completed ? "✓" : point.scheduled ? "•" : "–" : ""; const className = `daily-cell ${point?.completed ? "is-complete" : point?.scheduled ? "is-pending" : "is-unscheduled"}`; return point && cell.dateKey <= todayKey ? <button key={cell.dateKey} type="button" className={className} role="gridcell" aria-label={label} title={label} aria-pressed={multi ? undefined : point.completed} onClick={() => multi ? onAdjust?.(cell.dateKey, nextDailyCount(point.count, targetCount)) : onToggle(cell.dateKey, point.completed)}>{content}</button> : <span key={cell.dateKey} className={point ? className : "daily-cell is-unavailable"} role="gridcell" aria-label={label} title={label}>{content}</span>; })}</div></div></div><div className="chart-legend" aria-label="Leyenda del historial"><span><i className="legend-mark is-complete">✓</i> Completada</span><span><i className="legend-mark is-pending">•</i> Pendiente</span><span><i className="legend-mark is-unscheduled">–</i> No programada</span></div></section>;
-}
-
-function WeeklyCompletionChart({ history, title }: { history: NonNullable<TaskHistory["weekly"]>; title: string }) {
-  return <section className="completion-chart weekly-chart" aria-label={`Progreso semanal de ${title}`}><div className="completion-chart-heading"><div><p className="chart-eyebrow">Semana del {history.weekStart}</p><h3 className="chart-title">Ritmo semanal</h3></div><strong className="weekly-total">{history.completed}<span>/{history.target}</span></strong></div><p className="chart-caption">{history.completed} de {history.target} repeticiones · termina el {history.weekEnd}</p></section>;
 }

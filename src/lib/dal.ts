@@ -46,7 +46,7 @@ import type {
 } from "@/lib/payment-types";
 import { isAllowedApplicationEmail } from "@/lib/allowlist";
 import { getRequestUser } from "@/lib/request-user";
-import { buildWeek, type WeekDay } from "@/lib/week-logic";
+import { buildWeek, monthGrid, type WeekDay } from "@/lib/week-logic";
 import { summarizeYear, type YearSummary } from "@/lib/year-logic";
 
 export { ALLOWED_APPLICATION_EMAIL, isAllowedApplicationEmail } from "@/lib/allowlist";
@@ -556,8 +556,8 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
   };
 }
 
-/** Everything planned from Monday to Sunday of the week that holds the given day. */
-export async function getWeekData(date = new Date(), requestedDateKey?: string): Promise<WeekDay[]> {
+/** Everything planned on the days that `span` picks once it knows today. */
+async function loadPlannedDays(date: Date, span: (todayKey: DateKey) => { start: DateKey; length: number }) {
   const user = await requireCurrentUser();
   const tasks = await prisma.task.findMany({
     where: {
@@ -567,10 +567,8 @@ export async function getWeekData(date = new Date(), requestedDateKey?: string):
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     include: { eventDayMarks: { orderBy: { date: "asc" } } },
   });
-  const anchor = isValidDateKey(requestedDateKey)
-    ? requestedDateKey
-    : localDateKey(date, normalizeTimezone(tasks[0]?.timezone ?? "UTC"));
-  const week = getMondayWeekWindow(anchor);
+  const todayKey = localDateKey(date, normalizeTimezone(tasks[0]?.timezone ?? "UTC"));
+  const { start, length } = span(todayKey);
   const quickIds = tasks.filter((task) => task.type === "ONE_OFF").map((task) => task.id);
   const completions = tasks.length
     ? await prisma.taskCompletion.findMany({
@@ -578,13 +576,43 @@ export async function getWeekData(date = new Date(), requestedDateKey?: string):
           taskId: { in: tasks.map((task) => task.id) },
           // A quick task may have been ticked on a later day than its own.
           OR: [
-            { date: { gte: dateKeyToDbDate(week.start), lt: dateKeyToDbDate(week.end) } },
+            { date: { gte: dateKeyToDbDate(start), lt: dateKeyToDbDate(addDays(start, length)) } },
             { taskId: { in: quickIds } },
           ],
         },
       })
     : [];
-  return buildWeek({ weekStart: week.start, tasks, completions, now: date });
+  return { user, todayKey, days: buildWeek({ weekStart: start, length, tasks, completions, now: date }) };
+}
+
+/** Everything planned from Monday to Sunday of the week that holds the given day. */
+export async function getWeekData(date = new Date(), requestedDateKey?: string): Promise<WeekDay[]> {
+  const { days } = await loadPlannedDays(date, (todayKey) => ({
+    start: getMondayWeekWindow(isValidDateKey(requestedDateKey) ? requestedDateKey : todayKey).start, length: 7,
+  }));
+  return days;
+}
+
+export type MonthData = {
+  user: { name: string };
+  monthKey: string;
+  todayKey: DateKey;
+  /** Whole weeks, so the first and last days may belong to the months around. */
+  days: WeekDay[];
+  payments: Array<{ id: string; title: string; amount: number; dateKey: DateKey; paid: boolean }>;
+};
+
+export async function getMonthData(date = new Date(), requestedMonthKey?: string): Promise<MonthData> {
+  let monthKey = "";
+  const { user, todayKey, days } = await loadPlannedDays(date, (today) => {
+    monthKey = isValidMonthKey(requestedMonthKey) ? requestedMonthKey : today.slice(0, 7);
+    return monthGrid(monthKey);
+  });
+  const payments = await loadPaymentMonthItems(user.id, monthKey, todayKey);
+  return {
+    user: { name: user.name }, monthKey, todayKey, days,
+    payments: payments.flatMap(({ id, title, amount, dueDateKey, paid }) => dueDateKey ? [{ id, title, amount, dateKey: dueDateKey, paid }] : []),
+  };
 }
 
 /** How much was completed on each day of a year, including tasks deleted since. */

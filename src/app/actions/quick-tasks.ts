@@ -17,7 +17,7 @@ import {
 } from "@/lib/task-validation";
 
 function revalidateQuickTaskViews() {
-  for (const path of ["/", "/daily", "/weekly"]) revalidatePath(path);
+  for (const path of ["/", "/daily", "/weekly", "/calendar"]) revalidatePath(path);
 }
 
 async function assertOwnedQuickTask(taskId: string) {

@@ -19,6 +19,7 @@ function revalidatePayments() {
   revalidatePath("/pagos");
   revalidatePath("/pagos/administracion");
   revalidatePath("/");
+  revalidatePath("/calendar");
 }
 
 async function assertOwnedCategory(categoryId: string, userId: string) {

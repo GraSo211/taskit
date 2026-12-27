@@ -110,6 +110,7 @@ export function WeekBoard({ days: serverDays, undatedTasks, todayKey }: { days: 
   ];
 
   const card = (item: WeekItem, column: string) => <li key={item.key}
+    data-kind={item.kind}
     className={`wk-card ${item.done ? "is-done" : ""} ${dragging === item.key ? "is-dragging" : ""}`}
     draggable={item.canMove}
     onDragStart={(event) => {
@@ -135,9 +136,27 @@ export function WeekBoard({ days: serverDays, undatedTasks, todayKey }: { days: 
     </select>}
   </li>;
 
+  const items = board.days.flatMap((day) => day.items);
+  const done = items.filter((item) => item.done).length;
+  const share = items.length ? Math.round((done / items.length) * 100) : 0;
+  const dayPage = (day: WeekDay) => {
+    const past = day.dateKey < todayKey;
+    const routines = day.items.filter((item) => item.kind === "ROUTINE");
+    return <section key={day.dateKey} aria-label={fullDay(day.dateKey)}
+    className={`wk-day ${day.dateKey === todayKey ? "is-today" : ""} ${past ? "is-past" : ""} ${over === day.dateKey ? "is-over" : ""}`} {...dropZone(day.dateKey)}>
+    <h3><strong>{Number(day.dateKey.slice(8))}</strong><span>{format(day.dateKey, { weekday: "long" })}</span>{day.dateKey === todayKey && <em>Hoy</em>}</h3>
+    {past && routines.length > 0 && <p className="wk-past">{routines.filter((item) => item.done).length} de {routines.length} rutinas</p>}
+    {day.items.length > 0 ? <ul>{day.items.map((item) => card(item, day.dateKey))}</ul> : <p className="wk-empty">Libre</p>}
+  </section>;
+  };
+
   return <section className="wk" aria-labelledby="wk-title">
     <header className="wk-header">
-      <h2 id="wk-title">{format(weekStart, { day: "numeric", month: "short" })} – {format(weekEnd, { day: "numeric", month: "short", year: "numeric" })}</h2>
+      <div className="wk-ring">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" /><circle cx="32" cy="32" r="27" pathLength="100" strokeDasharray={`${share} 100`} /></svg>
+        <div><h2 id="wk-title">{format(weekStart, { day: "numeric", month: "short" })} – {format(weekEnd, { day: "numeric", month: "short", year: "numeric" })}</h2>
+          <p>{items.length ? `${done} de ${items.length} hechas, ${share}%` : "Nada planeado todavía"}</p></div>
+      </div>
       <div className="wk-nav">
         <button type="button" onClick={() => goTo(addDays(weekStart, -7))} aria-label="Semana anterior">‹</button>
         <button type="button" onClick={() => router.push("/weekly")} disabled={isCurrent}>Esta semana</button>
@@ -147,20 +166,17 @@ export function WeekBoard({ days: serverDays, undatedTasks, todayKey }: { days: 
     {message && <p role="alert" className="kb-board-alert">{message}</p>}
     <p role="status" className="sr-only">{announcement}</p>
 
-    <div className="wk-days">
-      {board.days.map((day) => <section key={day.dateKey} aria-label={fullDay(day.dateKey)}
-        className={`wk-day ${day.dateKey === todayKey ? "is-today" : ""} ${day.dateKey < todayKey ? "is-past" : ""} ${over === day.dateKey ? "is-over" : ""}`}
-        {...dropZone(day.dateKey)}>
-        <h3><span>{format(day.dateKey, { weekday: "short" })}</span> <strong>{Number(day.dateKey.slice(8))}</strong>{day.dateKey === todayKey && <em>Hoy</em>}</h3>
-        {day.items.length > 0 ? <ul>{day.items.map((item) => card(item, day.dateKey))}</ul> : <p className="wk-empty">Libre</p>}
-      </section>)}
+    <div className="wk-book">
+      <div className="wk-page">{board.days.slice(0, 4).map(dayPage)}</div>
+      <div className="wk-page">
+        {board.days.slice(4).map(dayPage)}
+        <section className={`wk-day wk-undated ${over === UNDATED ? "is-over" : ""}`} aria-labelledby="wk-undated" {...dropZone(UNDATED)}>
+          <h3 id="wk-undated"><span>Sin fecha</span></h3>
+          {board.undated.length > 0 ? <ul>{board.undated.map((item) => card(item, UNDATED))}</ul>
+            : <p className="wk-empty">Suelta aquí lo que todavía no tenga día.</p>}
+        </section>
+      </div>
     </div>
-
-    <section className={`wk-undated ${over === UNDATED ? "is-over" : ""}`} aria-labelledby="wk-undated" {...dropZone(UNDATED)}>
-      <h3 id="wk-undated">Sin fecha</h3>
-      {board.undated.length > 0 ? <ul>{board.undated.map((item) => card(item, UNDATED))}</ul>
-        : <p className="wk-empty">Suelta aquí lo que todavía no tenga día.</p>}
-    </section>
   </section>;
 }
 

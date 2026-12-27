@@ -1,6 +1,6 @@
 import { projectEvent, type EventDayOutcome, type EventFailurePolicy, type EventMode } from "./event-logic";
 import { isTaskScheduledOnDate } from "./task-logic";
-import { addDays, dbDateToDateKey, localDateKey, normalizeTimezone, type DateKey } from "./task-time";
+import { addDays, dbDateToDateKey, getMondayWeekWindow, localDateKey, normalizeTimezone, type DateKey } from "./task-time";
 
 export type WeekItem = {
   key: string;
@@ -37,13 +37,15 @@ type WeekTask = {
   eventDayMarks: Array<{ date: Date; outcome: EventDayOutcome }>;
 };
 
-export function buildWeek({ weekStart, tasks, completions, now }: {
+/** What is planned on each day, from weekStart on. A calendar asks for more than seven days. */
+export function buildWeek({ weekStart, length = 7, tasks, completions, now }: {
   weekStart: DateKey;
+  length?: number;
   tasks: readonly WeekTask[];
   completions: ReadonlyArray<{ taskId: string; date: Date; count: number }>;
   now: Date;
 }): WeekDay[] {
-  const days: WeekDay[] = Array.from({ length: 7 }, (_, index) => ({ dateKey: addDays(weekStart, index), items: [] }));
+  const days: WeekDay[] = Array.from({ length }, (_, index) => ({ dateKey: addDays(weekStart, index), items: [] }));
   const countsByTask = new Map<string, Map<DateKey, number>>();
   for (const row of completions) {
     const counts = countsByTask.get(row.taskId) ?? new Map<DateKey, number>();
@@ -128,4 +130,14 @@ export function applyWeekPatch(days: WeekDay[], patch: WeekPatch): WeekDay[] {
     if (day.dateKey === patch.dateKey) items.push({ ...moved, tickKey: day.dateKey });
     return { ...day, items: items.sort(byTime) };
   });
+}
+
+/** The whole weeks, from Monday, that a month (YYYY-MM) touches. */
+export function monthGrid(monthKey: string): { start: DateKey; length: number } {
+  const first = `${monthKey}-01`;
+  const start = getMondayWeekWindow(first).start;
+  const last = addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1);
+  let length = 28;
+  while (addDays(start, length) <= last) length += 7;
+  return { start, length };
 }
