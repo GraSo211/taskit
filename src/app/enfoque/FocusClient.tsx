@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
-import { dismissFinished, startFocus, stopFocus, toggleFocus, useFinishedFocus, useFocusTimer, useSecondsLeft } from "@/components/focus/focus-store";
+import { AMBIENTS, AMBIENT_LABELS, playAmbient, useAmbient } from "@/components/focus/ambient";
+import { dismissFinished, isFocusRunning, startBreak, startFocus, stopFocus, toggleFocus, useFinishedFocus, useFocusTimer, useSecondsLeft } from "@/components/focus/focus-store";
 import { IconPause, IconPlay } from "@/components/icons";
 import { deviceClock } from "@/components/today/capture-text";
 import { signOut } from "@/lib/auth-client";
@@ -15,6 +16,7 @@ import "./focus.css";
 
 export type FocusOption = { label: string; items: Array<{ id: string; title: string }> };
 const PRESETS = [5, 15, 25, 45, 60];
+const BREAK_MINUTES = 5;
 
 const watchDay = (onChange: () => void) => { const timer = setInterval(onChange, 60_000); return () => clearInterval(timer); };
 
@@ -26,6 +28,9 @@ export function FocusClient({ userName, options, sessions }: { userName: string;
   const today = useSyncExternalStore(watchDay, () => deviceClock().today, () => null);
   const [minutes, setMinutes] = useState(25);
   const [taskId, setTaskId] = useState("");
+  const ambient = useAmbient();
+  // Without a timer there is nothing on the other pages to turn the sound off with.
+  useEffect(() => () => { if (!isFocusRunning()) playAmbient("none"); }, []);
   const paused = timer !== null && timer.endsAt === null;
   const titleOf = (id: string) => options.flatMap((group) => group.items).find((item) => item.id === id)?.title ?? "";
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
@@ -36,11 +41,15 @@ export function FocusClient({ userName, options, sessions }: { userName: string;
         <Dial minutes={timer?.minutes ?? minutes} secondsLeft={timer ? seconds ?? timer.minutes * 60 : null} onChange={setMinutes} />
         <div className="fo-controls">
           <p role="status" className="fo-status">{!timer && finished ? <>
-            <strong>Listo: {finished.minutes} min{finished.title && ` en ${finished.title}`}.</strong> Descansa un momento.
-            <button type="button" className="td-link" onClick={dismissFinished}>Entendido</button>
+            {finished.rest ? <><strong>Terminó el descanso.</strong> ¿Seguimos?</>
+              : <><strong>Listo: {finished.minutes} min{finished.title && ` en ${finished.title}`}.</strong> Descansa un momento.</>}
+            <span className="fo-after">
+              {!finished.rest && <button type="button" className="ui-button-ghost" onClick={() => startBreak(BREAK_MINUTES)}>Descansar {BREAK_MINUTES} min</button>}
+              <button type="button" className="ui-button-ghost" onClick={dismissFinished}>Entendido</button>
+            </span>
           </> : null}</p>
           {timer ? <>
-            <p className="fo-task">{paused ? "En pausa" : "Trabajando en"}<strong>{timer.title || "Lo que tengas delante"}</strong></p>
+            <p className="fo-task">{paused ? "En pausa" : timer.rest ? "Suelta todo un momento" : "Trabajando en"}<strong>{timer.title || "Lo que tengas delante"}</strong></p>
             <div className="fo-actions">
               <button type="button" className="ui-button fo-main" onClick={toggleFocus}>{paused ? <><IconPlay className="size-5" />Seguir</> : <><IconPause className="size-5" />Pausar</>}</button>
               <button type="button" className="ui-button-ghost" onClick={stopFocus}>Terminar ahora</button>
@@ -59,6 +68,10 @@ export function FocusClient({ userName, options, sessions }: { userName: string;
             <button type="button" className="ui-button fo-main" onClick={() => startFocus({ minutes, taskId: taskId || null, title: titleOf(taskId) })}>
               <IconPlay className="size-5" />Empezar</button>
           </>}
+          <div className="fo-sound" role="group" aria-labelledby="fo-sound">
+            <span id="fo-sound">Sonido de fondo</span>
+            <div>{AMBIENTS.map((option) => <button key={option} type="button" aria-pressed={ambient === option} onClick={() => playAmbient(option)}>{AMBIENT_LABELS[option]}</button>)}</div>
+          </div>
         </div>
       </section>
       {today && <Sessions sessions={sessions} today={today} />}

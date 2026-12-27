@@ -28,10 +28,12 @@ const FIND_TIMEOUT_MS = 4000;
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
 /** Waits for the page that holds the item, then brings it into view and lights it up for a moment. */
-function pointAt(id: string) {
+function pointAt(id: string, href: string) {
   const start = performance.now();
   function look() {
-    const found = [...document.querySelectorAll<HTMLElement>(`[data-find="${CSS.escape(id)}"]`)].find((element) => element.getClientRects().length > 0);
+    // The page being left may hold the same item.
+    const arrived = `${location.pathname}${location.search}` === href;
+    const found = !arrived ? undefined : [...document.querySelectorAll<HTMLElement>(`[data-find="${CSS.escape(id)}"]`)].find((element) => element.getClientRects().length > 0);
     if (!found) {
       if (performance.now() - start < FIND_TIMEOUT_MS) requestAnimationFrame(look);
       return;
@@ -97,7 +99,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   function go(href: string, id?: string) {
     onClose();
     router.push(href);
-    if (id) pointAt(id);
+    if (id) pointAt(id, href);
   }
 
   async function save(action: () => Promise<unknown>, done: string) {

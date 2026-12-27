@@ -41,3 +41,11 @@ describe("focus timer", () => {
     expect(minutesAtAngle(0, 5)).toBe(1);
   });
 });
+
+describe("breaks", () => {
+  it("keeps being a break after a reload, and focus never becomes one", () => {
+    const plan = { id: "a", minutes: 5, taskId: null, title: "Descanso" };
+    expect(parseTimer(JSON.stringify(startTimer({ ...plan, rest: true }, 0)))?.rest).toBe(true);
+    expect(parseTimer(JSON.stringify(startTimer(plan, 0)))?.rest).toBeUndefined();
+  });
+});

@@ -21,7 +21,7 @@ export function FocusPill() {
       <span>{timer.endsAt === null ? "En pausa" : timer.title || "Enfoque"}</span>
     </Link>}
     <div role="status">{!hidden && !timer && finished && <button type="button" className="fp fp-done" onClick={dismissFinished} title="Cerrar">
-      <IconCheck className="size-4" /><strong>{finished.minutes} min</strong><span>de enfoque</span>
+      <IconCheck className="size-4" /><strong>{finished.minutes} min</strong><span>{finished.rest ? "de descanso" : "de enfoque"}</span>
     </button>}</div>
   </div>;
 }

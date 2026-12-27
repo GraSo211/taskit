@@ -11,11 +11,13 @@ export type FocusTimer = {
   endsAt: number | null;
   /** What was left when it was paused. */
   leftMs: number;
+  /** A break between two stretches: it counts down the same, but it is not time of focus. */
+  rest?: true;
 };
 
 const MINUTE = 60_000;
 
-export function startTimer(plan: Pick<FocusTimer, "id" | "minutes" | "taskId" | "title">, now: number): FocusTimer {
+export function startTimer(plan: Pick<FocusTimer, "id" | "minutes" | "taskId" | "title" | "rest">, now: number): FocusTimer {
   const leftMs = plan.minutes * MINUTE;
   return { ...plan, startedAt: new Date(now).toISOString(), endsAt: now + leftMs, leftMs };
 }
@@ -42,6 +44,7 @@ export function parseTimer(raw: string | null): FocusTimer | null {
     return {
       id: value.id, minutes: value.minutes!, startedAt: value.startedAt, endsAt: value.endsAt, leftMs: value.leftMs,
       taskId: typeof value.taskId === "string" ? value.taskId : null, title: typeof value.title === "string" ? value.title : "",
+      ...(value.rest === true && { rest: true as const }),
     };
   } catch { return null; }
 }

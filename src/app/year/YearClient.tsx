@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { signOut } from "@/lib/auth-client";
+import { MOOD_LABELS, type DayCheckin } from "@/lib/personal-types";
 import { weekdayOfDateKey } from "@/lib/task-time";
 import type { YearDay, YearSummary } from "@/lib/year-logic";
 import "./year.css";
@@ -14,16 +15,19 @@ const format = (dateKey: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
 const fullDay = (dateKey: string) => format(dateKey, { weekday: "long", day: "numeric", month: "long" });
 
-export default function YearClient({ data }: { data: { user: { name: string }; summary: YearSummary } }) {
+export default function YearClient({ data, checkins }: { data: { user: { name: string }; summary: YearSummary }; checkins: DayCheckin[] }) {
   const router = useRouter();
   const { year, todayKey, days, months, total, activeDays } = data.summary;
   const isCurrent = todayKey.startsWith(`${year}-`);
   const lastIndex = isCurrent ? days.findIndex((day) => day.dateKey === todayKey) : days.length - 1;
   const [selected, setSelected] = useState(lastIndex);
+  const [view, setView] = useState<"done" | "mood">("done");
+  const moods = new Map(checkins.flatMap(({ dateKey, mood }) => mood ? [[dateKey, mood] as const] : []));
   const gridRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const offset = (weekdayOfDateKey(days[0].dateKey) + 6) % 7;
   const day = days[selected];
+  const moodText = (dateKey: string) => { const mood = moods.get(dateKey); return mood ? MOOD_LABELS[mood - 1].toLowerCase() : "sin anotar"; };
 
   // The months before the first thing done, and those still to come, say nothing.
   const firstMonth = months.find((month) => month.total > 0)?.month ?? 13;
@@ -53,11 +57,15 @@ export default function YearClient({ data }: { data: { user: { name: string }; s
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
 
   return <DashboardShell userName={data.user.name} onSignOut={logout} heading="Tu año"
-    description="Un cuadro por día. Cuanto más intenso, más completaste.">
+    description={view === "done" ? "Un cuadro por día. Cuanto más intenso, más completaste." : "Un cuadro por día, con el color de cómo te sentiste."}>
     <section className="yr" aria-labelledby="yr-title">
       <header className="yr-header">
         <h2 id="yr-title">{year}</h2>
         <p>{total === 0 ? "Todavía no hay nada completado." : `${things(total)} en ${activeDays} ${activeDays === 1 ? "día" : "días"}`}</p>
+        {moods.size > 0 && <div className="yr-switch" role="group" aria-label="Qué mostrar">
+          <button type="button" aria-pressed={view === "done"} onClick={() => setView("done")}>Lo hecho</button>
+          <button type="button" aria-pressed={view === "mood"} onClick={() => setView("mood")}>Ánimo</button>
+        </div>}
         <nav className="yr-nav" aria-label="Elegir año">
           <Link href={`/year?year=${year - 1}`} aria-label={`Ver ${year - 1}`}>‹</Link>
           {!isCurrent && <Link href={`/year?year=${year + 1}`} aria-label={`Ver ${year + 1}`}>›</Link>}
@@ -73,13 +81,15 @@ export default function YearClient({ data }: { data: { user: { name: string }; s
             })}
           </div>
           <div className="yr-grid" ref={gridRef} role="group" aria-label={`Días de ${year}. Usa las flechas para recorrerlos.`} onKeyDown={onKeyDown}>
-            {days.map((item, index) => <Cell key={item.dateKey} day={item} index={index} row={index === 0 ? offset + 1 : undefined}
+            {days.map((item, index) => <Cell key={item.dateKey} day={item} mood={view === "mood" ? moods.get(item.dateKey) ?? 0 : null}
+              text={view === "mood" ? moodText(item.dateKey) : things(item.count)} index={index} row={index === 0 ? offset + 1 : undefined}
               future={index > lastIndex} selected={index === selected} onSelect={setSelected} />)}
           </div>
         </div>
         <div className="yr-foot">
-          <p aria-live="polite"><strong>{capitalize(fullDay(day.dateKey))}</strong>: {things(day.count)}. <Link href={`/daily?date=${day.dateKey}`}>Ver ese día</Link></p>
-          <p className="yr-legend"><span>Menos</span>{[0, 1, 2, 3, 4].map((level) => <i key={level} data-level={level} aria-hidden="true" />)}<span>Más</span></p>
+          <p aria-live="polite"><strong>{capitalize(fullDay(day.dateKey))}</strong>: {things(day.count)}{moods.has(day.dateKey) && `, ánimo ${moodText(day.dateKey)}`}. <Link href={`/daily?date=${day.dateKey}`}>Ver ese día</Link></p>
+          {view === "mood" ? <p className="yr-legend yr-legend-mood">{MOOD_LABELS.map((label, index) => <span key={label}><i data-mood={index + 1} aria-hidden="true" />{label}</span>)}</p>
+          : <p className="yr-legend"><span>Menos</span>{[0, 1, 2, 3, 4].map((level) => <i key={level} data-level={level} aria-hidden="true" />)}<span>Más</span></p>}
         </div>
       </div>
 
@@ -96,11 +106,11 @@ export default function YearClient({ data }: { data: { user: { name: string }; s
   </DashboardShell>;
 }
 
-function Cell({ day, index, row, future, selected, onSelect }: {
-  day: YearDay; index: number; row?: number; future: boolean; selected: boolean; onSelect: (index: number) => void;
+function Cell({ day, mood, text, index, row, future, selected, onSelect }: {
+  day: YearDay; mood: number | null; text: string; index: number; row?: number; future: boolean; selected: boolean; onSelect: (index: number) => void;
 }) {
-  const label = `${fullDay(day.dateKey)}: ${things(day.count)}`;
-  return <button type="button" data-level={day.level} disabled={future} tabIndex={selected ? 0 : -1} aria-pressed={selected}
+  const label = `${fullDay(day.dateKey)}: ${text}`;
+  return <button type="button" data-level={mood === null ? day.level : 0} data-mood={mood ?? undefined} disabled={future} tabIndex={selected ? 0 : -1} aria-pressed={selected}
     aria-label={label} title={future ? undefined : label} style={row ? { gridRowStart: row } : undefined} onClick={() => onSelect(index)} />;
 }
 

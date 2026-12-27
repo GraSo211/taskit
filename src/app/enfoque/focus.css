@@ -25,7 +25,7 @@
 .fo-status { margin: 0; color: var(--text-secondary); line-height: 1.5; }
 .fo-status:empty { display: none; }
 .fo-status strong { color: var(--text-primary); }
-.fo-status .td-link { display: block; min-height: 44px; border: 0; background: none; padding: 0; color: var(--accent-soft); font: inherit; font-weight: 600; cursor: pointer; }
+.fo-after { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .fo-task { display: grid; margin: 0; color: var(--text-secondary); }
 .fo-task strong { color: var(--text-primary); font-family: var(--font-display); font-size: 1.7rem; line-height: 1.15; overflow-wrap: anywhere; }
 .fo-presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
@@ -37,6 +37,12 @@
 .fo-main { min-height: 56px; font-size: 17px; }
 .fo-actions { display: grid; gap: .5rem; }
 .fo-actions .ui-button-ghost { min-height: 48px; font-size: 14px; }
+
+.fo-sound { display: grid; gap: .4rem; color: var(--text-secondary); font-size: 14px; }
+.fo-sound div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: var(--radius-pill); background: var(--surface-raised); padding: 3px; }
+.fo-sound button { min-height: 42px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.fo-sound button:hover { color: var(--text-primary); }
+.fo-sound button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-card); color: var(--text-primary); font-weight: 600; }
 
 .fo-list { margin: 1rem 0 0; padding: 0; list-style: none; }
 .fo-list li { display: flex; min-height: 46px; align-items: center; gap: .8rem; border-top: 1px solid var(--line); font-size: 14px; }

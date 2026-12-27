@@ -9,7 +9,7 @@
   --yr-3: color-mix(in oklab, var(--accent-soft) 78%, var(--surface));
   --yr-4: color-mix(in oklab, var(--accent-soft) 88%, var(--text-primary));
 }
-.yr-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+.yr-header { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
 .yr-header h2 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .yr-header p { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .yr-nav { display: flex; gap: .25rem; margin-left: auto; }
@@ -32,14 +32,28 @@
 .yr [data-level="3"] { background: var(--yr-3); }
 .yr [data-level="4"] { background: var(--yr-4); }
 
+/* The same colors as the faces in Hoy. */
+.yr [data-mood="1"] { background: var(--note-violet); }
+.yr [data-mood="2"] { background: var(--note-blue); }
+.yr [data-mood="3"] { background: var(--note-yellow); }
+.yr [data-mood="4"] { background: var(--note-green); }
+.yr [data-mood="5"] { background: var(--note-orange); }
+[data-mode="light"] .yr [data-mood]:not([data-mood="0"]) { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%); }
+.yr-switch { display: inline-flex; margin-left: auto; border-radius: var(--radius-pill); background: var(--surface); padding: 3px; box-shadow: var(--shadow-card); }
+.yr-switch + .yr-nav { margin-left: 0; }
+.yr-switch button { min-height: 40px; border: 0; border-radius: var(--radius-pill); background: none; padding: 0 1rem; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.yr-switch button[aria-pressed="true"] { background: var(--text-primary); color: var(--canvas); }
+
 .yr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; margin-top: .75rem; color: var(--text-secondary); font-size: 14px; }
 .yr-foot p { margin: 0; }
 .yr-foot strong { color: var(--text-primary); font-weight: 600; }
 .yr-foot a { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-soft); }
 .yr-legend { display: flex; align-items: center; gap: 4px; font-size: 12px; }
 .yr-legend i { width: 13px; height: 13px; border-radius: 3px; }
-.yr-legend span:first-child { margin-right: 4px; }
-.yr-legend span:last-child { margin-left: 4px; }
+.yr-legend-mood { flex-wrap: wrap; gap: .3rem .9rem; font-size: 13px; }
+.yr-legend-mood span { display: inline-flex; align-items: center; gap: 5px; }
+.yr-legend:not(.yr-legend-mood) span:first-child { margin-right: 4px; }
+.yr-legend:not(.yr-legend-mood) span:last-child { margin-left: 4px; }
 
 .yr-subtitle { margin: 0 0 .75rem; color: var(--text-primary); font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
 .yr-bars { display: grid; margin: 0; border-radius: var(--radius-md); background: var(--surface); padding: .4rem 1.25rem; box-shadow: var(--shadow-card); list-style: none; }
