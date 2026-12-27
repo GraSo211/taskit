@@ -27,38 +27,74 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 + PostgreSQL �
 
 ## Puesta en marcha
 
-1. Copia `.env.example` a `.env` y sustituye `BETTER_AUTH_SECRET` por un secreto aleatorio largo.
+Necesitas Node.js 20.9 o posterior (el CI usa la 22), Docker y un cliente OAuth de Google.
+
+1. Copia el archivo de variables:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Sustituye `BETTER_AUTH_SECRET` por el resultado de `openssl rand -base64 32`. En Google Cloud Console crea un cliente OAuth de tipo «Aplicación web» con `http://localhost:3001/api/auth/callback/google` como URI de redirección autorizada, y copia sus datos en `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
 2. Levanta PostgreSQL local:
 
    ```bash
    docker compose up -d postgres
    ```
 
-3. Instala dependencias, genera Prisma y aplica la migración (esto es obligatorio antes de registrarse o iniciar sesión):
+3. Instala dependencias, genera Prisma y aplica las migraciones (esto es obligatorio antes de registrarse o iniciar sesión):
 
    ```bash
    npm install
    npm run prisma:generate
-   npm run prisma:migrate -- --name init
+   npm run prisma:migrate
    ```
 
-4. Arranca Next.js en `http://localhost:3001`:
+4. Crea tu usuario. Taskit no registra cuentas nuevas, así que en una base vacía hay que darlo de alta una vez. Sustituye `TU_GOOGLE_SUB` por el identificador numérico de tu cuenta de Google: es el campo `sub` que devuelve `https://openidconnect.googleapis.com/v1/userinfo`, y puedes consultarlo desde [OAuth 2.0 Playground](https://developers.google.com/oauthplayground/) con los scopes `openid email`.
 
    ```bash
-   npm run dev
+   docker compose exec -T postgres psql -U taskit -d taskit <<'SQL'
+   BEGIN;
+   INSERT INTO "User" ("id", "name", "email", "emailVerified", "updatedAt")
+   VALUES ('local-user', 'Santiago', 'santigs211@gmail.com', true, now());
+   INSERT INTO "Account" ("id", "accountId", "providerId", "userId", "updatedAt")
+   VALUES ('local-google', 'TU_GOOGLE_SUB', 'google', 'local-user', now());
+   COMMIT;
+   SQL
    ```
+
+   El correo tiene que ser el permitido en `src/lib/allowlist.ts`. Para usar otra cuenta, cambia también ese archivo.
+
+5. Arranca Next.js en `http://localhost:3001`, el mismo puerto que `BETTER_AUTH_URL`:
+
+   ```bash
+   npm run dev -- --port 3001
+   ```
+
+## Pruebas y lint
+
+```bash
+npm test -- --run
+npm run lint
+```
+
+El workflow `.github/workflows/ci.yml` ejecuta ambos en cada push.
+
+## Acceso y fechas
 
 La autenticación usa Better Auth y el cliente siempre llama a `/api/auth` del mismo origen abierto en el navegador. Taskit usa exclusivamente Google OAuth: los endpoints de email/contraseña están desactivados, no se crean cuentas nuevas y el linking de cuentas está desactivado. Google debe reportar un email verificado y el servidor solo permite `santigs211@gmail.com` (comparación case-insensitive). El usuario de Google ya enlazado puede iniciar sesión normalmente.
 
 Para producción, configura `BETTER_AUTH_URL` con la URL pública exacta de Taskit y define `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` como variables server-only. En Google Cloud Console, registra `https://<tu-dominio>/api/auth/callback/google` como URI de redirección autorizada. Los builds y tests locales pueden ejecutarse sin esas credenciales; el servidor de producción no arranca sin ambas.
 
-Las tareas y sus cumplimientos pertenecen al usuario autenticado; el acceso de aplicación está limitado de forma case-insensitive a `santigs211@gmail.com`. Las fechas de esta primera versión se calculan en UTC.
+Las tareas y sus cumplimientos pertenecen al usuario autenticado; el acceso de aplicación está limitado de forma case-insensitive a `santigs211@gmail.com`.
+
+Cada tarea, rutina, evento y proyecto guarda su zona horaria, y con ella se decide qué día es «hoy» y cuándo toca un recordatorio. La web usa la zona del navegador al crearlos; desde el conector MCP o Telegram se usa la de los ajustes de avisos o, si no hay, la de la última tarea. UTC queda solo como último recurso cuando no se conoce ninguna zona. Los pagos usan siempre la hora de Buenos Aires. En la base, los días se guardan como fechas sin hora (`DATE`).
 
 ## Limpieza manual posterior al despliegue
 
 Esta limpieza no se ejecuta automáticamente ni forma parte del despliegue. Después de confirmar el login de Google y verificar que la cuenta permitida tiene un account `google` enlazado, realiza un backup y revisa primero todas las filas candidatas. Si procede, elimina únicamente los accounts de transición `providerId = 'credential'` de la cuenta confirmada; no elimines la fila `User`, sus tareas, ni accounts `google`. Ejecuta cualquier cambio destructivo solo con aprobación explícita y un procedimiento reversible probado contra una copia de la base de datos.
 
-Si el formulario muestra un error `DATABASE_URL`, `P1001`, `P2021` o `P2022`, PostgreSQL no está disponible o la migración no se ha aplicado. Comprueba que `DATABASE_URL` apunte a la base correcta, ejecuta `docker compose up -d postgres` y vuelve a ejecutar `npm run prisma:migrate -- --name init`. No se incluye ningún secreto en el repositorio.
+Si el formulario muestra un error `DATABASE_URL`, `P1001`, `P2021` o `P2022`, PostgreSQL no está disponible o la migración no se ha aplicado. Comprueba que `DATABASE_URL` apunte a la base correcta, ejecuta `docker compose up -d postgres` y vuelve a ejecutar `npm run prisma:migrate`. No se incluye ningún secreto en el repositorio.
 
 ## Conector MCP
 
