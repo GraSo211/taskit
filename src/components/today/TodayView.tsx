@@ -77,7 +77,7 @@ export function TodayView({ data, extras, switcher, onCount, onAdd, onCapture, o
 
   return <div className="td">
     <TodayHero clock={clock} dateKey={dateKey} name={data.user.name} done={doneCount} total={day.length} next={next}
-      streak={dayStreak(data.tasks)} completions={extras.completions} switcher={switcher} />
+      streak={dayStreak(data.tasks, data.earlierDayStreak)} completions={extras.completions} switcher={switcher} />
     <section className="bt hy-capture" aria-label="Apuntar"><QuickCapture onAdd={onAdd} onCapture={onCapture} /></section>
 
     <div className="hy-grid">

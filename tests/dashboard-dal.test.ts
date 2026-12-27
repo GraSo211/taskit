@@ -22,6 +22,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+const { dayStreak, routineStreak } = await import("../src/lib/today-logic");
 const { getDashboardData, getHistoryData } = await import("../src/lib/dal");
 
 const dailyTask = {
@@ -410,6 +411,54 @@ describe("getDashboardData quick tasks", () => {
     expect(data.quickTasks.map(({ id, carried, completed }) => ({ id, carried, completed }))).toEqual([
       { id: "q-done-today", carried: true, completed: true },
     ]);
+  });
+});
+
+describe("streaks older than the history that is sent", () => {
+  const now = new Date("2026-08-20T12:00:00.000Z");
+  const routine = { ...dailyTask, timezone: "UTC", scheduledWeekdays: [], startDate: new Date("2026-01-01T00:00:00.000Z") };
+  /** Done every day from the given one until yesterday, except those listed. */
+  const doneSince = (taskId: string, since: string, except: string[] = []) => {
+    const rows: Array<{ taskId: string; date: Date; count: number }> = [];
+    for (let day = Date.parse(since); day < Date.parse("2026-08-20"); day += 86_400_000) {
+      if (!except.includes(new Date(day).toISOString().slice(0, 10))) rows.push({ taskId, date: new Date(day), count: 1 });
+    }
+    return rows;
+  };
+  /** Answers like the database: only the tasks and days asked for. */
+  const store = (rows: ReturnType<typeof doneSince>) => mocks.findCompletions.mockImplementation(async ({ where }) => rows.filter((row) =>
+    where.taskId.in.includes(row.taskId) && (!where.date?.gte || row.date >= where.date.gte) && (!where.date?.lt || row.date < where.date.lt)));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getSession.mockResolvedValue({ user: { id: "user-1", name: "User", email: "santigs211@gmail.com", image: null } });
+    mocks.findTasks.mockResolvedValue([routine]);
+    mocks.findOldestTask.mockResolvedValue({ timezone: "UTC" });
+    mocks.findPayments.mockResolvedValue([]);
+    mocks.findUser.mockResolvedValue({ quickTaskCarryOver: false });
+  });
+
+  it("keeps counting past the twelve weeks", async () => {
+    store(doneSince("daily-1", "2026-03-01", ["2026-02-28"]));
+    const data = await getDashboardData(now);
+    // From the first of March to the nineteenth of August; today is still open.
+    expect(routineStreak(data.tasks[0])).toBe(172);
+    expect(dayStreak(data.tasks, data.earlierDayStreak)).toBe(172);
+  });
+
+  it("does not look further back when it was broken recently", async () => {
+    store(doneSince("daily-1", "2026-03-01", ["2026-08-10"]));
+    const data = await getDashboardData(now);
+    expect(routineStreak(data.tasks[0])).toBe(9);
+    expect(mocks.findCompletions).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds up days kept alive by different routines", async () => {
+    mocks.findTasks.mockResolvedValue([routine, { ...routine, id: "daily-2" }]);
+    store([...doneSince("daily-1", "2026-03-01", ["2026-08-10", "2026-04-02"]), ...doneSince("daily-2", "2026-04-01", ["2026-07-01", "2026-04-05"])]);
+    const data = await getDashboardData(now);
+    expect(data.tasks.map(routineStreak)).toEqual([9, 49]);
+    expect(dayStreak(data.tasks, data.earlierDayStreak)).toBe(172);
   });
 });
 

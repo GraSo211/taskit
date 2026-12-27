@@ -13,6 +13,7 @@ import {
   isTaskScheduledOnDate,
   type TaskFrequency,
 } from "@/lib/task-logic";
+import { countStreak, type DayMark } from "@/lib/today-logic";
 import { projectEvent, type EventDayOutcome, type EventDayStatus } from "@/lib/event-logic";
 import { projectSubtaskTree, type SubtaskRow, type SubtaskTreeNode } from "@/lib/subtask-logic";
 import {
@@ -81,6 +82,7 @@ export type DashboardHistory = {
     startDate: string;
     endDate: string;
     points: Array<{ dateKey: string; completed: boolean; scheduled: boolean; count: number }>;
+    earlierStreak?: number;
   };
   weekly?: {
     weekStart: string;
@@ -253,6 +255,7 @@ function getTaskHistory(
   selectedDateKey: DateKey,
   completionCounts: ReadonlyMap<DateKey, number>,
   weeklyProgress: { completed: number; target: number },
+  earlierStreak?: number,
 ): DashboardHistory {
   if (task.frequency === "DAILY") {
     const startDateKey = task.startDate
@@ -273,7 +276,7 @@ function getTaskHistory(
       });
     }
 
-    return { daily: { startDate, endDate: selectedDateKey, points } };
+    return { daily: { startDate, endDate: selectedDateKey, points, ...(earlierStreak && { earlierStreak }) } };
   }
 
   const week = getMondayWeekWindow(selectedDateKey);
@@ -293,6 +296,63 @@ function expandCompletionDates(counts: ReadonlyMap<DateKey, number> | undefined)
   const dates: DateKey[] = [];
   for (const [dateKey, count] of counts) for (let index = 0; index < count; index += 1) dates.push(dateKey);
   return dates;
+}
+
+type DailyRecord = Parameters<typeof isTaskScheduledOnDate>[0] & { id: string; targetCount: number };
+
+function dayMarks(task: DailyRecord, counts: ReadonlyMap<DateKey, number>, from: DateKey, to: DateKey): DayMark[] {
+  const marks: DayMark[] = [];
+  for (let dateKey = from; dateKey <= to; dateKey = addDays(dateKey, 1)) {
+    marks.push({ dateKey, done: (counts.get(dateKey) ?? 0) >= task.targetCount, due: isTaskScheduledOnDate(task, dateKey) });
+  }
+  return marks;
+}
+
+/** One mark for each day with any routine: done if any was. */
+function mergeMarks(marks: readonly DayMark[]): DayMark[] {
+  const days = new Map<DateKey, DayMark>();
+  for (const mark of marks) {
+    const day = days.get(mark.dateKey);
+    days.set(mark.dateKey, { dateKey: mark.dateKey, done: mark.done || Boolean(day?.done), due: mark.due || Boolean(day?.due) });
+  }
+  return [...days.values()];
+}
+
+/**
+ * The history that travels to the page covers twelve weeks, and a streak may be older.
+ * What came before is read only when nothing in those weeks broke one, which is rare.
+ */
+async function loadEarlierStreaks(routines: ReadonlyArray<{
+  task: DailyRecord; todayKey: DateKey; startDateKey: DateKey; endDateKey: DateKey; counts: ReadonlyMap<DateKey, number>;
+}>): Promise<{ byTask: Map<string, number>; days: number }> {
+  const recent = routines.map((routine) => {
+    const from = addDays(routine.endDateKey, -(DAILY_HISTORY_LENGTH - 1));
+    return { ...routine, from, marks: dayMarks(routine.task, routine.counts, latestDateKey(from, routine.startDateKey), routine.endDateKey) };
+  });
+  const older = recent.filter(({ startDateKey, from }) => startDateKey < from);
+  const unbroken = (marks: readonly DayMark[], todayKey: DateKey) => countStreak(marks, todayKey, 1) > countStreak(marks, todayKey);
+  const running = older.filter(({ marks, todayKey }) => unbroken(marks, todayKey));
+  const daysRunning = older.length > 0 && unbroken(mergeMarks(recent.flatMap(({ marks }) => marks)), older[0].todayKey);
+  if (running.length === 0 && !daysRunning) return { byTask: new Map(), days: 0 };
+
+  const rows = await prisma.taskCompletion.findMany({
+    where: {
+      taskId: { in: (daysRunning ? older : running).map(({ task }) => task.id) },
+      date: { lt: dateKeyToDbDate(latestDateKey(...older.map(({ from }) => from))) },
+    },
+    select: { taskId: true, date: true, count: true },
+  });
+  const countsByTask = new Map<string, Map<DateKey, number>>();
+  for (const row of rows) {
+    const counts = countsByTask.get(row.taskId) ?? new Map<DateKey, number>();
+    countsByTask.set(row.taskId, counts.set(dbDateToDateKey(row.date), row.count));
+  }
+  const marksBefore = ({ task, startDateKey, from }: (typeof older)[number]) =>
+    dayMarks(task, countsByTask.get(task.id) ?? new Map(), startDateKey, addDays(from, -1));
+  return {
+    byTask: new Map(running.map((routine) => [routine.task.id, countStreak(marksBefore(routine), routine.from)])),
+    days: daysRunning ? countStreak(mergeMarks(older.flatMap(marksBefore)), older[0].from) : 0,
+  };
 }
 
 /** The oldest active task tells which timezone the user's day runs on. */
@@ -458,6 +518,9 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
     counts.set(key, (counts.get(key) ?? 0) + (completion.count ?? 1));
     completionsByTask.set(completion.taskId, counts);
   }
+  const earlier = await loadEarlierStreaks(dailyTasks.map(({ task, todayKey, startDateKey }) => ({
+    task, todayKey, startDateKey, endDateKey: selectedDateKey ?? todayKey, counts: completionsByTask.get(task.id) ?? new Map<DateKey, number>(),
+  })));
   const weeklyProgressByTask = new Map(
     weeklyProgressRows.map((row) => [`${row.taskId}:${dbDateToDateKey(row.weekStart)}`, row.achievedCount]),
   );
@@ -500,7 +563,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
       todayKey,
       startDate: dbDateToDateKey(task.startDate),
       progress,
-      history: getTaskHistory(task, taskSelectedDateKey, completionCounts, progress.weekly),
+      history: getTaskHistory(task, taskSelectedDateKey, completionCounts, progress.weekly, earlier.byTask.get(task.id)),
       completedToday: task.frequency === "DAILY" && (completionCounts.get(todayKey) ?? 0) >= task.targetCount,
       selectedDateKey: taskSelectedDateKey,
       completedOnSelectedDate: (completionCounts.get(taskSelectedDateKey) ?? 0) >= task.targetCount,
@@ -578,6 +641,7 @@ export async function getDashboardData(date = new Date(), requestedSelectedDateK
   return {
     user,
     clock,
+    earlierDayStreak: earlier.days,
     progress: {
       daily: aggregateProgress(
         dashboardTasks

@@ -222,20 +222,23 @@ export function recentTotals(tasks: readonly DashboardTask[]): Array<{ dateKey: 
 
 export type DayMark = { dateKey: string; done: boolean; due: boolean };
 
-/** Days in a row that end today. One without anything planned is skipped, and today only counts once it is done. */
-export function countStreak(days: readonly DayMark[], todayKey: string): number {
+/**
+ * Days in a row that end today. One without anything planned is skipped, and today only counts once it is done.
+ * `earlier` is the streak that was already running before the first of these days: it counts if none of them broke it.
+ */
+export function countStreak(days: readonly DayMark[], todayKey: string, earlier = 0): number {
   let streak = 0;
   for (const day of [...days].sort((left, right) => right.dateKey.localeCompare(left.dateKey))) {
     if (day.dateKey > todayKey) continue;
     if (day.done) streak += 1;
-    else if (day.due && day.dateKey !== todayKey) break;
+    else if (day.due && day.dateKey !== todayKey) return streak;
   }
-  return streak;
+  return streak + earlier;
 }
 
 export function routineStreak(task: DashboardTask): number {
   const points = task.history?.daily?.points ?? [];
-  return countStreak(points.map((point) => ({ dateKey: point.dateKey, done: point.completed, due: point.scheduled })), task.todayKey);
+  return countStreak(points.map((point) => ({ dateKey: point.dateKey, done: point.completed, due: point.scheduled })), task.todayKey, task.history?.daily?.earlierStreak);
 }
 
 /** How many of the days it was due got done, in percent. Today only counts once it is done. */
@@ -245,7 +248,7 @@ export function completionRate(task: DashboardTask): number | null {
 }
 
 /** Days in a row with at least one routine done. */
-export function dayStreak(tasks: readonly DashboardTask[]): number {
+export function dayStreak(tasks: readonly DashboardTask[], earlier = 0): number {
   const days = new Map<string, DayMark>();
   for (const task of tasks) {
     for (const point of task.history?.daily?.points ?? []) {
@@ -253,7 +256,7 @@ export function dayStreak(tasks: readonly DashboardTask[]): number {
       days.set(point.dateKey, { ...day, done: day.done || point.completed, due: day.due || point.scheduled });
     }
   }
-  return tasks[0] ? countStreak([...days.values()], tasks[0].todayKey) : 0;
+  return tasks[0] ? countStreak([...days.values()], tasks[0].todayKey, earlier) : 0;
 }
 
 /** Everything ever completed adds up to a level, and each level asks for ten more than the last. It never goes down. */

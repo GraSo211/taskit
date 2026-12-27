@@ -3,7 +3,13 @@ import type { PaymentPendingSummary } from "./payment-types";
 import type { Progress } from "./task-logic";
 
 export type TaskHistory = {
-  daily?: { startDate: string; endDate: string; points: Array<{ dateKey: string; completed: boolean; scheduled: boolean; count: number }> };
+  daily?: {
+    startDate: string;
+    endDate: string;
+    points: Array<{ dateKey: string; completed: boolean; scheduled: boolean; count: number }>;
+    /** Days in a row it already had when the points begin. Only looked up when none of them breaks it. */
+    earlierStreak?: number;
+  };
   weekly?: { weekStart: string; weekEnd: string; completed: number; target: number };
 };
 
@@ -81,6 +87,8 @@ export type DashboardEvent = {
 
 export type DashboardData = {
   user: { name: string; email: string };
+  /** The same, for days with any routine done. */
+  earlierDayStreak: number;
   clock: { timezone: string; dateKey: string } | null;
   progress: { daily: Progress; weekly: Progress };
   tasks: DashboardTask[];
