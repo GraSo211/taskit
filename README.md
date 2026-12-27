@@ -84,7 +84,18 @@ openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
     -d '{"url":"https://<tu-dominio>/api/telegram/webhook","secret_token":"'$TELEGRAM_WEBHOOK_SECRET'"}'
   ```
 
-- **Scheduler**: llama cada 5–10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET` (el workflow `.github/workflows/notify-tick.yml` lo hace cada 10 minutos si defines los secrets `APP_URL` y `CRON_SECRET` en el repo; también sirve un cron externo). Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
+- **Scheduler**: el único programador es un cron externo que llama cada 10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET`. GitHub Actions no sirve para esto: ejecutaba cada unas 6 horas un horario de 10 minutos. El workflow `.github/workflows/notify-tick.yml` queda solo para lanzar una llamada a mano (requiere los secrets `APP_URL` y `CRON_SECRET` en el repo) y envía los avisos que estén pendientes. Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
+- **Por qué no llegó un aviso**: la respuesta de cada llamada desglosa los omitidos en `skippedBy`, y el registro del servidor guarda una línea `notification skipped` por aviso y una `notification tick` con el programador que llamó (`caller`).
+
+  | Motivo | Significado |
+  | --- | --- |
+  | `alreadySent` | Ya se envió antes; es lo normal en casi todas las llamadas. |
+  | `snoozed` | Pospuesto y todavía no toca. |
+  | `dailyCap` | Se alcanzó el máximo diario de *Ajustes → Notificaciones*. |
+  | `quietHours` | Cae en el horario silencioso. |
+  | `concurrentTick` | Otra llamada simultánea lo tomó primero. |
+
+  `usersWithoutChannel` cuenta usuarios sin Telegram ni push vinculados. `errors` cuenta envíos o escrituras fallidos.
 
 - **Pagos**: un aviso a las 10:00 (hora de Buenos Aires) el día antes, el mismo día y al vencer. Solo para pagos con día de vencimiento.
 - **Resumen semanal**: los domingos a las 19:00 en tu zona horaria. Ni los pagos ni el resumen cuentan para el máximo diario.

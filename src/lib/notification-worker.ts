@@ -32,13 +32,29 @@ const LOG_LOOKBACK_MS = 15 * 24 * 60 * 60 * 1000;
 // reminders must not swallow them, nor the other way around.
 const OUTSIDE_DAILY_CAP: ReadonlySet<string> = new Set(["PAYMENT_DUE", "WEEKLY_SUMMARY"]);
 
+export type SkipReason = "alreadySent" | "snoozed" | "dailyCap" | "quietHours" | "concurrentTick";
+
 export type TickResult = {
   users: number;
+  /** Users with notices on but no linked channel; their candidates are not evaluated. */
+  usersWithoutChannel: number;
   candidates: number;
   sent: number;
   skipped: number;
+  /** Adds up to `skipped`. */
+  skippedBy: Record<SkipReason, number>;
   errors: number;
 };
+
+// The task id and slot are enough to find the notice; titles are private and stay out of the logs.
+function skip(tick: TickResult, candidate: NotificationCandidate, reason: SkipReason): void {
+  tick.skipped += 1;
+  tick.skippedBy[reason] += 1;
+  console.info(
+    "notification skipped",
+    JSON.stringify({ reason, type: candidate.type, taskId: candidate.taskId, slotKey: candidate.slotKey }),
+  );
+}
 
 function configurePush(): boolean {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -142,7 +158,10 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
   const channels: ("TELEGRAM" | "PUSH")[] = [];
   if (telegramLink) channels.push("TELEGRAM");
   if (pushReady) channels.push("PUSH");
-  if (!channels.length) return;
+  if (!channels.length) {
+    tick.usersWithoutChannel += 1;
+    return;
+  }
 
   const taskIds = tasks.map((task) => task.id);
   const todayKey = localDateKey(now, preference.timezone);
@@ -230,16 +249,16 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
     const key = notificationSlotKey(candidate.type, candidate.taskId, candidate.slotKey);
     const existing = logsBySlot.get(key);
     if (existing && (!existing.snoozedUntil || existing.snoozedUntil > now)) {
-      tick.skipped += 1;
+      skip(tick, candidate, existing.snoozedUntil ? "snoozed" : "alreadySent");
       continue;
     }
     const capped = !OUTSIDE_DAILY_CAP.has(candidate.type);
     if (capped && sentToday >= preference.maxPerDay) {
-      tick.skipped += 1;
+      skip(tick, candidate, "dailyCap");
       continue;
     }
     if (isQuietHours(now, candidate.timezone, preference.quietStart, preference.quietEnd)) {
-      tick.skipped += 1;
+      skip(tick, candidate, "quietHours");
       continue;
     }
 
@@ -265,9 +284,14 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
               select: { id: true },
             })
           ).id;
-    } catch {
-      // Another tick created the same slot first.
-      tick.skipped += 1;
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === "P2002") {
+        // Another tick created the same slot first.
+        skip(tick, candidate, "concurrentTick");
+      } else {
+        tick.errors += 1;
+        console.error("notification log write failed", error);
+      }
       continue;
     }
 
@@ -303,7 +327,15 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
 }
 
 export async function runNotificationTick(now = new Date()): Promise<TickResult> {
-  const tick: TickResult = { users: 0, candidates: 0, sent: 0, skipped: 0, errors: 0 };
+  const tick: TickResult = {
+    users: 0,
+    usersWithoutChannel: 0,
+    candidates: 0,
+    sent: 0,
+    skipped: 0,
+    skippedBy: { alreadySent: 0, snoozed: 0, dailyCap: 0, quietHours: 0, concurrentTick: 0 },
+    errors: 0,
+  };
   const preferences = await prisma.notificationPreference.findMany();
   tick.users = preferences.length;
 

@@ -23,6 +23,9 @@ async function handle(request: Request) {
   }
 
   const result = await runNotificationTick();
+  // The user agent tells which scheduler is calling: there should be only one.
+  const caller = request.headers.get("user-agent")?.slice(0, 120) ?? "unknown";
+  console.info("notification tick", JSON.stringify({ caller, ...result }));
   return NextResponse.json(result);
 }
 
