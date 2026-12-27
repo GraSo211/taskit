@@ -84,7 +84,7 @@ openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
     -d '{"url":"https://<tu-dominio>/api/telegram/webhook","secret_token":"'$TELEGRAM_WEBHOOK_SECRET'"}'
   ```
 
-- **Scheduler**: el único programador es un cron externo que llama cada 10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET`. GitHub Actions no sirve para esto: ejecutaba cada unas 6 horas un horario de 10 minutos. El workflow `.github/workflows/notify-tick.yml` queda solo para lanzar una llamada a mano (requiere los secrets `APP_URL` y `CRON_SECRET` en el repo) y envía los avisos que estén pendientes. Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
+- **Scheduler**: el único programador es una tarea de [cron-job.org](https://cron-job.org) que llama cada 10 minutos a `GET /api/cron/notify` con `Authorization: Bearer $CRON_SECRET`. GitHub Actions no sirve para esto: ejecutaba cada unas 6 horas un horario de 10 minutos. El workflow `.github/workflows/notify-tick.yml` queda solo para lanzar una llamada a mano (requiere los secrets `APP_URL` y `CRON_SECRET` en el repo) y envía los avisos que estén pendientes. Cada llamada evalúa todos los usuarios con ajustes guardados; la tabla `NotificationLog` evita avisos duplicados y guarda el historial.
 - **Por qué no llegó un aviso**: la respuesta de cada llamada desglosa los omitidos en `skippedBy`, y el registro del servidor guarda una línea `notification skipped` por aviso y una `notification tick` con el programador que llamó (`caller`).
 
   | Motivo | Significado |
