@@ -9,9 +9,14 @@ import { playCompletionSound } from "@/lib/completion-sound";
 import type { QuickTask } from "@/lib/dashboard-types";
 import { addDays, getMondayWeekWindow } from "@/lib/task-time";
 import { applyWeekPatch, type WeekDay, type WeekItem, type WeekPatch } from "@/lib/week-logic";
+import type { WeekData } from "@/lib/dal";
+import type { DayCheckin, FocusSessionItem } from "@/lib/personal-types";
+import { reviewWeek } from "@/lib/week-review";
+import { WeekReview } from "./WeekReview";
 import "./week.css";
 
 const UNDATED = "undated";
+export type WeekExtras = WeekData & { checkins: DayCheckin[]; focusSessions: FocusSessionItem[] };
 type Board = { days: WeekDay[]; undated: WeekItem[] };
 
 const format = (dateKey: string, options: Intl.DateTimeFormatOptions) =>
@@ -28,10 +33,10 @@ function applyBoardPatch(board: Board, patch: WeekPatch): Board {
   return { days, undated: board.undated };
 }
 
-export function WeekBoard({ days: serverDays, undatedTasks, todayKey }: { days: WeekDay[]; undatedTasks: QuickTask[]; todayKey: string }) {
+export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; undatedTasks: QuickTask[]; todayKey: string }) {
   const router = useRouter();
   const [board, patchBoard] = useOptimistic<Board, WeekPatch>({
-    days: serverDays,
+    days: week.days,
     undated: undatedTasks.filter((task) => !task.completed).map((task) => ({
       key: `quick-${task.id}`, id: task.id, kind: "QUICK", title: task.title, time: null, done: false, count: 0, target: 1,
       tickKey: task.dateKey, canTick: false, canMove: true,
@@ -111,6 +116,7 @@ export function WeekBoard({ days: serverDays, undatedTasks, todayKey }: { days: 
 
   const card = (item: WeekItem, column: string) => <li key={item.key}
     data-kind={item.kind}
+    data-long={item.canMove && item.title.length > 20}
     className={`wk-card ${item.done ? "is-done" : ""} ${dragging === item.key ? "is-dragging" : ""}`}
     draggable={item.canMove}
     onDragStart={(event) => {
@@ -177,6 +183,7 @@ export function WeekBoard({ days: serverDays, undatedTasks, todayKey }: { days: 
         </section>
       </div>
     </div>
+    <WeekReview review={reviewWeek({ ...week, days: board.days, todayKey })} todayKey={todayKey} />
   </section>;
 }
 

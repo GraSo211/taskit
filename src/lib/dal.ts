@@ -585,12 +585,14 @@ async function loadPlannedDays(date: Date, span: (todayKey: DateKey) => { start:
   return { user, todayKey, days: buildWeek({ weekStart: start, length, tasks, completions, now: date }) };
 }
 
-/** Everything planned from Monday to Sunday of the week that holds the given day. */
-export async function getWeekData(date = new Date(), requestedDateKey?: string): Promise<WeekDay[]> {
-  const { days } = await loadPlannedDays(date, (todayKey) => ({
-    start: getMondayWeekWindow(isValidDateKey(requestedDateKey) ? requestedDateKey : todayKey).start, length: 7,
+export type WeekData = { todayKey: DateKey; days: WeekDay[]; previousDays: WeekDay[] };
+
+/** Everything planned from Monday to Sunday of the week that holds the given day, and of the week before. */
+export async function getWeekData(date = new Date(), requestedDateKey?: string): Promise<WeekData> {
+  const { todayKey, days } = await loadPlannedDays(date, (today) => ({
+    start: addDays(getMondayWeekWindow(isValidDateKey(requestedDateKey) ? requestedDateKey : today).start, -7), length: 14,
   }));
-  return days;
+  return { todayKey, days: days.slice(7), previousDays: days.slice(0, 7) };
 }
 
 export type MonthData = {

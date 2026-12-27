@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { setPaymentMonth } from "@/app/actions/payments";
 import { DashboardShell } from "@/components/DashboardShell";
 import { MoreMenu } from "@/components/MoreMenu";
@@ -106,9 +106,9 @@ export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) 
             <PaymentList title="Pagados" items={paid} busyId={busyId} onToggle={markPaid} onEdit={(item, field) => { setError(""); setEditor({ item, field }); }} onReset={resetAmount} />
           </div>
         )}
-        <div className="border-t border-[color:var(--line)] pt-5">
+        {month.items.length > 0 && <div className="border-t border-[color:var(--line)] pt-5">
           <Link href="/pagos/administracion" className="vw-action-link text-sm font-medium">Administrar pagos</Link>
-        </div>
+        </div>}
       </section>
 
       {editor && <MonthEditDialog editor={editor} error={error} busy={busyId === editor.item.id} onClose={closeEditor} onSubmit={(event) => void saveEdit(event)} />}
@@ -136,9 +136,10 @@ function MonthEditDialog({ editor, error, busy, onClose, onSubmit }: { editor: {
 function Summary({ month }: { month: PaymentsPageData["month"] }) {
   const { total, paidTotal, pendingTotal, paidCount, totalCount, byCategory } = month.summary;
   const progress = total ? Math.min(100, (paidTotal / total) * 100) : 0;
+  const headline = formatARS(pendingTotal || total);
   return <section className="pg-receipt" aria-label="Resumen del mes">
     <p>{pendingTotal === 0 ? "Todo pagado" : "Falta pagar"}</p>
-    <strong className="pg-total">{formatARS(pendingTotal || total)}</strong>
+    <strong className="pg-total" style={{ "--digits": headline.length } as CSSProperties}>{headline}</strong>
     <div className="pg-bar" role="progressbar" aria-label="Pagado del mes" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><i style={{ width: `${progress}%` }} /></div>
     <p>{paidCount} de {totalCount} pagos hechos. Llevas {formatARS(paidTotal)} de {formatARS(total)}.</p>
     {byCategory.length > 1 && <ul className="pg-categories">{byCategory.map((category) => <li key={category.categoryId} data-paid={category.paid >= category.total}>

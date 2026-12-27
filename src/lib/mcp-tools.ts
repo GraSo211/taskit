@@ -60,6 +60,7 @@ import { getNotificationSettings } from "@/lib/notification-preferences";
 import { currentMonthKey, isValidMonthKey } from "@/lib/payment-logic";
 import { getSearchIndex } from "@/lib/search-index";
 import { searchItems } from "@/lib/search-logic";
+import { reviewWeek } from "@/lib/week-review";
 import { getCheckins, getFocusSessions, getNotes } from "@/lib/personal-data";
 import { ENERGY_LABELS, FOCUS_MAX_MINUTES, MOOD_LABELS, NOTE_COLORS, NOTE_MAX_LENGTH } from "@/lib/personal-types";
 import { prisma } from "@/lib/prisma";
@@ -281,7 +282,7 @@ const planningTools = [
     description: "Devuelve de lunes a domingo las rutinas diarias, tareas rápidas y eventos de cada día. Sin dateKey, la semana actual.",
     annotations: READ,
     input: z.strictObject({ dateKey: dateKey.optional().describe("Cualquier día de la semana buscada, YYYY-MM-DD") }),
-    run: async (args) => (await getWeekData(new Date(), args.dateKey)).map(plannedDay),
+    run: async (args) => (await getWeekData(new Date(), args.dateKey)).days.map(plannedDay),
   }),
   defineTool({
     name: "ver_mes",
@@ -927,6 +928,19 @@ const wellbeingTools = [
     run: async ({ days }) => {
       const { from, today } = await recentSpan(days);
       return getCheckins(from, today);
+    },
+  }),
+  defineTool({
+    name: "ver_balance_semana",
+    title: "Ver el balance de la semana",
+    description: "Devuelve lo hecho, el ánimo y los minutos de enfoque de cada día de la semana, el mejor día, las rutinas sin fallar, la que más costó y la diferencia en puntos con la semana anterior. Compara solo los días que ya terminaron. Sin dateKey, la semana actual.",
+    annotations: READ,
+    input: z.strictObject({ dateKey: dateKey.optional().describe("Cualquier día de la semana buscada, YYYY-MM-DD") }),
+    run: async (args) => {
+      const week = await getWeekData(new Date(), args.dateKey);
+      const span = [week.days[0].dateKey, week.days[6].dateKey] as const;
+      const [checkins, focusSessions] = await Promise.all([getCheckins(...span), getFocusSessions(...span)]);
+      return reviewWeek({ ...week, checkins, focusSessions });
     },
   }),
   defineTool({

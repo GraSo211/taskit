@@ -15,8 +15,7 @@ import { MoreMenu } from "@/components/MoreMenu";
 import { QuickTasksSection } from "@/components/QuickTasksSection";
 import { DailyRoutines, DayNav, WeeklyGoals } from "@/components/routines/RoutineLanes";
 import { TodayView, type NewQuickTask } from "@/components/today/TodayView";
-import { WeekBoard } from "@/components/week/WeekBoard";
-import type { WeekDay } from "@/lib/week-logic";
+import { WeekBoard, type WeekExtras } from "@/components/week/WeekBoard";
 import type { Captured } from "@/lib/quick-capture";
 import { playCompletionSound } from "@/lib/completion-sound";
 import { nextCompletionCount } from "@/lib/board-logic";
@@ -36,7 +35,7 @@ type BoardItem =
   | { key: string; id: string; title: string; type: "PROJECT"; status: BoardStatus; count: number; target: number; time: string | null; draggable: false; project: DashboardProject }
   | { key: string; id: string; title: string; type: "QUICK"; status: BoardStatus; count: number; target: number; time: string | null; draggable: boolean; quickTask: QuickTask };
 
-export default function DashboardClient({ data: serverData, view, week, extras }: { data: DashboardData; view: View; week?: WeekDay[]; extras?: TodayExtras }) {
+export default function DashboardClient({ data: serverData, view, week, extras }: { data: DashboardData; view: View; week?: WeekExtras; extras?: TodayExtras }) {
   const router = useRouter();
   const [data, applyPatch] = useOptimistic(serverData, applyDashboardPatch);
   const [editor, setEditor] = useState<DashboardTask | "new" | null>(null);
@@ -133,7 +132,7 @@ export default function DashboardClient({ data: serverData, view, week, extras }
       <QuickTasksSection tasks={data.quickTasks} selectedDateKey={selectedDateKey} todayKey={todayKey ?? selectedDateKey} carryOver={data.quickTaskCarryOver} onToggle={(task) => setQuickCompleted(task, !task.completed)} />
     </>
     : <>
-      {week && <WeekBoard days={week} undatedTasks={data.undatedTasks} todayKey={todayKey ?? localDateKey(new Date(), "UTC")} />}
+      {week && <WeekBoard week={week} undatedTasks={data.undatedTasks} todayKey={todayKey ?? localDateKey(new Date(), "UTC")} />}
       <WeeklyGoals tasks={weekly} onAdjust={setWeeklyCount} onEdit={setEditor} />
     </>;
   const headings: Record<View, [string, string]> = { today: ["Hoy", ""], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Rutinas", "Lo que repites, y cómo te viene saliendo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o usa «Mover a…» para cambiarla de día."] };
@@ -201,8 +200,8 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
 
   return <section className="kb-overview" aria-label="Resumen y tablero de tareas">
     <div className="kb-widgets">
-      <ProgressWidget label="Hoy" progress={aggregateProgress(routinesToday.map((task) => task.progress.daily))} />
-      <ProgressWidget label="Semana" progress={data.progress.weekly} />
+      <ProgressWidget label="Hoy" empty={routinesToday.length === 0 && "Sin rutinas para hoy"} progress={aggregateProgress(routinesToday.map((task) => task.progress.daily))} />
+      <ProgressWidget label="Semana" empty={!data.tasks.some((task) => task.frequency === "WEEKLY") && "Sin metas semanales"} progress={data.progress.weekly} />
       <article className="ui-card kb-widget kb-event-widget">
         <p className="ui-label">Próximo evento</p>
         {upcoming ? <>
@@ -274,7 +273,7 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
                       : item.type === "QUICK" ? <Link href="/daily">Editar en Rutinas</Link> : <Link href={`/projects/${item.project.id}`}>Abrir el proyecto</Link>}
                   </MoreMenu>
                 </div>
-                {!checkable && <div className="kb-progress">
+                {!checkable && item.target > 0 && <div className="kb-progress">
                   <div className="kb-progress-track" role="progressbar" aria-label={`Progreso de ${item.title}`} aria-valuemin={0} aria-valuemax={Math.max(1, item.target)} aria-valuenow={Math.min(item.count, item.target)}>
                     <span style={{ width: `${item.target ? Math.min(100, (item.count / item.target) * 100) : 0}%` }} />
                   </div>

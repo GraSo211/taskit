@@ -58,5 +58,6 @@ button.hg-cell:hover { outline: 2px solid var(--text-secondary); outline-offset:
 .hg-legend i { width: 15px; height: 15px; border-radius: 4px; }
 
 @media (min-width: 1100px) { .rt { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .rt-history { flex-wrap: nowrap; align-items: center; } .rt-stats { flex-direction: column; gap: .8rem; min-width: 6rem; } }
-@media (max-width: 480px) { .rt-nav h2 { font-size: 18px; }  .rt-main { flex-wrap: wrap; } .rt-main .rt-text { min-width: 9rem; } .hg { grid-template-columns: auto repeat(var(--weeks), minmax(0, 24px)); width: 100%; } .hg-cell { width: 100%; height: auto; aspect-ratio: 1; } }
+@media (max-width: 480px) { .rt-nav h2 { font-size: 18px; }  .rt-text h3 { font-size: 18px; }
+  .rt-main:has(> .rt-stepper) { flex-wrap: wrap; } .rt-main > .rt-stepper { order: 1; } .rt-main:has(> .rt-stepper) > .rt-text { flex-basis: 60%; } .hg { grid-template-columns: auto repeat(var(--weeks), minmax(0, 24px)); width: 100%; } .hg-cell { width: 100%; height: auto; aspect-ratio: 1; } }
 @media (forced-colors: active) { .hg-cell[data-state="done"] { forced-color-adjust: none; } }

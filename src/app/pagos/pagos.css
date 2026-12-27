@@ -5,9 +5,9 @@
 .pg-arrow:hover { background: var(--surface-raised); }
 
 /* The month's receipt, torn off at the bottom. */
-.pg-receipt { min-width: 0; border-radius: 10px 10px 0 0; background: var(--paper); padding: 1.6rem clamp(1.2rem, 3vw, 1.8rem) 2.2rem; color: var(--text-secondary); filter: drop-shadow(0 6px 10px rgb(40 22 6 / 16%)); mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
+.pg-receipt { container-type: inline-size; min-width: 0; border-radius: 10px 10px 0 0; background: var(--paper); padding: 1.6rem clamp(1.2rem, 3vw, 1.8rem) 2.2rem; color: var(--text-secondary); filter: drop-shadow(0 6px 10px rgb(40 22 6 / 16%)); mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
 .pg-receipt p { margin: 0; font-size: 15px; }
-.pg-total { display: block; margin: .1rem 0 .9rem; color: var(--text-primary); font-family: var(--font-display); font-size: clamp(2.3rem, 6vw, 3.3rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.pg-total { display: block; margin: .1rem 0 .9rem; color: var(--text-primary); font-family: var(--font-display); font-size: min(3.3rem, calc(100cqi / (var(--digits) * .58))); white-space: nowrap; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .pg-bar { height: 10px; margin-bottom: .7rem; overflow: hidden; border-radius: 10px; background: var(--surface-raised); }
 .pg-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .pg-categories { display: grid; gap: .5rem; margin: 1.3rem 0 0; border-top: 2px dashed var(--line-strong); padding: 1.1rem 0 0; list-style: none; }
