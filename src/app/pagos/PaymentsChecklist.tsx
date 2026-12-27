@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { setPaymentMonth } from "@/app/actions/payments";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconCheck, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
+import { IconCheck } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { PaymentMonthItem, PaymentsPageData } from "@/lib/payment-types";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
@@ -18,15 +18,6 @@ export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) 
   const [error, setError] = useState("");
   const [editor, setEditor] = useState<{ item: PaymentMonthItem; field: "amount" | "note" } | null>(null);
   const closeEditor = () => setEditor(null);
-  const navItems = [
-    { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
-    { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> },
-    { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Pagos", href: "/pagos", active: true, icon: <IconWallet className="size-5" /> },
-    { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
-  ];
   const pending = month.items.filter((item) => !item.paid).sort(byDueDate);
   const paid = month.items.filter((item) => item.paid).sort(byDueDate);
 
@@ -90,7 +81,7 @@ export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) 
   }
 
   return (
-    <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading="Pagos" description="Una vista clara de lo que ya está resuelto y lo que queda por pagar.">
+    <DashboardShell userName={data.user.name} onSignOut={logout} heading="Pagos" description="Una vista clara de lo que ya está resuelto y lo que queda por pagar.">
       <section className="vw-payments ui-enter" aria-labelledby="payments-title">
         <div className="vw-section-heading">
           <div>

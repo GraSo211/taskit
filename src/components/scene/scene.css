@@ -1,0 +1,27 @@
+.scene { display: block; width: 100%; height: 100%; }
+.scene-pop, .scene-bob, .scene-sway, .scene-koi, .scene-twinkle { transform-box: fill-box; }
+.scene-pop { transform-origin: 50% 100%; }
+.scene-twinkle { transform-origin: center; }
+
+/* Only transform and opacity move, and only for people who accept motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene:not([data-still]) .scene-pop { animation: scene-pop 620ms cubic-bezier(.3, 1.5, .5, 1) both; }
+  .scene:not([data-still]) .scene-drift { animation: scene-drift 46s ease-in-out infinite alternate; }
+  .scene:not([data-still]) .scene-slow { animation-duration: 70s; }
+  .scene:not([data-still]) .scene-bob { animation: scene-bob 6s ease-in-out infinite alternate; }
+  .scene:not([data-still]) .scene-swim { animation: scene-swim 26s ease-in-out infinite alternate; }
+  .scene:not([data-still]) .scene-back { animation-direction: alternate-reverse; }
+  .scene:not([data-still]) .scene-koi { animation: scene-koi 15s ease-in-out infinite alternate; }
+  .scene:not([data-still]) .scene-koi.scene-slow { animation-duration: 23s; }
+  .scene:not([data-still]) .scene-twinkle { animation: scene-twinkle 3.6s ease-in-out infinite alternate; }
+  .scene:not([data-still]) .scene-aurora { animation: scene-aurora 12s ease-in-out infinite alternate; }
+  .scene:not([data-still]) .scene-snow { animation: scene-snow 13s linear infinite; }
+}
+@keyframes scene-pop { from { opacity: 0; transform: scale(.35); } to { opacity: 1; transform: scale(1); } }
+@keyframes scene-drift { from { transform: translateX(-26px); } to { transform: translateX(34px); } }
+@keyframes scene-bob { from { transform: translateY(-3px); } to { transform: translateY(5px); } }
+@keyframes scene-swim { from { transform: translateX(-60px); } to { transform: translateX(90px); } }
+@keyframes scene-koi { from { transform: translateX(-34px) rotate(-3deg); } to { transform: translateX(46px) rotate(4deg); } }
+@keyframes scene-twinkle { from { opacity: .72; transform: scale(.86); } to { opacity: 1; transform: scale(1.08); } }
+@keyframes scene-aurora { from { opacity: .55; } to { opacity: 1; } }
+@keyframes scene-snow { from { opacity: 0; transform: translateY(-40px); } 15%, 80% { opacity: .85; } to { opacity: 0; transform: translateY(120px); } }

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { addSubtask, deleteProject, deleteSubtaskBranch, moveSubtask, renameSubtask, setSubtaskCompletion, updateTask } from "@/app/actions/tasks";
 import { DashboardShell } from "@/components/DashboardShell";
 import { TaskTree } from "@/components/TaskTree";
-import { IconCalendar, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { ProjectDetail } from "@/lib/dal";
 import { ProjectDeleteDialog } from "../ProjectDeleteDialog";
@@ -23,15 +22,6 @@ export default function ProjectDetailClient({ data, initialEdit = false }: { dat
   const [pendingDelete, setPendingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const navItems = [
-    { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
-    { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Proyectos", href: "/projects", active: true, icon: <IconTarget className="size-5" /> },
-    { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> },
-    { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
-  ];
   const { completed, target, percentage, isComplete } = project.progress;
   const status = target === 0 ? "Sin tareas" : isComplete ? "Completo" : "En curso";
 
@@ -79,7 +69,7 @@ export default function ProjectDetailClient({ data, initialEdit = false }: { dat
   }
 
   return (
-    <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading={project.title} description={project.description || "Un paso cada vez. Aquí puedes ordenar el camino."}>
+    <DashboardShell userName={data.user.name} onSignOut={logout} heading={project.title} description={project.description || "Un paso cada vez. Aquí puedes ordenar el camino."}>
       <section className="project-detail-view ui-enter" aria-label={`Proyecto ${project.title}`} aria-busy={busy}>
         <div className="project-detail-topline"><Link href="/projects" className="project-back-link">← Proyectos</Link><span className="project-detail-date">Desde el {new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(new Date(`${project.startDate}T00:00:00`))}</span></div>
         <header className="project-detail-header">

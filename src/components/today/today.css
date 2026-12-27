@@ -1,5 +1,4 @@
 .td { display: grid; gap: .75rem; }
-.td h2 { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 600; }
 
 .td-capture-main { display: flex; gap: .5rem; }
 .td-capture-main .ui-field { min-width: 0; min-height: 48px; flex: 1; }

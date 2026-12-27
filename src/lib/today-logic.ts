@@ -219,3 +219,41 @@ export function recentTotals(tasks: readonly DashboardTask[]): Array<{ dateKey: 
   }
   return [...totals].sort(([left], [right]) => left.localeCompare(right)).map(([dateKey, total]) => ({ dateKey, ...total }));
 }
+
+export type DayMark = { dateKey: string; done: boolean; due: boolean };
+
+/** Days in a row that end today. One without anything planned is skipped, and today only counts once it is done. */
+export function countStreak(days: readonly DayMark[], todayKey: string): number {
+  let streak = 0;
+  for (const day of [...days].sort((left, right) => right.dateKey.localeCompare(left.dateKey))) {
+    if (day.dateKey > todayKey) continue;
+    if (day.done) streak += 1;
+    else if (day.due && day.dateKey !== todayKey) break;
+  }
+  return streak;
+}
+
+export function routineStreak(task: DashboardTask): number {
+  const points = task.history?.daily?.points ?? [];
+  return countStreak(points.map((point) => ({ dateKey: point.dateKey, done: point.completed, due: point.scheduled })), task.todayKey);
+}
+
+/** Days in a row with at least one routine done. */
+export function dayStreak(tasks: readonly DashboardTask[]): number {
+  const days = new Map<string, DayMark>();
+  for (const task of tasks) {
+    for (const point of task.history?.daily?.points ?? []) {
+      const day = days.get(point.dateKey) ?? { dateKey: point.dateKey, done: false, due: false };
+      days.set(point.dateKey, { ...day, done: day.done || point.completed, due: day.due || point.scheduled });
+    }
+  }
+  return tasks[0] ? countStreak([...days.values()], tasks[0].todayKey) : 0;
+}
+
+/** Everything ever completed adds up to a level, and each level asks for ten more than the last. It never goes down. */
+export function levelFor(completions: number): { level: number; missing: number } {
+  let level = 1;
+  let next = 10;
+  while (completions >= next) { level += 1; next += level * 10; }
+  return { level, missing: next - completions };
+}

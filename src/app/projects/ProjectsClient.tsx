@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createTask, deleteProject } from "@/app/actions/tasks";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { ProjectSummary } from "@/lib/dal";
 import { ProjectEditor } from "./ProjectEditor";
@@ -25,15 +24,6 @@ export default function ProjectsClient({ data }: { data: Data }) {
   const [pendingDelete, setPendingDelete] = useState<ProjectSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const navItems = [
-    { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
-    { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Proyectos", href: "/projects", active: true, icon: <IconTarget className="size-5" /> },
-    { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> },
-    { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
-  ];
 
   async function save(values: { title: string; description: string; startDate: string; reminderTime: string; timezone: string }) {
     await createTask({ ...values, reminderTime: values.reminderTime || null, type: "PROJECT", subtasks: [] });
@@ -63,7 +53,7 @@ export default function ProjectsClient({ data }: { data: Data }) {
   }
 
   return (
-    <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} onCreate={() => setEditorOpen(true)} createLabel="Nuevo proyecto" heading="Proyectos" description="Un espacio para avanzar, paso a paso, en lo que quieres construir.">
+    <DashboardShell userName={data.user.name} onSignOut={logout} onCreate={() => setEditorOpen(true)} createLabel="Nuevo proyecto" heading="Proyectos" description="Un espacio para avanzar, paso a paso, en lo que quieres construir.">
       <section className="projects-view ui-enter" aria-labelledby="projects-section-title">
         <div className="vw-section-heading">
           <div>

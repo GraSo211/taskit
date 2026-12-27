@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { createPayment, createPaymentCategory, importOdsPayments, setPaymentActive, updatePayment } from "@/app/actions/payments";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import { signOut } from "@/lib/auth-client";
 import { isValidMonthKey, monthsElapsed } from "@/lib/payment-logic";
@@ -20,15 +19,6 @@ export default function PaymentAdmin({ data }: { data: PaymentAdminPageData }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const navItems = [
-    { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
-    { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> },
-    { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Pagos", href: "/pagos", active: true, icon: <IconWallet className="size-5" /> },
-    { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
-  ];
   const active = data.payments.filter((item) => item.active);
   const archived = data.payments.filter((item) => !item.active);
   const groups = data.categories
@@ -74,7 +64,7 @@ export default function PaymentAdmin({ data }: { data: PaymentAdminPageData }) {
     if (!busy) setEditor(null);
   }
 
-  return <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading="Administración de pagos" description="Organiza los pagos de tu checklist mensual. Puedes agregar tantos como necesites.">
+  return <DashboardShell userName={data.user.name} onSignOut={logout} heading="Administración de pagos" description="Organiza los pagos de tu checklist mensual. Puedes agregar tantos como necesites.">
     <div className="vw-payment-admin ui-enter">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <Link href="/pagos" className="ui-button-ghost self-start">Volver a la checklist</Link>

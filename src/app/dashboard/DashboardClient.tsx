@@ -11,7 +11,7 @@ import { signOut } from "@/lib/auth-client";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProgressWidget } from "@/components/board/ProgressWidget";
 import { CompletionChart } from "@/components/CompletionCharts";
-import { IconCalendar, IconCheck, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
+import { IconCheck } from "@/components/icons";
 import { QuickTasksSection } from "@/components/QuickTasksSection";
 import { TodayView, type NewQuickTask } from "@/components/today/TodayView";
 import { WeekBoard } from "@/components/week/WeekBoard";
@@ -23,6 +23,7 @@ import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import type { DashboardData, DashboardProject, DashboardTask, QuickTask } from "@/lib/dashboard-types";
 import { aggregateProgress } from "@/lib/task-logic";
 import { localDateKey } from "@/lib/task-time";
+import type { TodayExtras } from "@/lib/personal-data";
 import { applyDashboardPatch, type DashboardPatch, type TodayItem } from "@/lib/today-logic";
 import "@/app/board.css";
 
@@ -34,7 +35,7 @@ type BoardItem =
   | { key: string; id: string; title: string; type: "PROJECT"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: false; project: DashboardProject }
   | { key: string; id: string; title: string; type: "QUICK"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; quickTask: QuickTask };
 
-export default function DashboardClient({ data: serverData, view, week }: { data: DashboardData; view: View; week?: WeekDay[] }) {
+export default function DashboardClient({ data: serverData, view, week, extras }: { data: DashboardData; view: View; week?: WeekDay[]; extras?: TodayExtras }) {
   const router = useRouter();
   const [data, applyPatch] = useOptimistic(serverData, applyDashboardPatch);
   const [editor, setEditor] = useState<DashboardTask | "new" | null>(null);
@@ -118,9 +119,12 @@ export default function DashboardClient({ data: serverData, view, week }: { data
     }
   }
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
-  const navItems = [{ label: "Resumen", href: "/", active: view === "overview" || view === "today", icon: <IconHome className="size-5" /> }, { label: "Diarias", href: "/daily", active: view === "daily", icon: <IconCalendar className="size-5" /> }, { label: "Semanales", href: "/weekly", active: view === "weekly", icon: <IconCalendar className="size-5" /> }, { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> }, { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> }, { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> }, { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> }];
   const overview = <KanbanBoard data={data} onCreate={() => setEditor("new")} onEdit={setEditor} onMove={moveBoardItem} onAdjustDaily={(item, count) => setDailyCount(item.task, item.task.todayKey, Math.min(item.target, count))} />;
-  const content = view === "today" ? <TodayView data={data} onCount={setTodayCount} onAdd={addQuickTask} onCapture={captureAll} onMove={moveQuickTask} onFocus={setFocus} onEditRoutine={setEditor} />
+  const switcher = <nav className="td-switch" aria-label="Vista de hoy">
+    <Link href="/" aria-current={view === "today" ? "page" : undefined}>Lista</Link>
+    <Link href="/?vista=tablero" aria-current={view === "overview" ? "page" : undefined}>Tablero</Link>
+  </nav>;
+  const content = view === "today" && extras ? <TodayView data={data} extras={extras} switcher={switcher} onCreateRoutine={() => setEditor("new")} onCount={setTodayCount} onAdd={addQuickTask} onCapture={captureAll} onMove={moveQuickTask} onFocus={setFocus} onEditRoutine={setEditor} />
     : view === "overview" ? overview
     : view === "daily" ? <DailyLane tasks={daily} quickTasks={data.quickTasks} carryOver={data.quickTaskCarryOver} onQuickToggle={(task) => setQuickCompleted(task, !task.completed)} onToggle={(task) => toggleAtDate(task, task.selectedDateKey, task.completedOnSelectedDate)} onAdjust={(task, count) => setDailyCount(task, task.selectedDateKey, count)} onAdjustDate={setDailyCount} onToggleDate={toggleAtDate} onEdit={setEditor} router={router} clockSnapshots={data.clockSnapshots} />
     : <>
@@ -128,13 +132,9 @@ export default function DashboardClient({ data: serverData, view, week }: { data
       <WeeklyLane tasks={weekly} onAdjust={setWeeklyCount} onEdit={setEditor} />
     </>;
   const headings: Record<View, [string, string]> = { today: ["Hoy", ""], overview: ["Hoy", "Tus tareas y proyectos en un tablero."], daily: ["Hoy cuenta", "Elige un paso pequeño y hazlo tuyo."], weekly: ["Tu semana", "Lo que toca cada día. Arrastra una tarea o usa «Mover a…» para cambiarla de día."] };
-  const isHome = view === "today" || view === "overview";
-  return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} navItems={navItems} createLabel="Nueva rutina" quietCreate={isHome} heading={headings[view][0]} description={headings[view][1]}>
+  return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} createLabel="Nueva rutina" hideHeader={view === "today"} heading={headings[view][0]} description={headings[view][1]}>
     {message && <p role="alert" className="kb-board-alert">{message}</p>}
-    {isHome && <nav className="td-switch" aria-label="Vista de hoy">
-      <Link href="/" aria-current={view === "today" ? "page" : undefined}>Lista</Link>
-      <Link href="/?vista=tablero" aria-current={view === "overview" ? "page" : undefined}>Tablero</Link>
-    </nav>}
+    {view === "overview" && switcher}
     {content}
     {editor && <TaskEditor task={editor === "new" ? undefined : editor} initialFrequency={view === "weekly" ? "WEEKLY" : "DAILY"} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); router.refresh(); }} />}
   </DashboardShell>;

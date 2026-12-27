@@ -1,0 +1,114 @@
+/* Color tokens. `data-mode` (light | dark) and `data-palette` live on <html>;
+   an inline script in the root layout sets them before the first paint. */
+:root {
+  color-scheme: dark;
+  --base-canvas: #17161A;
+  --base-raised: #1D1C21;
+  --base-surface: #242329;
+  --base-surface-raised: #2F2D35;
+  --tint: 2.5%;
+  --line: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 17%);
+  --text-primary: #F6F3EE;
+  --text-secondary: #BBB6B0;
+  --text-muted: #9A948D;
+  --warm: #F2BE84;
+  --danger: #FF9C97;
+  --success: #8FD694;
+  --teal: #6CCBB0;
+  --scrim: rgb(8 7 10 / 76%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 28px rgb(0 0 0 / 22%);
+  --shadow-soft: 0 0 0 1px rgb(255 255 255 / 6%), 0 28px 70px rgb(0 0 0 / 55%);
+  /* Printed things: calendar sheet, notebook, cards pinned to the board. */
+  --paper: #2A282E;
+  --paper-edge: #201F24;
+  --paper-line: rgb(255 255 255 / 8%);
+  --paper-margin: rgb(255 120 120 / 28%);
+  --wall: #141317;
+  --cork: #4A3728;
+  --cork-dot: rgb(0 0 0 / 26%);
+  --cork-frame: #33251A;
+
+  --accent: #D93A45;
+  --accent-soft: #FF9398;
+  --accent-deep: #BE2C37;
+  --accent-ink: #FFFFFF;
+
+  --canvas: color-mix(in oklab, var(--accent) var(--tint), var(--base-canvas));
+  --canvas-raised: color-mix(in oklab, var(--accent) var(--tint), var(--base-raised));
+  --surface: color-mix(in oklab, var(--accent) var(--tint), var(--base-surface));
+  --surface-raised: color-mix(in oklab, var(--accent) var(--tint), var(--base-surface-raised));
+  --rail: var(--canvas-raised);
+  --secondary: var(--teal);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-title), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-hand: var(--font-script), "Segoe Print", "Bradley Hand", cursive;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
+  --radius-pill: 999px;
+  --background: var(--canvas);
+  --foreground: var(--text-primary);
+}
+
+:root[data-mode="light"] {
+  color-scheme: light;
+  --base-canvas: #EBE8E1;
+  --base-raised: #F5F2EC;
+  --base-surface: #FFFEFB;
+  --base-surface-raised: #F1EDE5;
+  --tint: 1%;
+  --line: rgb(52 40 28 / 12%);
+  --line-strong: rgb(52 40 28 / 24%);
+  --text-primary: #211D18;
+  --text-secondary: #575048;
+  --text-muted: #6B635A;
+  --warm: #8A5010;
+  --danger: #B3261E;
+  --success: #2A6F37;
+  --teal: #17695A;
+  --scrim: rgb(44 36 28 / 48%);
+  --shadow-card: 0 1px 2px rgb(66 48 30 / 8%), 0 8px 22px rgb(66 48 30 / 7%);
+  --shadow-soft: 0 0 0 1px rgb(66 48 30 / 6%), 0 24px 60px rgb(66 48 30 / 20%);
+  --paper: #FFFDF6;
+  --paper-edge: #EDE6D6;
+  --paper-line: rgb(52 40 28 / 11%);
+  --paper-margin: rgb(208 60 60 / 30%);
+  --wall: #E2DDD3;
+  --cork: #C99B6B;
+  --cork-dot: rgb(98 60 24 / 26%);
+  --cork-frame: #8F6239;
+
+  --accent: #CC2F3A;
+  --accent-soft: #B2222D;
+  --accent-deep: #A81F2A;
+}
+
+[data-palette="brasa"] { --accent: #E8693C; --accent-soft: #FFA682; --accent-deep: #F07E54; --accent-ink: #210D04; }
+[data-palette="real"] { --accent: #7C4FE8; --accent-soft: #BDA6FF; --accent-deep: #6A3DD6; --accent-ink: #FFFFFF; }
+[data-palette="neon"] { --accent: #35D07F; --accent-soft: #6BE5A4; --accent-deep: #55DC95; --accent-ink: #04170C; }
+[data-palette="oceano"] { --accent: #38B6D8; --accent-soft: #7DD5EE; --accent-deep: #5AC5E2; --accent-ink: #031419; }
+[data-palette="sakura"] { --accent: #F07BB0; --accent-soft: #FFA6CD; --accent-deep: #F594C0; --accent-ink: #25081A; }
+[data-palette="mono"] { --accent: #E9E5DE; --accent-soft: #DDD8D0; --accent-deep: #FFFFFF; --accent-ink: #1A181C; }
+
+:root[data-mode="light"][data-palette="brasa"] { --accent: #C2461B; --accent-soft: #A83A13; --accent-deep: #A53A14; --accent-ink: #FFFFFF; }
+:root[data-mode="light"][data-palette="real"] { --accent: #6B3FD4; --accent-soft: #5C33BF; --accent-deep: #5830B8; }
+:root[data-mode="light"][data-palette="neon"] { --accent: #157A4B; --accent-soft: #11693F; --accent-deep: #0F633B; --accent-ink: #FFFFFF; }
+:root[data-mode="light"][data-palette="oceano"] { --accent: #0B6F8E; --accent-soft: #0A627E; --accent-deep: #085B75; --accent-ink: #FFFFFF; }
+:root[data-mode="light"][data-palette="sakura"] { --accent: #B83273; --accent-soft: #A12963; --accent-deep: #98265D; --accent-ink: #FFFFFF; }
+:root[data-mode="light"][data-palette="mono"] { --accent: #2B282E; --accent-soft: #3C3841; --accent-deep: #111013; --accent-ink: #FFFFFF; }
+
+/* Sticky notes keep their paper color, so their ink is dark in both modes. */
+:root {
+  --note-ink: #2B2620;
+  --note-yellow: #FBE36F;
+  --note-pink: #F7A9C4;
+  --note-blue: #A5D3F2;
+  --note-green: #B5E3A4;
+  --note-orange: #FBBE82;
+  --note-violet: #CFBBF3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-repaint] body, html[data-repaint] body * { transition: background-color 260ms ease-out, border-color 260ms ease-out, color 260ms ease-out, fill 260ms ease-out !important; }
+}

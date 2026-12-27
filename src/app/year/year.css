@@ -7,7 +7,7 @@
   --yr-1: color-mix(in oklab, var(--accent-soft) 32%, var(--surface));
   --yr-2: color-mix(in oklab, var(--accent-soft) 54%, var(--surface));
   --yr-3: color-mix(in oklab, var(--accent-soft) 78%, var(--surface));
-  --yr-4: color-mix(in oklab, var(--accent-soft) 72%, white);
+  --yr-4: color-mix(in oklab, var(--accent-soft) 88%, var(--text-primary));
 }
 .yr-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
 .yr-header h2 { margin: 0; color: var(--text-primary); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }

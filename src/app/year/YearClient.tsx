@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
-import { IconCalendar, IconGrid, IconHistory, IconHome, IconTarget, IconWallet } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import { weekdayOfDateKey } from "@/lib/task-time";
 import type { YearDay, YearSummary } from "@/lib/year-logic";
@@ -43,19 +42,9 @@ export default function YearClient({ data }: { data: { user: { name: string }; s
     (gridRef.current?.children[next] as HTMLElement | undefined)?.focus();
   }
 
-  const navItems = [
-    { label: "Resumen", href: "/", active: false, icon: <IconHome className="size-5" /> },
-    { label: "Diarias", href: "/daily", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Semanales", href: "/weekly", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Año", href: "/year", active: true, icon: <IconGrid className="size-5" /> },
-    { label: "Proyectos", href: "/projects", active: false, icon: <IconTarget className="size-5" /> },
-    { label: "Eventos", href: "/events", active: false, icon: <IconCalendar className="size-5" /> },
-    { label: "Pagos", href: "/pagos", active: false, icon: <IconWallet className="size-5" /> },
-    { label: "Historial", href: "/history", active: false, icon: <IconHistory className="size-5" /> },
-  ];
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
 
-  return <DashboardShell userName={data.user.name} navItems={navItems} onSignOut={logout} heading="Tu año"
+  return <DashboardShell userName={data.user.name} onSignOut={logout} heading="Tu año"
     description="Un cuadro por día. Cuanto más intenso, más completaste.">
     <section className="yr" aria-labelledby="yr-title">
       <header className="yr-header">

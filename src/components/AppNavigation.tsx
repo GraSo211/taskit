@@ -1,55 +1,54 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
-import type { NavItem } from "./types";
-import { BrandMark } from "./BrandMark";
-import { IconCalendar, IconGrid, IconMenu } from "./icons";
+import type { ComponentType, KeyboardEvent, SVGProps } from "react";
+import { AppearanceButton } from "./appearance/AppearancePanel";
+import { BrandMark, BrandSymbol } from "./BrandMark";
+import { FocusPill } from "./focus/FocusPill";
+import {
+  IconBook, IconCalendar, IconFlag, IconGrid, IconHistory, IconHome, IconMenu, IconNote, IconRepeat,
+  IconSettings, IconTarget, IconTimer, IconWallet,
+} from "./icons";
 
-const navigationLabels: Record<string, string> = {
-  "/": "Hoy",
-  "/weekly": "Semana",
-};
+type Place = { label: string; href: string; icon: ComponentType<SVGProps<SVGSVGElement>> };
 
-// The places used every day; the rest stays one tap further, under "Más".
-const tabHrefs = ["/", "/daily", "/projects", "/pagos"];
+const today: Place = { label: "Hoy", href: "/", icon: IconHome };
+const calendar: Place = { label: "Calendario", href: "/calendar", icon: IconCalendar };
+const notes: Place = { label: "Notas", href: "/notas", icon: IconNote };
+const focus: Place = { label: "Enfoque", href: "/enfoque", icon: IconTimer };
 
-type AppNavigationProps = {
-  items: NavItem[];
-  profile?: { name: string; detail?: string; initials?: string };
-  onSignOut?: () => void;
-};
+const groups: Array<{ label: string; places: Place[] }> = [
+  { label: "Planificar", places: [
+    today,
+    calendar,
+    { label: "Semana", href: "/weekly", icon: IconBook },
+    { label: "Rutinas", href: "/daily", icon: IconRepeat },
+  ] },
+  { label: "Tu espacio", places: [
+    notes,
+    focus,
+    { label: "Proyectos", href: "/projects", icon: IconTarget },
+    { label: "Eventos", href: "/events", icon: IconFlag },
+    { label: "Pagos", href: "/pagos", icon: IconWallet },
+  ] },
+  { label: "Mirar atrás", places: [
+    { label: "Año", href: "/year", icon: IconGrid },
+    { label: "Historial", href: "/history", icon: IconHistory },
+  ] },
+];
+const settings: Place = { label: "Avisos", href: "/settings/notifications", icon: IconSettings };
 
-export function AppNavigation({
-  items,
-  profile,
-  onSignOut,
-}: AppNavigationProps) {
-  const navigation = items.some((item) => item.label === "Eventos")
-    ? items
-    : [
-        ...items,
-        {
-          label: "Eventos",
-          href: "/events",
-          icon: <IconCalendar className="size-5" />,
-        },
-      ];
-  const withYear: NavItem[] = navigation.some((item) => item.href === "/year")
-    ? navigation
-    : [...navigation, { label: "Año", href: "/year", icon: <IconGrid className="size-5" /> }];
-  const settingsNavigation: NavItem[] = withYear.some((item) => item.href === "/settings/notifications")
-    ? withYear
-    : [
-        ...withYear,
-        {
-          label: "Ajustes",
-          href: "/settings/notifications",
-          icon: <SettingsIcon />,
-        },
-      ];
-  const tabs = tabHrefs.flatMap((href) => settingsNavigation.filter((item) => item.href === href));
+/** The places used every day; the rest stays one tap further, under "Más". */
+const tabs = [today, calendar, notes, focus];
+
+const isCurrent = (pathname: string, href: string) => href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+type AppNavigationProps = { profile?: { name: string }; onSignOut?: () => void };
+
+export function AppNavigation({ profile, onSignOut }: AppNavigationProps) {
+  const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const mobileNavRef = useRef<HTMLDetailsElement>(null);
 
@@ -69,99 +68,53 @@ export function AppNavigation({
   return (
     <>
       <aside className="app-sidebar hidden lg:flex">
-        <div className="sidebar-brand">
-          <BrandMark href="/" />
-        </div>
-        <div className="sidebar-heading">
-          <p className="ui-label">Espacio</p>
-          <span className="sidebar-status" aria-label="Espacio personal">
-            Personal
-          </span>
-        </div>
-        <NavLinks items={settingsNavigation} />
-        <svg className="sidebar-doodle" viewBox="0 0 180 72" fill="none" aria-hidden="true">
-          <path
-            d="M5 57c20-5 24-32 43-31 16 1 11 31 27 32 17 2 16-39 34-40 16-1 14 30 31 31 13 1 20-10 35-12"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeDasharray="2 5"
-          />
-          <circle cx="49" cy="25" r="3" stroke="currentColor" />
-          <circle cx="109" cy="18" r="3" stroke="currentColor" />
-        </svg>
-        <div className="sidebar-profile">
-          <span className="profile-avatar" aria-hidden="true">
-            {profile?.initials ?? profile?.name?.slice(0, 1).toUpperCase() ?? "T"}
-          </span>
-          <span className="profile-copy">
+        <div className="sidebar-brand"><BrandMark href="/" /></div>
+        <NavLinks pathname={pathname} />
+        <div className="sidebar-foot">
+          <FocusPill />
+          <AppearanceButton label />
+          <NavLink place={settings} pathname={pathname} />
+          <div className="sidebar-profile">
+            <span className="profile-avatar" aria-hidden="true">{profile?.name?.slice(0, 1).toUpperCase() || "T"}</span>
             <span className="profile-name">{profile?.name || "Tu espacio"}</span>
-            {profile?.detail && <span className="profile-detail">{profile.detail}</span>}
-          </span>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="sidebar-signout"
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
-          >
-            <SignOutIcon />
-          </button>
+            <button type="button" onClick={onSignOut} className="sidebar-signout" aria-label="Cerrar sesión" title="Cerrar sesión">
+              <SignOutIcon />
+            </button>
+          </div>
         </div>
-        <svg
-          className="rail-edge"
-          viewBox="0 0 20 1000"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M1 0 C14 170 6 300 11 500 C17 690 4 800 10 850 C14 920 8 960 14 1000"
-            fill="none"
-            stroke="var(--line-strong)"
-            strokeWidth="1.25"
-          />
-        </svg>
       </aside>
 
-      <details
-        ref={mobileNavRef}
-        onKeyDown={handleMobileKeyDown}
-        onToggle={(event) => setDrawerOpen(event.currentTarget.open)}
-        className="mobile-navigation lg:hidden"
-      >
-        <summary aria-label="Abrir navegación" className="mobile-nav-summary">
-          <span className="mobile-brand" aria-hidden="true">
-            <span className="brand-symbol">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18" stroke="currentColor" strokeLinecap="round" strokeWidth="1.65" />
-                <circle cx="12" cy="12" r="3.1" fill="currentColor" />
-              </svg>
-            </span>
-            <span className="brand-word">Taskit</span>
-          </span>
-        </summary>
-        <div className="mobile-nav-drawer">
-          <p className="ui-label mobile-drawer-label">Espacio</p>
-          <NavLinks items={settingsNavigation} onNavigate={closeDrawer} />
-          {profile?.name && (
-            <p className="mobile-profile-name">{profile.name}</p>
-          )}
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="mobile-signout"
-          >
-            <SignOutIcon />
-            Cerrar sesión
-          </button>
-        </div>
-      </details>
+      <div className="mobile-bar lg:hidden">
+        <details
+          ref={mobileNavRef}
+          onKeyDown={handleMobileKeyDown}
+          onToggle={(event) => setDrawerOpen(event.currentTarget.open)}
+          className="mobile-navigation"
+        >
+          <summary aria-label="Abrir navegación" className="mobile-nav-summary">
+            <BrandSymbol />
+            <span className="brand-word" aria-hidden="true">Taskit</span>
+          </summary>
+          <div className="mobile-nav-drawer">
+            <NavLinks pathname={pathname} onNavigate={closeDrawer} />
+            <div className="mobile-nav-foot">
+              <NavLink place={settings} pathname={pathname} onNavigate={closeDrawer} />
+              <button type="button" onClick={onSignOut} className="nav-link mobile-signout">
+                <span className="nav-link-icon" aria-hidden="true"><SignOutIcon /></span>
+                Cerrar sesión
+              </button>
+            </div>
+          </div>
+        </details>
+        <FocusPill />
+        <AppearanceButton />
+      </div>
 
       <nav className="tab-bar lg:hidden" aria-label="Accesos rápidos">
-        {tabs.map((item) => (
-          <Link key={item.href} href={item.href} onClick={closeDrawer} aria-current={item.active && !drawerOpen ? "page" : undefined}>
-            <span aria-hidden="true">{item.icon}</span>
-            {navigationLabels[item.href] ?? item.label}
+        {tabs.map(({ label, href, icon: Icon }) => (
+          <Link key={href} href={href} onClick={closeDrawer} aria-current={isCurrent(pathname, href) && !drawerOpen ? "page" : undefined}>
+            <span aria-hidden="true"><Icon className="size-5" /></span>
+            {label}
           </Link>
         ))}
         <button
@@ -177,23 +130,25 @@ export function AppNavigation({
   );
 }
 
-function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   return (
     <nav className="nav-links" aria-label="Navegación principal">
-      {items.map((item) => (
-        <Link
-          key={item.label}
-          href={item.href}
-          onClick={onNavigate}
-          aria-current={item.active ? "page" : undefined}
-          className="nav-link"
-        >
-          <span className="nav-link-icon" aria-hidden="true">{item.icon}</span>
-          <span className="nav-link-label">{navigationLabels[item.href] ?? item.label}</span>
-          {item.badge && <span className="nav-link-badge">{item.badge}</span>}
-        </Link>
+      {groups.map((group) => (
+        <div key={group.label} className="nav-group">
+          <p>{group.label}</p>
+          {group.places.map((place) => <NavLink key={place.href} place={place} pathname={pathname} onNavigate={onNavigate} />)}
+        </div>
       ))}
     </nav>
+  );
+}
+
+function NavLink({ place: { label, href, icon: Icon }, pathname, onNavigate }: { place: Place; pathname: string; onNavigate?: () => void }) {
+  return (
+    <Link href={href} onClick={onNavigate} aria-current={isCurrent(pathname, href) ? "page" : undefined} className="nav-link">
+      <span className="nav-link-icon" aria-hidden="true"><Icon /></span>
+      <span className="nav-link-label">{label}</span>
+    </Link>
   );
 }
 
@@ -201,15 +156,6 @@ function SignOutIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10M14 8l4 4-4 4m4-4H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function SettingsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" strokeWidth="1.7" />
-      <path d="m19.4 13.5 1-1.5-1-1.5-1.8-.2a6.8 6.8 0 0 0-.7-1.7l.8-1.6-1.8-1-1.4 1.1a6.7 6.7 0 0 0-1.9-.5L12 4.8h-2l-.6 1.8a6.7 6.7 0 0 0-1.8.7L6 6.5 4.6 8l.8 1.7a6.8 6.8 0 0 0-.6 1.8l-1.7.7v2l1.8.6a6.7 6.7 0 0 0 .7 1.8l-.8 1.6 1.6 1.4 1.7-.8a6.8 6.8 0 0 0 1.8.6l.7 1.7h2l.6-1.8a6.8 6.8 0 0 0 1.8-.7l1.6.8 1.4-1.6-.8-1.7a6.8 6.8 0 0 0 .6-1.8l1.7-.6v-2l-1.8-.6Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
     </svg>
   );
 }
