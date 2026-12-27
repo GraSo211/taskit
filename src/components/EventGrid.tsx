@@ -28,8 +28,8 @@ function Day({ event, day: { dateKey, status, outcome }, onOutcome }: { event: E
       ? <button type="button" className="ev-stamp" aria-pressed={done} aria-label={`${name}: ${statusText[status]}. ${done ? "Quitar el sello" : "Marcar como cumplido"}`}
         onClick={() => onOutcome(event.id, dateKey, outcome === "COMPLETED" ? null : "COMPLETED")}>{stamp}</button>
       : <span className="ev-stamp" role="img" aria-label={`${name}: ${statusText[status]}`}>{stamp}</span>}
-    {/* A day that lapsed unmarked has no mark to undo; its stamp can still be given. */}
-    {editable && (!failed || outcome === "FAILED") && <button type="button" className="ev-miss" aria-pressed={failed} aria-label={failed ? `Quitar el fallo del ${name}` : `Marcar que no salió el ${name}`}
+    {/* A past manual day counts as missed with or without a mark, so there is nothing to undo there: only its stamp can change it. */}
+    {editable && (!failed || automatic || isToday) && <button type="button" className="ev-miss" aria-pressed={failed} aria-label={failed ? `Quitar el fallo del ${name}` : `Marcar que no salió el ${name}`}
       onClick={() => onOutcome(event.id, dateKey, failed ? null : "FAILED")}>{failed ? <><IconCheck className="size-3" />Deshacer</> : "No salió"}</button>}
   </li>;
 }
