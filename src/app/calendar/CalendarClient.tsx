@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useOptimistic, useRef, useState, useTransition, type DragEvent, type FormEvent } from "react";
 import { createQuickTask, setQuickTaskCompletion, updateQuickTask } from "@/app/actions/quick-tasks";
 import { setDailyCompletionCount } from "@/app/actions/tasks";
+import { useDayGrid } from "@/components/day-grid";
 import { DashboardShell } from "@/components/DashboardShell";
 import { IconArrow, IconCheck } from "@/components/icons";
 import { Scene } from "@/components/scene/Scene";
@@ -50,6 +51,7 @@ export function CalendarClient({ data }: { data: MonthData }) {
   const inMonth = days.filter((day) => day.dateKey.startsWith(monthKey));
   const selected = chosen?.startsWith(monthKey) ? chosen : isCurrent ? todayKey : `${monthKey}-01`;
   const activeDays = inMonth.filter((day) => day.items.some((item) => item.done)).length;
+  const grid = useDayGrid(days.map((day) => day.dateKey), selected, { right: 1, down: 7 });
   const [scene, phase] = MONTH_SCENES[Number(monthKey.slice(5)) - 1];
 
   /** The old sheet stays in sight until the new month is ready, and then comes off the wall. */
@@ -138,8 +140,8 @@ export function CalendarClient({ data }: { data: MonthData }) {
               <h1><span>{capitalize(format(`${monthKey}-01`, { month: "long" }))}</span> <small>{monthKey.slice(0, 4)}</small></h1>
             </header>
             <div className="cal-weekdays" aria-hidden="true">{WEEKDAYS.map((name) => <span key={name}><b>{name}</b><i>{name.slice(0, 1)}</i></span>)}</div>
-            <ol className="cal-days">{days.map((entry) => <DayCell key={entry.dateKey} day={entry} payments={payments.filter((payment) => payment.dateKey === entry.dateKey)}
-              todayKey={todayKey} outside={!entry.dateKey.startsWith(monthKey)} selected={entry.dateKey === selected} over={over === entry.dateKey}
+            <ol className="cal-days" aria-label="Días del mes. Usa las flechas para recorrerlos." onKeyDown={grid.onKeyDown}>{days.map((entry) => <DayCell key={entry.dateKey} day={entry} payments={payments.filter((payment) => payment.dateKey === entry.dateKey)}
+              todayKey={todayKey} outside={!entry.dateKey.startsWith(monthKey)} selected={entry.dateKey === selected} tabIndex={grid.tabIndex(entry.dateKey)} over={over === entry.dateKey}
               onSelect={() => entry.dateKey.startsWith(monthKey) ? setChosen(entry.dateKey) : turnTo(entry.dateKey.slice(0, 7))}
               onDrag={setDragging} onOver={(value) => { if (dragging && (!value || entry.dateKey >= todayKey)) setOver(value ? entry.dateKey : null); }} canDrop={dragging !== null && entry.dateKey >= todayKey}
               onDrop={(event) => drop(event, entry.dateKey)} />)}</ol>
@@ -153,8 +155,8 @@ export function CalendarClient({ data }: { data: MonthData }) {
   </DashboardShell>;
 }
 
-function DayCell({ day, payments, todayKey, outside, selected, over, canDrop, onSelect, onDrag, onOver, onDrop }: {
-  day: WeekDay; payments: Payment[]; todayKey: string; outside: boolean; selected: boolean; over: boolean; canDrop: boolean;
+function DayCell({ day, payments, todayKey, outside, selected, tabIndex, over, canDrop, onSelect, onDrag, onOver, onDrop }: {
+  day: WeekDay; payments: Payment[]; todayKey: string; outside: boolean; selected: boolean; tabIndex: number; over: boolean; canDrop: boolean;
   onSelect: () => void; onDrag: (key: string | null) => void; onOver: (over: boolean) => void; onDrop: (event: DragEvent<HTMLElement>) => void;
 }) {
   const routines = day.items.filter((item) => item.kind === "ROUTINE");
@@ -172,7 +174,7 @@ function DayCell({ day, payments, todayKey, outside, selected, over, canDrop, on
   return <li className="cal-day" data-outside={outside} data-past={day.dateKey < todayKey} data-over={over}
     onDragOver={(event) => { if (canDrop) { event.preventDefault(); onOver(true); } }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onOver(false); }} onDrop={onDrop}>
-    <button type="button" className="cal-open" aria-label={label} aria-pressed={selected} onClick={onSelect} />
+    <button type="button" className="cal-open" data-day={day.dateKey} tabIndex={tabIndex} aria-label={label} aria-pressed={selected} onClick={onSelect} />
     <span className="cal-number">{Number(day.dateKey.slice(8))}
       {isToday && <svg viewBox="0 0 60 48" aria-hidden="true"><path d="M44 8C32 1 10 4 5 19s8 26 27 25 27-14 24-25S36 1 20 6" /></svg>}</span>
     {routines.length > 0 && day.dateKey <= todayKey && <span className="cal-dots" aria-hidden="true">{routines.slice(0, 6).map((item) => <i key={item.key} data-done={item.done} />)}</span>}

@@ -1,4 +1,4 @@
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { formatClock, minutesAtAngle } from "@/lib/focus-timer";
 import { FOCUS_MAX_MINUTES } from "@/lib/personal-types";
 
@@ -20,7 +20,7 @@ export function Dial({ minutes, secondsLeft, onChange }: { minutes: number; seco
   const running = secondsLeft !== null;
   const shown = running ? secondsLeft / 60 : minutes;
 
-  function pointTo(event: PointerEvent<SVGSVGElement>) {
+  function pointTo(event: MouseEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - box.left - box.width / 2;
     const y = event.clientY - box.top - box.height / 2;
@@ -35,7 +35,13 @@ export function Dial({ minutes, secondsLeft, onChange }: { minutes: number; seco
   const control = running ? { role: "timer", "aria-label": "Tiempo restante" } : {
     role: "slider", tabIndex: 0, "aria-label": "Minutos de enfoque", "aria-valuemin": 1, "aria-valuemax": FOCUS_MAX_MINUTES, "aria-valuenow": minutes,
     "aria-valuetext": `${minutes} minutos`, onKeyDown,
-    onPointerDown: (event: PointerEvent<SVGSVGElement>) => { event.currentTarget.setPointerCapture(event.pointerId); pointTo(event); },
+    // A finger drags the grip only: anywhere else it may want to scroll the page, and a tap still sets the minutes.
+    onClick: (event: MouseEvent<SVGSVGElement>) => pointTo(event),
+    onPointerDown: (event: PointerEvent<SVGSVGElement>) => {
+      if (event.pointerType === "touch" && !(event.target as Element).matches(".dial-hit")) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      pointTo(event);
+    },
     onPointerMove: (event: PointerEvent<SVGSVGElement>) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) pointTo(event); },
   };
 
@@ -58,5 +64,6 @@ export function Dial({ minutes, secondsLeft, onChange }: { minutes: number; seco
     <circle className="dial-knob-ring" cx="200" cy="200" r="63" />
     <text className="dial-time" x="200" y={running ? 202 : 194}>{running ? formatClock(secondsLeft * 1000) : minutes}</text>
     {!running && <text className="dial-unit" x="200" y="228">min</text>}
+    {!running && <circle className="dial-hit" cx="200" cy="82" r="46" transform={`rotate(${shown * 6} 200 200)`} />}
   </svg>;
 }

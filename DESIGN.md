@@ -57,6 +57,7 @@ Escala de 4 px. Radios: `--radius-sm` para controles, `--radius-md` para tarjeta
 
 - Un `<main>` y un `<h1>` por vista; `aria-current="page"` en la navegación.
 - Los paisajes y los adornos son `aria-hidden`, y lo que cuentan está escrito al lado.
+- Una cuadrícula de días es una sola parada de tabulación y se recorre con las flechas (`src/components/day-grid.ts`).
 - Lo que se arrastra también se puede hacer con un control: «Mover» en el calendario y en la semana, las flechas en la perilla.
 - Áreas táctiles de 44 px en las acciones y 24 px como mínimo en lo secundario. Sin desborde desde 320 px.
 

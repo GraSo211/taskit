@@ -16,7 +16,7 @@
 .pg-categories b { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pg-categories li[data-paid="true"] span, .pg-categories li[data-paid="true"] b { text-decoration: line-through; }
 
-.pg-lists { display: grid; min-width: 0; gap: 1.8rem; }
+.pg-lists { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
 .pg-title { margin: 0 0 .7rem; color: var(--text-primary); font-family: var(--font-display); font-size: 20px; font-weight: 600; }
 .pg-list { margin: 0; border-radius: var(--radius-lg); background: var(--surface); padding: .3rem clamp(.8rem, 2vw, 1.2rem); box-shadow: var(--shadow-card); list-style: none; }
 .pg-list li { display: flex; min-width: 0; align-items: center; gap: .9rem; padding: .85rem 0; }
@@ -38,3 +38,5 @@
   .vw-payments > :not(.pg-receipt, .pg-lists) { grid-column: 1 / -1; }
 }
 @media (max-width: 480px) { .pg-list li { gap: .6rem; } .pg-list .ui-menu summary { width: 2.2rem; } }
+/* On the narrowest phones the amount goes under the name instead of squeezing it. */
+@media (max-width: 370px) { .pg-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: .2rem; } .pg-list strong { grid-row: 2; grid-column: 2; } .pg-check, .pg-list .ui-menu { grid-row: 1 / 3; } }

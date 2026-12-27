@@ -239,6 +239,13 @@ select:focus-visible, summary:focus-visible, [tabindex="-1"]:focus-visible {
   .mobile-navigation .mobile-nav-drawer { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
+/* A phone on its side has little height: the top bar scrolls away, unless its menu is open, and the tabs get thinner. */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .mobile-bar:not(:has([open])) { position: relative; }
+  .tab-bar { padding-top: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .tab-bar a, .tab-bar button { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; font-size: 13px; }
+}
+
 .ui-card { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
 .ui-card-flat { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .ui-card, .chart-panel { transition: box-shadow 200ms ease-out, border-color 200ms ease-out; }
@@ -300,10 +307,10 @@ select:focus-visible, summary:focus-visible, [tabindex="-1"]:focus-visible {
 @media (max-width: 1023px) {
   .dashboard-content { padding: 1.5rem 1rem 2rem; }
   .dashboard-page-header { margin-bottom: 1.75rem; }
-  .dashboard-heading { align-items: flex-start; flex-direction: column; gap: 1rem; }
-  .dashboard-create { width: 100%; }
 }
 @media (max-width: 640px) {
+  .dashboard-heading { align-items: flex-start; flex-direction: column; gap: 1rem; }
+  .dashboard-create { width: 100%; }
   .dashboard-content { padding: 1.25rem 1rem 2rem; }
   .dashboard-title { font-size: clamp(2rem, 9vw, 2.5rem); }
   .dashboard-description { font-size: 14px; }

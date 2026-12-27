@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { useDayGrid } from "./day-grid";
 
 type DailyPoint = { dateKey: string; completed: boolean; scheduled: boolean; count: number };
 export type DailyGridCell = { dateKey: string; point?: DailyPoint; column: number; row: number };
@@ -41,13 +42,15 @@ const stateOf = ({ point }: DailyGridCell) => !point ? "none" : point.completed 
 export function CompletionChart({ history, title, targetCount = 1, todayKey, onCount }: {
   history?: TaskHistory; title: string; targetCount?: number; todayKey: string; onCount: (dateKey: string, count: number) => void;
 }) {
+  const grid = buildDailyCalendarGrid(history?.daily?.points ?? []);
+  const editable = (cell: DailyGridCell) => cell.point !== undefined && cell.dateKey <= todayKey;
+  const { onKeyDown, tabIndex } = useDayGrid(grid.filter(editable).map((cell) => cell.dateKey), todayKey, { right: 7, down: 1 });
   if (!history?.daily) return null;
-  const grid = buildDailyCalendarGrid(history.daily.points);
   // A new routine has no use for the weeks before it existed.
   const first = grid.find((cell) => cell.point)?.column ?? 0;
   const cells = grid.filter((cell) => cell.column >= first);
   const columns = cells.filter((cell) => cell.row === 0);
-  return <div className="hg" style={{ "--weeks": columns.length } as CSSProperties} role="group" aria-label={`Últimas doce semanas de ${title}`}>
+  return <div className="hg" style={{ "--weeks": columns.length } as CSSProperties} role="group" aria-label={`Últimas doce semanas de ${title}. Usa las flechas para recorrerlas.`} onKeyDown={onKeyDown}>
     <span aria-hidden="true" />
     {columns.map((cell, index) => {
       const month = cell?.dateKey.slice(0, 7);
@@ -61,9 +64,9 @@ export function CompletionChart({ history, title, targetCount = 1, todayKey, onC
         const count = cell.point?.count ?? 0;
         const text = `${format(cell.dateKey, { weekday: "long", day: "numeric", month: "long" })}: ${describe(cell, targetCount)}`;
         const props = { className: "hg-cell", "data-state": stateOf(cell), "data-today": cell.dateKey === todayKey };
-        return cell.point && cell.dateKey <= todayKey
-          ? <button key={cell.dateKey} type="button" {...props} title={text} aria-label={text} aria-pressed={cell.point.completed}
-            onClick={() => onCount(cell.dateKey, nextDailyCount(count, targetCount))}>{count > 0 && !cell.point.completed ? count : ""}</button>
+        return editable(cell)
+          ? <button key={cell.dateKey} type="button" {...props} data-day={cell.dateKey} tabIndex={tabIndex(cell.dateKey)} title={text} aria-label={text} aria-pressed={cell.point?.completed}
+            onClick={() => onCount(cell.dateKey, nextDailyCount(count, targetCount))}>{count > 0 && !cell.point?.completed ? count : ""}</button>
           : <span key={cell.dateKey} {...props} aria-hidden="true" />;
       }),
     ])}

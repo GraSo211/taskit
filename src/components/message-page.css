@@ -1,0 +1,7 @@
+.mp { display: grid; flex: 1; min-height: 100svh; place-items: center; background: var(--canvas); padding: 1.25rem; }
+.mp-card { width: min(100%, 34rem); overflow: hidden; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+.mp-scene { height: clamp(9rem, 30svh, 15rem); }
+.mp-text { padding: clamp(1.4rem, 5vw, 2.2rem); }
+.mp-text h1 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.mp-text p { margin: .7rem 0 1.5rem; color: var(--text-secondary); font-size: 16px; line-height: 1.55; }
+.mp-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
