@@ -45,7 +45,7 @@ export function TodayView({ data, extras, switcher, onCount, onAdd, onCapture, o
   const clock = useSyncExternalStore(watchMinute, () => deviceClock().time, () => null);
   const [moved, setMoved] = useState<QuickTask | null>(null);
   const { day, week, undated } = useMemo(() => buildToday(data), [data]);
-  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clockSnapshots[0]?.dateKey;
+  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clock?.dateKey;
   // Only what was already done on arrival is tucked away. Anything ticked now stays
   // put, so the list never moves under the finger and a mistake is one tap to undo.
   // Keys carry the day because the page may stay open past midnight.

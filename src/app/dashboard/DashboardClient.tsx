@@ -43,7 +43,7 @@ export default function DashboardClient({ data: serverData, view, week, extras }
   const tempId = useRef(0);
   const daily = data.tasks.filter((task) => task.frequency === "DAILY");
   const weekly = data.tasks.filter((task) => task.frequency === "WEEKLY");
-  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clockSnapshots[0]?.dateKey;
+  const todayKey = data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? data.clock?.dateKey;
 
   const selectedDateKey = data.tasks[0]?.selectedDateKey ?? data.quickTasks[0]?.dateKey ?? todayKey ?? localDateKey(new Date(), "UTC");
   // Coming back to an open tab may mean a new day, or changes made from Telegram or Claude.
@@ -148,7 +148,7 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
   const [filter, setFilter] = useState("");
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [overStatus, setOverStatus] = useState<BoardStatus | null>(null);
-  const todayKey = data.clockSnapshots[0]?.dateKey ?? data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? new Date().toISOString().slice(0, 10);
+  const todayKey = data.clock?.dateKey ?? data.tasks[0]?.todayKey ?? data.quickTasks[0]?.todayKey ?? new Date().toISOString().slice(0, 10);
   const routinesToday = data.tasks.filter((task) => task.frequency === "DAILY" && (task.scheduledOnSelectedDate || task.completedCountOnSelectedDate > 0));
   const items: BoardItem[] = [
     ...routinesToday.map((task): BoardItem => {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   findTasks: vi.fn(),
+  findOldestTask: vi.fn(),
   findCompletions: vi.fn(),
   findWeeklyProgress: vi.fn(),
   findPayments: vi.fn(),
@@ -13,7 +14,7 @@ vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    task: { findMany: mocks.findTasks },
+    task: { findMany: mocks.findTasks, findFirst: mocks.findOldestTask },
     taskCompletion: { findMany: mocks.findCompletions },
     weeklyTaskProgress: { findMany: mocks.findWeeklyProgress },
     payment: { findMany: mocks.findPayments },
@@ -69,6 +70,7 @@ describe("getDashboardData history", () => {
       { taskId: "weekly-1", weekStart: new Date("2026-08-17T00:00:00.000Z"), achievedCount: 2 },
     ]);
     mocks.findPayments.mockResolvedValue([]);
+    mocks.findOldestTask.mockResolvedValue(null);
     mocks.findUser.mockResolvedValue({ quickTaskCarryOver: false });
   });
 
@@ -330,6 +332,7 @@ describe("getDashboardData quick tasks", () => {
     mocks.findCompletions.mockResolvedValue([]);
     mocks.findWeeklyProgress.mockResolvedValue([]);
     mocks.findPayments.mockResolvedValue([]);
+    mocks.findOldestTask.mockResolvedValue(null);
     mocks.findUser.mockResolvedValue({ quickTaskCarryOver: false });
   });
 

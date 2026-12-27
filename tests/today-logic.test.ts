@@ -37,7 +37,7 @@ const event = (overrides: Partial<DashboardEvent> = {}): DashboardEvent => ({
   ...overrides,
 });
 const data = (overrides: Partial<DashboardData> = {}): DashboardData => ({
-  user: { name: "Test", email: "test@example.com" }, clockSnapshots: [],
+  user: { name: "Test", email: "test@example.com" }, clock: null,
   progress: { daily: progress(0, 1), weekly: progress(0, 1) },
   tasks: [], projects: [], events: [], quickTasks: [], undatedTasks: [], quickTaskCarryOver: false,
   payments: { monthKey: "2026-12", pendingCount: 0, pendingTotal: 0, totalCount: 0 },

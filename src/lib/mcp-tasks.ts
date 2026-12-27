@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { selectQuickTasks } from "@/lib/dal";
+import { currentTasksFilter, selectQuickTasks } from "@/lib/dal";
 import { quickTaskRecord } from "@/lib/quick-task-record";
 import { isTaskScheduledOnDate } from "@/lib/task-logic";
 import { createQuickTaskSchema } from "@/lib/task-validation";
@@ -27,6 +27,7 @@ export async function listTodayTasks(userId: string, now = new Date()): Promise<
       isActive: true,
       deletedAt: null,
       OR: [{ type: "ROUTINE", frequency: "DAILY" }, { type: "ONE_OFF" }],
+      AND: currentTasksFilter(now),
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });

@@ -81,7 +81,7 @@ export type DashboardEvent = {
 
 export type DashboardData = {
   user: { name: string; email: string };
-  clockSnapshots: Array<{ timezone: string; dateKey: string }>;
+  clock: { timezone: string; dateKey: string } | null;
   progress: { daily: Progress; weekly: Progress };
   tasks: DashboardTask[];
   projects: DashboardProject[];
