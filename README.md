@@ -80,7 +80,7 @@ npx web-push generate-vapid-keys   # NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVAT
 openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
 ```
 
-- **Push**: el usuario activa el permiso desde *Ajustes → Notificaciones*. El service worker está en `public/sw.js`. En iPhone y iPad hay que añadir antes la web a la pantalla de inicio (iOS 16.4 o posterior).
+- **Push**: el usuario activa el permiso desde *Ajustes → Notificaciones*. El service worker está en `public/sw.js`. También guarda `/sin-conexion`, la página que se ve al abrir la app sin internet; si la cambias, sube el número de `OFFLINE_CACHE`. En iPhone y iPad hay que añadir antes la web a la pantalla de inicio (iOS 16.4 o posterior).
 - **Telegram**: crea el bot con BotFather, define `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME`, y registra el webhook:
 
   ```bash
