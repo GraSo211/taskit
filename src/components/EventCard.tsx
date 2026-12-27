@@ -12,7 +12,7 @@ export function EventCard({ event, onEdit, onDelete, onOutcome }: { event: Event
   return <article className="ev" data-find={event.id} data-complete={isComplete}>
     <header>
       <div>
-        <h3>{event.title}</h3>
+        <h2>{event.title}</h2>
         {event.description && <p>{event.description}</p>}
         <p>{[event.mode === "AUTOMATIC" && "Los días se cumplen solos", event.failurePolicy === "STOP" ? "Termina si un día no sale" : "Sigue aunque un día no salga"].filter(Boolean).join(". ")}.</p>
       </div>

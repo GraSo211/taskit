@@ -92,7 +92,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
           />
         </label>
         <label htmlFor="quick-task-new-time" className="kb-form-label text-xs font-medium text-[color:var(--text-secondary)]">
-          Hora <span className="text-[color:var(--text-muted)]">(opcional)</span>
+          Hora <span className="text-[color:var(--text-secondary)]">(opcional)</span>
           <input
             id="quick-task-new-time"
             type="time"
@@ -200,11 +200,11 @@ export function QuickTaskEditForm({ task, onClose }: { task: QuickTask; onClose:
         <input ref={titleInputRef} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy} maxLength={120} required className="ui-field mt-1 w-full min-w-0" />
       </label>
       <label className="text-xs font-medium text-[color:var(--text-secondary)]">
-        Hora <span className="text-[color:var(--text-muted)]">(opcional)</span>
+        Hora <span className="text-[color:var(--text-secondary)]">(opcional)</span>
         <input type="time" value={time} onChange={(event) => setTime(event.target.value)} disabled={busy} className="ui-field mt-1 w-full min-w-0" />
       </label>
       <label className="text-xs font-medium text-[color:var(--text-secondary)]">
-        Día <span className="text-[color:var(--text-muted)]">{time ? "(necesario si tiene hora)" : "(vacío = sin fecha)"}</span>
+        Día <span className="text-[color:var(--text-secondary)]">{time ? "(necesario si tiene hora)" : "(vacío = sin fecha)"}</span>
         <input type="date" value={date} min={date === task.startDate ? undefined : task.todayKey} onChange={(event) => setDate(event.target.value)} disabled={busy} required={Boolean(time)} className="ui-field mt-1 w-full min-w-0" />
       </label>
       {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}

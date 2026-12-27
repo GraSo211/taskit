@@ -1,7 +1,7 @@
 /* An event is a loyalty card: each day kept gets its star. */
 .ev { min-width: 0; border-radius: var(--radius-lg); background: var(--paper); padding: clamp(1.1rem, 2.6vw, 1.7rem); box-shadow: var(--shadow-card); }
 .ev header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.ev h3 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; overflow-wrap: anywhere; }
+.ev h2 { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; overflow-wrap: anywhere; }
 .ev p { margin: .3rem 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
 .ev .ev-count { flex: none; margin: 0; font-size: 15px; }
 .ev-count strong { color: var(--accent-soft); font-family: var(--font-display); font-size: 34px; line-height: 1; }
