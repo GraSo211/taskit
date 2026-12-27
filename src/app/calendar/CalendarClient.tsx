@@ -222,8 +222,7 @@ function DayPanel({ day, todayKey, payments, message, onTick, onMove, onAdd }: {
         <span className="cal-item"><span>{item.title}</span>
           <small>{[item.time, item.kind === "EVENT" && "Evento", item.kind === "ROUTINE" && (item.target > 1 ? `Rutina, ${item.count} de ${item.target}` : "Rutina")].filter(Boolean).join(", ")}</small></span>
         {item.kind === "EVENT" && <Link href="/events">Ver</Link>}
-        {item.canMove && <label className="cal-move">Mover<input type="date" min={todayKey} value={day.dateKey} aria-label={`Mover ${item.title} a otro día`}
-          onChange={(event) => { if (event.target.value) onMove(item, event.target.value); }} /></label>}
+        {item.canMove && <MoveTo label={`Mover ${item.title} a otro día`} dateKey={day.dateKey} todayKey={todayKey} onMove={(dateKey) => onMove(item, dateKey)} />}
       </li>)}
       {payments.map((payment) => <li key={payment.id} data-done={payment.paid} data-kind="PAYMENT"><i className="cal-mark" aria-hidden="true" />
         <span className="cal-item"><span>{payment.title}</span><small>{payment.paid ? "Pagado" : "Vence este día"}, {money(payment.amount)}</small></span><Link href="/pagos">Ver</Link></li>)}
@@ -234,4 +233,19 @@ function DayPanel({ day, todayKey, payments, message, onTick, onMove, onAdd }: {
         <button type="submit" className="ui-button" disabled={!title.trim()}>Añadir</button></div>
     </form>}
   </aside>;
+}
+
+/** A day picked from the calendar moves the task at once. A typed one waits for Enter or for leaving the field: after the first digit it is already a date. */
+function MoveTo({ label, dateKey, todayKey, onMove }: { label: string; dateKey: string; todayKey: string; onMove: (dateKey: string) => void }) {
+  const typing = useRef(false);
+  function commit(field: HTMLInputElement) {
+    typing.current = false;
+    if (field.validity.valid && field.value) onMove(field.value);
+    else field.value = dateKey;
+  }
+  return <label className="cal-move">Mover<input type="date" min={todayKey} defaultValue={dateKey} aria-label={label}
+    onKeyDown={(event) => { if (event.key === "Enter") commit(event.currentTarget); else if (event.key !== "Tab") typing.current = true; }}
+    onPointerDown={() => { typing.current = false; }}
+    onChange={(event) => { if (!typing.current) commit(event.currentTarget); }}
+    onBlur={(event) => { if (typing.current) commit(event.currentTarget); }} /></label>;
 }
