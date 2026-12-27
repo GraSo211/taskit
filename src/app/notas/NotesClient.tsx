@@ -34,10 +34,13 @@ export function NotesClient({ userName, notes: serverNotes }: { userName: string
   const [notes, patchNotes] = useOptimistic(serverNotes, applyPatch);
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<string | null>(null);
+  /** An edit that could not be saved, so its text is still there to try again. */
+  const [unsaved, setUnsaved] = useState<(Draft & { id: string }) | null>(null);
   const [alert, setAlert] = useState("");
   const [removed, setRemoved] = useState<Draft | null>(null);
   const [status, setStatus] = useState("");
   const tempId = useRef(0);
+  const editorRef = useRef<HTMLDivElement>(null);
 
   function mutate(patch: Patch, action: () => Promise<unknown>, failure: string): Promise<boolean> {
     setAlert(""); setStatus(""); setRemoved(null);
@@ -53,6 +56,19 @@ export function NotesClient({ userName, notes: serverNotes }: { userName: string
   }
   const change = (note: BoardNote, values: Partial<Draft>) =>
     mutate({ kind: "change", id: note.id, change: values }, () => updateNote({ noteId: note.id, ...values }), "No pudimos cambiar la nota. Inténtalo de nuevo.");
+  async function saveEdit(note: BoardNote, draft: Draft) {
+    setEditing(null); setUnsaved(null);
+    if (draft.text === note.text && draft.color === note.color) return true;
+    const saved = await change(note, draft);
+    if (!saved) { setUnsaved({ ...draft, id: note.id }); setEditing(note.id); }
+    return saved;
+  }
+  /** Going from one note to another keeps what was written in the first. */
+  function edit(note: BoardNote) {
+    editorRef.current?.querySelector("form")?.requestSubmit();
+    setEditing(note.id);
+  }
+  function closeEditor() { setEditing(null); setUnsaved(null); }
   async function remove(note: BoardNote) {
     setEditing(null);
     if (await mutate({ kind: "remove", id: note.id }, () => deleteNote({ noteId: note.id }), "No pudimos quitar la nota. Inténtalo de nuevo.")) setRemoved(note);
@@ -87,10 +103,10 @@ export function NotesClient({ userName, notes: serverNotes }: { userName: string
     <div className="nt-board">
       <div className="nt-grid">
         <div className="nt-slot"><NoteForm onSave={add} /></div>
-        {ordered.map((note) => <div key={note.id} className="nt-slot">{editing === note.id
-          ? <NoteForm note={note} onClose={() => setEditing(null)} onDelete={() => void remove(note)} onConvert={(text) => void convert(note, text)}
-            onSave={async (draft) => { setEditing(null); return change(note, draft); }} />
-          : <NoteCard note={note} onEdit={() => setEditing(note.id)} onPin={() => void change(note, { pinned: !note.pinned })}
+        {ordered.map((note) => <div key={note.id} className="nt-slot" ref={editing === note.id ? editorRef : undefined}>{editing === note.id
+          ? <NoteForm note={unsaved?.id === note.id ? { ...note, ...unsaved } : note} onClose={closeEditor} onDelete={() => void remove(note)} onConvert={(text) => void convert(note, text)}
+            onSave={(draft) => saveEdit(note, draft)} />
+          : <NoteCard note={note} onEdit={() => edit(note)} onPin={() => void change(note, { pinned: !note.pinned })}
             onToggle={(line) => void change(note, { text: toggleNoteLine(note.text, line) })} />}</div>)}
       </div>
       {ordered.length === 0 && filter !== "all" && <p className="nt-none">{filter === "pinned" ? "Todavía no fijaste ninguna nota." : "Empieza una línea con un guion y se vuelve una lista."}</p>}
