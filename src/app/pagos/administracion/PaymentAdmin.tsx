@@ -187,8 +187,7 @@ function PaymentEditor({ data, payment, busy, error, onError, onClose, onSaved }
 
   return <div className="vw-dialog-backdrop" data-lenis-prevent>
     <div ref={dialogRef} onKeyDown={onKeyDown} role="dialog" aria-modal="true" aria-labelledby="payment-editor-title" className="vw-dialog vw-form-card">
-      <p className="ui-label vw-eyebrow">{payment ? "Editar pago" : "Nuevo pago"}</p>
-      <h2 id="payment-editor-title" className="display-type mt-2 text-2xl sm:text-3xl">{payment ? "Ajusta sus detalles" : "Añade un pago"}</h2>
+      <h2 id="payment-editor-title" className="display-type mt-2 text-2xl sm:text-3xl">{payment ? "Editar pago" : "Nuevo pago"}</h2>
       <form onSubmit={(event) => void submit(event)} className="mt-6 grid gap-4 sm:grid-cols-2">
         <label className="ui-label sm:col-span-2">Título<input ref={titleRef} autoFocus name="title" required maxLength={120} defaultValue={payment?.title ?? ""} className={inputClass} /></label>
         <div>

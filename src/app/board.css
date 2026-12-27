@@ -100,27 +100,17 @@
 /* Compact list styling for the existing daily and weekly workflows. */
 .dashboard-layout h2.display-type { margin-block: 0; font-size: 1.45rem; line-height: 1.3; }
 .dashboard-layout .task-editor h2.display-type { font-size: 1.8rem; }
-.dashboard-layout .task-card { border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); }
-.dashboard-layout .task-card .text-base, .dashboard-layout .task-card .sm\:text-lg { font-size: 14px; line-height: 1.45; }
-.dashboard-layout .task-card .text-2xl { font-size: 16px; }
-.dashboard-layout .completion-chart { margin: .25rem 0 .75rem 3.1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas-raised); padding: .9rem 1rem; }
-.dashboard-layout .completion-chart-heading { align-items: center; }
 .dashboard-layout .chart-title { margin: .15rem 0; font-size: 13px; font-weight: 600; }
-.dashboard-layout .chart-range, .dashboard-layout .chart-caption { font-size: 11px; }
-.dashboard-layout .daily-grid-layout { min-width: 300px; max-width: 380px; }
-.dashboard-layout .kb-section-title { margin: 0; font-size: 1.45rem; line-height: 1.3; }
-.kb-quick-section { padding: 1rem; }
-.kb-quick-header { margin-bottom: 1rem; }
-.kb-quick-header > p:last-child { max-width: 40rem; }
-.kb-quick-section > form { border: 1px solid var(--line); border-radius: 14px; background: var(--canvas-raised); padding: 1rem; }
-.kb-quick-section .ui-field { margin-top: .4rem; font-size: 13px; }
+.dashboard-layout .chart-caption { font-size: 11px; }
+.dashboard-layout .kb-section-title { margin: 0; color: var(--text-primary); font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.3; }
+.kb-quick-section { padding: clamp(1rem, 2.4vw, 1.5rem); }
+.kb-quick-section > form { border: 0; border-radius: var(--radius-md); background: var(--surface-raised); padding: 1rem; }
 .kb-form-label { display: block; }
-.kb-quick-row { padding: .65rem .8rem; }
-.kb-quick-row:hover { border-color: var(--line-strong); }
+.dashboard-layout .kb-quick-row { border: 0; border-radius: 0; background: none; padding: .6rem 0; box-shadow: none; }
+.dashboard-layout .kb-quick-row + .kb-quick-row { border-top: 1px solid var(--line); }
+.dashboard-layout .kb-quick-row:hover { transform: none; }
 .kb-quick-row > div { align-items: center; }
-.kb-quick-row .text-base { font-size: 14px; }
-.kb-quick-row .ui-button, .kb-quick-row .ui-button-ghost { min-height: 44px; }
-.kb-quick-section .kb-empty { min-height: 80px; }
+.kb-carry-setting { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 1rem 0 0; box-shadow: none; }
 
 @media (min-width: 640px) {
   .kb-widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
@@ -136,7 +126,6 @@
   .kb-board-toolbar { align-items: stretch; flex-direction: column; }
   .kb-filter-label { width: 100%; }
   .kb-column { min-height: 15rem; }
-  .dashboard-layout .completion-chart { margin-left: 0; }
   .kb-quick-section { padding: .75rem; }
   .kb-quick-section > form { grid-template-columns: minmax(0, 1fr); }
 }

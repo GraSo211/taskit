@@ -70,14 +70,10 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
   }
 
   return (
-    <section aria-labelledby="quick-tasks-heading" className="kb-quick-section ui-card-flat mb-8">
-      <header className="kb-quick-header mb-6">
-        <p className="ui-label">Sin rutina</p>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 id="quick-tasks-heading" className="display-type kb-section-title text-[color:var(--text-primary)]">Del momento</h2>
-          <span aria-live="polite" className="text-sm tabular-nums text-[color:var(--text-muted)]">{completedCount} de {tasks.length}</span>
-        </div>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-[color:var(--text-secondary)]">Lo que surge y no forma parte de tu rutina. Tareas para {selectedDateLabel}.</p>
+    <section aria-labelledby="quick-tasks-heading" className="kb-quick-section ui-card-flat mt-8">
+      <header className="kb-quick-header mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 id="quick-tasks-heading" className="kb-section-title">Tareas {selectedDateKey === todayKey ? "de hoy" : `d${selectedDateLabel}`}</h2>
+        {tasks.length > 0 && <span aria-live="polite" className="text-sm tabular-nums text-[color:var(--text-secondary)]">{completedCount} de {tasks.length}</span>}
       </header>
 
       {error && <p role="alert" className="mb-4 rounded-[var(--radius-sm)] border border-[color:var(--danger)]/40 bg-[color:var(--surface)] px-4 py-3 text-sm text-[color:var(--danger)]">{error}</p>}
@@ -124,15 +120,15 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
       </form>
       {addedConfirmation && <p role="status" aria-live="polite" className="mt-3 text-sm text-[color:var(--secondary)]">{addedConfirmation}</p>}
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-3">
         {tasks.length ? tasks.map((task) => <QuickTaskRow key={task.id} task={task} dateKey={selectedDateKey} todayKey={todayKey} onToggle={onToggle} />) : (
           <p className="kb-empty rounded-[var(--radius-md)] px-5 py-5 text-sm leading-6 text-[color:var(--text-secondary)]">
-            Todavía no hay tareas del momento. Añade aquí un primer paso para tenerlo a mano junto a tus rutinas.
+            No hay tareas sueltas para este día.
           </p>
         )}
       </div>
 
-      <div className="kb-carry-setting ui-card-flat mt-5 flex flex-wrap items-start gap-3 p-4">
+      <div className="kb-carry-setting ui-card-flat mt-5 flex flex-wrap items-start gap-3">
         <button
           type="button"
           role="switch"

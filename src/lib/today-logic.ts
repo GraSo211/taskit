@@ -238,6 +238,12 @@ export function routineStreak(task: DashboardTask): number {
   return countStreak(points.map((point) => ({ dateKey: point.dateKey, done: point.completed, due: point.scheduled })), task.todayKey);
 }
 
+/** How many of the days it was due got done, in percent. Today only counts once it is done. */
+export function completionRate(task: DashboardTask): number | null {
+  const due = (task.history?.daily?.points ?? []).filter((point) => point.completed || (point.scheduled && point.dateKey < task.todayKey));
+  return due.length ? Math.round((due.filter((point) => point.completed).length / due.length) * 100) : null;
+}
+
 /** Days in a row with at least one routine done. */
 export function dayStreak(tasks: readonly DashboardTask[]): number {
   const days = new Map<string, DayMark>();

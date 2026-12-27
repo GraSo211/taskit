@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { setPaymentMonth } from "@/app/actions/payments";
 import { DashboardShell } from "@/components/DashboardShell";
+import { MoreMenu } from "@/components/MoreMenu";
 import { IconCheck } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { PaymentMonthItem, PaymentsPageData } from "@/lib/payment-types";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import "@/app/views.css";
+import "./pagos.css";
 
 export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) {
   const router = useRouter();
@@ -81,43 +83,16 @@ export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) 
   }
 
   return (
-    <DashboardShell userName={data.user.name} onSignOut={logout} heading="Pagos" description="Una vista clara de lo que ya está resuelto y lo que queda por pagar.">
+    <DashboardShell userName={data.user.name} onSignOut={logout} heading="Pagos" description="Lo que vence este mes y lo que ya está resuelto.">
       <section className="vw-payments ui-enter" aria-labelledby="payments-title">
-        <div className="vw-section-heading">
-          <div>
-            <p className="ui-label vw-eyebrow">Tu mes, a tu ritmo</p>
-            <h2 id="payments-title">{capitalizeMonth(month.monthLabel)}</h2>
-            <p>{month.isCurrentMonth ? "Mes actual" : "Mes elegido"}{month.todayKey.startsWith(month.monthKey) && month.isCurrentMonth ? " · hoy" : ""}</p>
-          </div>
+        <header className="pg-head">
+          <h2 id="payments-title">{capitalizeMonth(month.monthLabel)}</h2>
           <MonthNavigation month={month} />
-        </div>
+        </header>
 
         {error && <p className="vw-state-message" role="alert">{error}</p>}
 
-        <section className="ui-card vw-month-summary" aria-label="Resumen del mes">
-          <div className="vw-metrics">
-            <Metric label="Total del mes" value={formatARS(month.summary.total)} />
-            <Metric label="Pagado" value={formatARS(month.summary.paidTotal)} tone="success" />
-            <Metric label="Pendiente" value={formatARS(month.summary.pendingTotal)} tone="warm" />
-            <Metric label="Pagados / total" value={`${month.summary.paidCount} / ${month.summary.totalCount}`} />
-          </div>
-          {month.summary.byCategory.length > 0 && (
-            <div className="vw-category-progress mt-5">
-              <h3 className="ui-label">Por categoría</h3>
-              <ul>
-                {month.summary.byCategory.map((category) => {
-                  const progress = category.total ? Math.min(100, (category.paid / category.total) * 100) : 0;
-                  return <li key={category.categoryId} className="min-w-0">
-                    <div className="flex justify-between gap-3 text-sm"><span className="truncate text-[color:var(--text-secondary)]">{category.name}</span><span className="shrink-0 tabular-nums text-[color:var(--text-primary)]">{formatARS(category.total)}</span></div>
-                    <div role="progressbar" aria-label={`Pagado en ${category.name}`} aria-valuemin={0} aria-valuemax={category.total} aria-valuenow={category.paid} className="mt-2 h-1.5 overflow-hidden rounded-full bg-[color:var(--canvas)]">
-                      <span style={{ width: `${progress}%` }} />
-                    </div>
-                  </li>;
-                })}
-              </ul>
-            </div>
-          )}
-        </section>
+        {month.items.length > 0 && <Summary month={month} />}
 
         {month.items.length === 0 ? (
           <div className="vw-payment-empty text-center">
@@ -126,9 +101,9 @@ export default function PaymentsChecklist({ data }: { data: PaymentsPageData }) 
             <Link href="/pagos/administracion" className="ui-button mt-5">Administrar pagos</Link>
           </div>
         ) : (
-          <div className="mt-10 space-y-10">
+          <div className="pg-lists">
             <PaymentList title="Pendientes" items={pending} busyId={busyId} onToggle={markPaid} onEdit={(item, field) => { setError(""); setEditor({ item, field }); }} onReset={resetAmount} />
-            <PaymentList title="Pagados" items={paid} busyId={busyId} onToggle={markPaid} onEdit={(item, field) => { setError(""); setEditor({ item, field }); }} onReset={resetAmount} muted />
+            <PaymentList title="Pagados" items={paid} busyId={busyId} onToggle={markPaid} onEdit={(item, field) => { setError(""); setEditor({ item, field }); }} onReset={resetAmount} />
           </div>
         )}
         <div className="border-t border-[color:var(--line)] pt-5">
@@ -146,9 +121,8 @@ function MonthEditDialog({ editor, error, busy, onClose, onSubmit }: { editor: {
   const { dialogRef, onKeyDown } = useDialogKeyboard<HTMLFormElement>(onClose, focusRef);
   return <div className="vw-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <form ref={dialogRef} onKeyDown={onKeyDown} onSubmit={onSubmit} className="vw-dialog max-w-md" role="dialog" aria-modal="true" aria-labelledby="month-edit-title" data-lenis-prevent>
-      <p className="ui-label vw-eyebrow">Este mes solamente</p>
       <h2 id="month-edit-title" className="display-type mt-2 text-2xl">{editor.field === "amount" ? "Editar monto" : "Editar nota"}</h2>
-      <p className="mt-2 break-words text-sm text-[color:var(--text-secondary)]">{editor.item.title}</p>
+      <p className="mt-2 break-words text-sm text-[color:var(--text-secondary)]">{editor.item.title}. Cambia solo este mes.</p>
       {editor.field === "amount" ? <label className="ui-label mt-6">Monto en pesos<input ref={(node) => { focusRef.current = node; }} autoFocus name="amount" type="number" min="0" step="1" required defaultValue={editor.item.amount} className="ui-field" /></label> : <label className="ui-label mt-6">Nota del mes<textarea ref={(node) => { focusRef.current = node; }} autoFocus name="note" rows={3} defaultValue={editor.item.note ?? ""} className="ui-field" /></label>}
       {error && <p className="vw-state-message mt-4" role="alert">{error}</p>}
       <div className="vw-dialog-actions">
@@ -159,55 +133,50 @@ function MonthEditDialog({ editor, error, busy, onClose, onSubmit }: { editor: {
   </div>;
 }
 
-function PaymentList({ title, items, busyId, onToggle, onEdit, onReset, muted = false }: { title: string; items: PaymentMonthItem[]; busyId: string | null; onToggle: (item: PaymentMonthItem) => void; onEdit: (item: PaymentMonthItem, field: "amount" | "note") => void; onReset: (item: PaymentMonthItem) => void; muted?: boolean }) {
+function Summary({ month }: { month: PaymentsPageData["month"] }) {
+  const { total, paidTotal, pendingTotal, paidCount, totalCount, byCategory } = month.summary;
+  const progress = total ? Math.min(100, (paidTotal / total) * 100) : 0;
+  return <section className="pg-receipt" aria-label="Resumen del mes">
+    <p>{pendingTotal === 0 ? "Todo pagado" : "Falta pagar"}</p>
+    <strong className="pg-total">{formatARS(pendingTotal || total)}</strong>
+    <div className="pg-bar" role="progressbar" aria-label="Pagado del mes" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><i style={{ width: `${progress}%` }} /></div>
+    <p>{paidCount} de {totalCount} pagos hechos. Llevas {formatARS(paidTotal)} de {formatARS(total)}.</p>
+    {byCategory.length > 1 && <ul className="pg-categories">{byCategory.map((category) => <li key={category.categoryId} data-paid={category.paid >= category.total}>
+      <span>{category.name}</span><i aria-hidden="true" /><b>{formatARS(category.total)}</b></li>)}</ul>}
+  </section>;
+}
+
+function PaymentList({ title, items, busyId, onToggle, onEdit, onReset }: { title: string; items: PaymentMonthItem[]; busyId: string | null; onToggle: (item: PaymentMonthItem) => void; onEdit: (item: PaymentMonthItem, field: "amount" | "note") => void; onReset: (item: PaymentMonthItem) => void }) {
+  if (items.length === 0) return null;
   return <section aria-label={title}>
-    <div className="mb-3 flex items-baseline justify-between gap-4"><h3 className="text-lg font-semibold text-[color:var(--text-primary)]">{title}</h3><span className="ui-chip">{items.length}</span></div>
-    {items.length ? <ul className="vw-payment-list">{items.map((item) => {
+    <h3 className="pg-title">{title}</h3>
+    <ul className="pg-list">{items.map((item) => {
       const busy = busyId === item.id;
-      return <li key={item.id}>
-        <article className={`ui-card vw-payment-item ${muted ? "opacity-80" : ""}`}>
-          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-            <button type="button" disabled={busy} aria-pressed={item.paid} aria-label={`${item.paid ? "Marcar como pendiente" : "Marcar como pagado"}: ${item.title}`} onClick={() => void onToggle(item)} className="vw-payment-checkbox mt-0.5 disabled:cursor-wait disabled:opacity-50"><IconCheck className="size-4" /></button>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-                <div className="min-w-0">
-                  <h4 className="break-words text-base font-medium leading-6 text-[color:var(--text-primary)]">{item.title}</h4>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="ui-chip">{item.categoryName}</span>
-                    {item.installmentNumber && item.installmentsTotal && <span className="text-xs text-[color:var(--text-muted)]">Cuota {item.installmentNumber} de {item.installmentsTotal}</span>}
-                  </div>
-                </div>
-                <p className="vw-payment-amount shrink-0 text-base font-semibold text-[color:var(--text-primary)]">{formatARS(item.amount)}</p>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[color:var(--text-muted)]">
-                <span>{item.dueDateKey ? `Vence el ${Number(item.dueDateKey.slice(8))}` : "Sin fecha"}</span>
-                <span className={`ui-chip ${item.paid ? "vw-payment-status-paid" : item.overdue ? "vw-payment-status-overdue" : "vw-payment-status-pending"}`}>{item.paid ? "Pagado" : item.overdue ? "Vencido" : "Pendiente"}</span>
-              </div>
-              {item.note && <p className="vw-payment-note mt-3 break-words text-sm leading-6 text-[color:var(--text-secondary)]">{item.note}</p>}
-              <div className="mt-3 flex flex-wrap gap-1">
-                <button type="button" disabled={busy} onClick={() => onEdit(item, "amount")} className="min-h-11 rounded-lg px-3 text-xs text-[color:var(--text-secondary)] underline decoration-[color:var(--line-strong)] underline-offset-4 hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)]">Editar monto del mes</button>
-                <button type="button" disabled={busy} onClick={() => onEdit(item, "note")} className="min-h-11 rounded-lg px-3 text-xs text-[color:var(--text-secondary)] underline decoration-[color:var(--line-strong)] underline-offset-4 hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)]">{item.note ? "Editar nota" : "Agregar nota"}</button>
-                <button type="button" disabled={busy} onClick={() => void onReset(item)} className="min-h-11 rounded-lg px-3 text-xs text-[color:var(--text-muted)] hover:bg-[color:var(--surface-raised)] hover:text-[color:var(--text-primary)]">Volver al monto base</button>
-              </div>
-            </div>
-          </div>
-        </article>
+      const due = item.dueDateKey ? `${item.overdue && !item.paid ? "Venció" : "Vence"} el ${Number(item.dueDateKey.slice(8))}` : "Sin fecha";
+      return <li key={item.id} data-paid={item.paid}>
+        <button type="button" className="pg-check" disabled={busy} aria-pressed={item.paid} aria-label={`${item.paid ? "Marcar como pendiente" : "Marcar como pagado"}: ${item.title}`} onClick={() => onToggle(item)}>{item.paid && <IconCheck className="size-5" />}</button>
+        <div className="pg-text">
+          <h4>{item.title}</h4>
+          <p>{!item.paid && <span data-overdue={item.overdue}>{due}. </span>}{item.categoryName}{item.installmentNumber && item.installmentsTotal ? `, cuota ${item.installmentNumber} de ${item.installmentsTotal}` : ""}</p>
+          {item.note && <p className="pg-note">{item.note}</p>}
+        </div>
+        <strong>{formatARS(item.amount)}</strong>
+        <MoreMenu label={`Cambiar ${item.title}`}>
+            <button type="button" disabled={busy} onClick={() => onEdit(item, "amount")}>Cambiar el monto de este mes</button>
+            <button type="button" disabled={busy} onClick={() => onReset(item)}>Volver al monto de siempre</button>
+            <button type="button" disabled={busy} onClick={() => onEdit(item, "note")}>{item.note ? "Editar la nota" : "Añadir una nota"}</button>
+          </MoreMenu>
       </li>;
-    })}</ul> : <p className="rounded-[var(--radius-md)] border border-dashed border-[color:var(--line)] px-5 py-6 text-sm text-[color:var(--text-muted)]">{muted ? "Todavía no hay pagos marcados como pagados." : "No quedan pagos pendientes para este mes."}</p>}
+    })}</ul>
   </section>;
 }
 
 function MonthNavigation({ month }: { month: PaymentsPageData["month"] }) {
-  return <nav aria-label="Cambiar mes" className="vw-month-nav">
-    <Link href={`/pagos?month=${month.previousMonthKey}`} aria-label="Ver mes anterior">‹</Link>
-    <span aria-live="polite" className="vw-month-label">{month.isCurrentMonth ? "Mes actual" : "Mes elegido"}</span>
-    <Link href={`/pagos?month=${month.nextMonthKey}`} aria-label="Ver mes siguiente">›</Link>
-    {!month.isCurrentMonth && <Link href="/pagos" className="ui-button vw-current-month">Este mes</Link>}
+  return <nav aria-label="Cambiar mes" className="pg-nav">
+    {!month.isCurrentMonth && <Link href="/pagos" className="ui-button-ghost">Este mes</Link>}
+    <Link href={`/pagos?month=${month.previousMonthKey}`} className="pg-arrow" aria-label="Ver mes anterior">‹</Link>
+    <Link href={`/pagos?month=${month.nextMonthKey}`} className="pg-arrow" aria-label="Ver mes siguiente">›</Link>
   </nav>;
-}
-
-function Metric({ label, value, tone = "normal" }: { label: string; value: string; tone?: "normal" | "success" | "warm" }) {
-  return <div className={`vw-metric ${tone === "success" ? "vw-metric-success" : tone === "warm" ? "vw-metric-warm" : ""}`}><p className="ui-label">{label}</p><p className="ui-kpi">{value}</p></div>;
 }
 
 function byDueDate(a: PaymentMonthItem, b: PaymentMonthItem) {

@@ -46,7 +46,6 @@ export function ProjectEditor({ project, onClose, onSave }: Props) {
       <form ref={dialogRef} onKeyDown={onKeyDown} className="vw-dialog project-editor" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="project-editor-title">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="ui-label vw-eyebrow">{project ? "Editar proyecto" : "Nuevo proyecto"}</p>
             <h2 id="project-editor-title" className="display-type mt-2 break-words text-2xl sm:text-3xl">{project ? "Ajusta el rumbo." : "Dale un comienzo."}</h2>
           </div>
           <button type="button" className="ui-button-ghost shrink-0" onClick={onClose} aria-label="Cerrar editor" disabled={busy}>Cerrar</button>

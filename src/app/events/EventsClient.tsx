@@ -6,7 +6,6 @@ import { createEvent, deleteEvent, setEventDayOutcome, updateEvent } from "@/app
 import { DashboardShell } from "@/components/DashboardShell";
 import { EventCard } from "@/components/EventCard";
 import { EventEditor } from "@/components/EventEditor";
-import { EventStatusLegend } from "@/components/EventStatusLegend";
 import type { EventDayOutcome } from "@/lib/event-logic";
 import type { EventViewModel } from "@/components/EventGrid";
 import { signOut } from "@/lib/auth-client";
@@ -48,34 +47,18 @@ export default function EventsClient({ data }: { data: EventData }) {
   async function remove() { if (!pendingDelete) return; setMessage(""); setRemoving(true); try { await deleteEvent(pendingDelete.id); setPendingDelete(null); refresh(); } catch { setMessage("No pudimos eliminar el evento. Inténtalo de nuevo."); } finally { setRemoving(false); } }
   async function mark(taskId: string, dateKey: string, outcome: EventDayOutcome | null) { try { await setEventDayOutcome({ taskId, dateKey, outcome }); refresh(); } catch { setMessage("No puedes editar fechas futuras ni días bloqueados."); } }
   const renderEvent = (event: EventViewModel, index: number, finalized = false) => <div className={finalized ? "vw-finalized-event" : "ui-enter"} style={finalized ? undefined : { "--i": index } as CSSProperties} key={event.id}><EventCard event={event} onEdit={() => setEditor(event)} onDelete={() => { setMessage(""); setPendingDelete(event); }} onOutcome={mark} /></div>;
-  return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} createLabel="Nuevo evento" heading="Eventos" description="Sigue cada recorrido día a día, con una vista clara de lo que viene.">
-    <section className="vw-events ui-enter" aria-labelledby="events-title">
+  return <DashboardShell userName={data.user.name} onCreate={() => setEditor("new")} onSignOut={logout} createLabel="Nuevo evento" heading="Eventos" description="Retos y viajes de varios días. Cada día cumplido gana su estrella.">
+    <section className="vw-events ui-enter" aria-label="Tus eventos">
       {message && !pendingDelete && <p className="vw-state-message" role="alert">{message}</p>}
-      <div className="vw-section-heading">
-        <div>
-          <p className="ui-label vw-eyebrow">Tu calendario</p>
-          <h2 id="events-title">Recorridos activos</h2>
-          <p>Cada día tiene su estado y su fecha local.</p>
-        </div>
-        <span className="ui-chip ui-chip-accent">{activeEvents.length} {activeEvents.length === 1 ? "evento" : "eventos"}</span>
-      </div>
       <div className="vw-filter" role="group" aria-label="Filtrar eventos">
-        {([ ["ALL", "Todos"], ["ACTIVE", "En curso"], ["COMPLETED", "Completados"], ["FAILED", "Con fallos"] ] as const).map(([value, label]) => <button key={value} type="button" className="ui-button-ghost" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+        {([ ["ALL", "Todos"], ["ACTIVE", "En curso"], ["COMPLETED", "Completados"], ["FAILED", "Con días perdidos"] ] as const).map(([value, label]) => <button key={value} type="button" className="ui-button-ghost" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
       </div>
-      <EventStatusLegend />
       <div className="vw-event-list">
         {activeEvents.map((event, index) => renderEvent(event, index))}
-        {events.length === 0 && <p className="ui-card vw-empty">{filter === "ALL" ? "Aún no tienes eventos. Crea el primero para empezar un recorrido." : "No hay eventos con este estado."}</p>}
+        {events.length === 0 && <p className="ui-card vw-empty">{filter === "ALL" ? "Aún no tienes eventos. Prueba con «Una semana sin azúcar» o «Diez días de lectura»." : "No hay eventos con este estado."}</p>}
       </div>
       {finalizedEvents.length > 0 && <section className="vw-finalized-events" aria-labelledby="finalized-events-title">
-        <div className="vw-section-heading">
-          <div>
-            <p className="ui-label vw-eyebrow">Cerrados</p>
-            <h2 id="finalized-events-title">Finalizados</h2>
-            <p>Ya terminaron; quedan como referencia.</p>
-          </div>
-          <span className="ui-chip">{finalizedEvents.length} {finalizedEvents.length === 1 ? "evento" : "eventos"}</span>
-        </div>
+        <h2 id="finalized-events-title">Finalizados</h2>
         <div className="vw-event-list vw-finalized-event-list">{finalizedEvents.map((event, index) => renderEvent(event, index, true))}</div>
       </section>}
     </section>
@@ -89,13 +72,12 @@ function EventDeleteDialog({ event, error, busy, onClose, onConfirm }: { event: 
   const { dialogRef, onKeyDown } = useDialogKeyboard<HTMLElement>(onClose, cancelRef);
   return <div className="vw-dialog-backdrop" onMouseDown={(mouseEvent) => { if (mouseEvent.target === mouseEvent.currentTarget && !busy) onClose(); }}>
     <section ref={dialogRef} onKeyDown={onKeyDown} className="vw-dialog vw-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-event-title" aria-describedby="delete-event-description" data-lenis-prevent>
-      <p className="ui-label">Mover al historial</p>
       <h2 id="delete-event-title" className="display-type mt-2 text-2xl">¿Apartar este evento?</h2>
       <p id="delete-event-description" className="mt-2 text-sm leading-6 text-[color:var(--text-secondary)]"><strong className="text-[color:var(--text-primary)]">{event.title}</strong> se guardará en el historial y podrás restaurarlo cuando quieras.</p>
       {error && <p className="vw-state-message mt-4" role="alert">{error}</p>}
       <div className="vw-dialog-actions">
         <button ref={cancelRef} type="button" className="ui-button-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
-        <button type="button" className="ui-button vw-danger-action" onClick={onConfirm} disabled={busy}>{busy ? "Moviendo…" : "Mover al historial"}</button>
+        <button type="button" className="ui-button" onClick={onConfirm} disabled={busy}>{busy ? "Moviendo…" : "Mover al historial"}</button>
       </div>
     </section>
   </div>;

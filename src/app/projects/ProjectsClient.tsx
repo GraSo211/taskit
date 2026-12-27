@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createTask, deleteProject } from "@/app/actions/tasks";
 import { DashboardShell } from "@/components/DashboardShell";
+import { MoreMenu } from "@/components/MoreMenu";
 import { signOut } from "@/lib/auth-client";
 import type { ProjectSummary } from "@/lib/dal";
+import { NOTE_COLORS } from "@/lib/personal-types";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectDeleteDialog } from "./ProjectDeleteDialog";
 import "@/app/views.css";
@@ -53,61 +55,36 @@ export default function ProjectsClient({ data }: { data: Data }) {
   }
 
   return (
-    <DashboardShell userName={data.user.name} onSignOut={logout} onCreate={() => setEditorOpen(true)} createLabel="Nuevo proyecto" heading="Proyectos" description="Un espacio para avanzar, paso a paso, en lo que quieres construir.">
-      <section className="projects-view ui-enter" aria-labelledby="projects-section-title">
-        <div className="vw-section-heading">
-          <div>
-            <p className="ui-label vw-eyebrow">A tu ritmo</p>
-            <h2 id="projects-section-title">Tus proyectos</h2>
-            <p>Reúne aquí los pasos que te acercan a cada objetivo.</p>
-          </div>
-          <span className="ui-chip">{data.projects.length} {data.projects.length === 1 ? "proyecto" : "proyectos"}</span>
-        </div>
+    <DashboardShell userName={data.user.name} onSignOut={logout} onCreate={() => setEditorOpen(true)} createLabel="Nuevo proyecto" heading="Proyectos" description="Cada carpeta guarda los pasos de algo más grande.">
+      <section className="projects-view ui-enter" aria-label="Tus proyectos">
         {error && !pendingDelete && <p className="vw-state-message" role="alert">{error}</p>}
         {data.projects.length ? (
-          <div className="project-grid">
+          <ul className="pj-grid">
             {data.projects.map((project, index) => {
               const { completed, target, percentage, isComplete } = project.progress;
-              const status = target === 0 ? "Sin tareas" : isComplete ? "Completo" : "En curso";
-              return (
-                <article className="ui-card project-card" key={project.id} style={{ "--project-index": index } as CSSProperties}>
-                  <header className="project-card-header">
-                    <div className="project-card-title">
-                      <p className="ui-label vw-eyebrow">Proyecto</p>
-                      <h3 className="display-type">{project.title}</h3>
-                    </div>
-                    <details className="project-menu">
-                      <summary aria-label={`Acciones para ${project.title}`}><span aria-hidden="true">···</span></summary>
-                      <div className="project-menu-popover">
-                        <Link href={`/projects/${project.id}?edit=true`}>Editar</Link>
-                        <button type="button" className="is-danger" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setError(""); setPendingDelete(project); }}>Eliminar</button>
-                      </div>
-                    </details>
-                  </header>
-                  {project.description && <p className="project-card-description">{project.description}</p>}
-                  <div className="project-card-meta">
-                    <span className={`ui-chip ${isComplete ? "project-chip-complete" : target ? "project-chip-active" : ""}`}>{status}</span>
-                    <span>Desde el {startDateLabel(project.startDate)}</span>
+              return <li key={project.id} className="pj" data-complete={target > 0 && isComplete} style={{ "--folder": `var(--note-${NOTE_COLORS[index % NOTE_COLORS.length]})` } as CSSProperties}>
+                <span className="pj-sheet" aria-hidden="true" />
+                <article className="pj-front">
+                  <h2><Link href={`/projects/${project.id}`}>{project.title}</Link></h2>
+                  {project.description && <p className="pj-text">{project.description}</p>}
+                  <div className="pj-foot">
+                    <p>{target === 0 ? "Todavía sin tareas" : isComplete ? "Terminado" : `${completed} de ${target} tareas`}</p>
+                    {target > 0 && <div className="pj-bar" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-label={`Avance de ${project.title}`}><i style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }} /></div>}
+                    <p className="pj-date">Desde el {startDateLabel(project.startDate)}</p>
                   </div>
-                  <div className="project-progress" aria-label={`Progreso: ${completed} de ${target} tareas, ${percentage}%`}>
-                    <div className="project-progress-copy"><span>Progreso</span><strong>{completed}<span> / {target}</span></strong></div>
-                    <div className="project-progress-track" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-label="Tareas completadas"><span style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }} /></div>
-                    <p>{percentage}% completado</p>
-                  </div>
-                  <footer className="project-card-footer">
-                    <Link className="ui-button-ghost project-open-link" href={`/projects/${project.id}`}>Abrir proyecto <span aria-hidden="true">↗</span></Link>
-                  </footer>
+                  <MoreMenu label={`Acciones para ${project.title}`}>
+                      <Link href={`/projects/${project.id}?edit=true`}>Editar</Link>
+                      <button type="button" className="is-danger" onClick={() => { setError(""); setPendingDelete(project); }}>Eliminar</button>
+                    </MoreMenu>
                 </article>
-              );
+              </li>;
             })}
-          </div>
+          </ul>
         ) : (
-          <div className="ui-card vw-empty project-empty">
-            <span className="project-empty-mark" aria-hidden="true">↗</span>
-            <p className="ui-label vw-eyebrow">Un primer paso</p>
-            <h2 className="display-type">Todavía no hay proyectos.</h2>
-            <p>Empieza por algo que te importe. Después, podrás dividirlo en pasos pequeños.</p>
-            <button type="button" className="ui-button" onClick={() => setEditorOpen(true)}>Crear primer proyecto</button>
+          <div className="pj-empty">
+            <h2>Empieza por algo que te importe</h2>
+            <p>Un proyecto es una carpeta con sus tareas. Después puedes dividirlas en pasos más pequeños.</p>
+            <button type="button" className="ui-button" onClick={() => setEditorOpen(true)}>Crear el primero</button>
           </div>
         )}
       </section>

@@ -15,17 +15,13 @@ export default function HistoryClient({ data }: { data: HistoryData }) {
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
   async function restore(item: HistoryItem) { setMessage(""); setBusyId(item.id); try { await restoreTask({ taskId: item.id }); router.refresh(); } catch { setMessage("No pudimos restaurar el elemento. Inténtalo de nuevo."); } finally { setBusyId(null); } }
   return <DashboardShell userName={data.user.name} onSignOut={logout} heading="Historial" description="Proyectos y eventos apartados. Restáuralos cuando quieras retomarlos.">
-    <section className="vw-history ui-enter" aria-labelledby="history-title">
+    <section className="vw-history ui-enter" aria-label="Apartados">
       {message && <p className="vw-state-message" role="alert">{message}</p>}
-      <div className="vw-section-heading">
-        <div><p className="ui-label vw-eyebrow">Tu historial</p><h2 id="history-title">Guardados para después</h2><p>Lo que apartaste sigue aquí, listo para volver.</p></div>
-        <span className="ui-chip ui-chip-accent">{data.history.length} {data.history.length === 1 ? "elemento" : "elementos"}</span>
-      </div>
       {data.history.length ? <ul className="grid gap-3">{data.history.map((item) => <li key={item.id}>
         <article className="ui-card vw-history-card">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <div className="vw-history-meta"><span className="ui-chip ui-chip-accent">{item.kind === "PROJECT" ? "Proyecto" : "Evento"}</span><span className="ui-chip">En el historial</span></div>
+              <div className="vw-history-meta"><span className="ui-chip ui-chip-accent">{item.kind === "PROJECT" ? "Proyecto" : "Evento"}</span></div>
               <h3 className="mt-3 break-words text-lg font-semibold text-[color:var(--text-primary)]">{item.title}</h3>
               {item.description && <p className="mt-1 text-sm leading-6 text-[color:var(--text-secondary)]">{item.description}</p>}
               <hr className="ui-divider my-4" />
@@ -34,7 +30,7 @@ export default function HistoryClient({ data }: { data: HistoryData }) {
             <button type="button" disabled={busyId === item.id} aria-label={`Restaurar ${item.title}`} onClick={() => void restore(item)} className="ui-button shrink-0 self-start disabled:cursor-wait disabled:opacity-50">Restaurar</button>
           </div>
         </article>
-      </li>)}</ul> : <div className="ui-card vw-history-empty"><p className="ui-label">Todo a mano</p><p className="mt-2 text-sm">Aún no has apartado proyectos ni eventos.</p></div>}
+      </li>)}</ul> : <div className="ui-card vw-history-empty"><p>Aquí quedan los proyectos y eventos que quites, por si los quieres de vuelta. Por ahora no hay ninguno.</p></div>}
     </section>
   </DashboardShell>;
 }

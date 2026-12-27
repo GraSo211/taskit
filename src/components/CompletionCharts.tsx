@@ -1,21 +1,79 @@
+import type { CSSProperties } from "react";
+
 type DailyPoint = { dateKey: string; completed: boolean; scheduled: boolean; count: number };
 export type DailyGridCell = { dateKey: string; point?: DailyPoint; column: number; row: number };
 export type TaskHistory = { daily?: { startDate: string; endDate: string; points: DailyPoint[] } };
-const dayLabels = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+const WEEKS = 12;
+const ROWS = [["lun", "lunes"], ["", "martes"], ["mié", "miércoles"], ["", "jueves"], ["vie", "viernes"], ["", "sábado"], ["dom", "domingo"]];
+
 function parseDateKey(dateKey: string) { const [year, month, day] = dateKey.split("-").map(Number); return new Date(Date.UTC(year, month - 1, day)); }
 function dateKeyFromDate(date: Date) { return date.toISOString().slice(0, 10); }
 function addDays(date: Date, days: number) { const result = new Date(date); result.setUTCDate(result.getUTCDate() + days); return result; }
-export function buildDailyCalendarGrid(points: DailyPoint[], weeks = 12): DailyGridCell[] { const lastPoint = points[points.length - 1]; if (!lastPoint || weeks < 1) return []; const lastDate = parseDateKey(lastPoint.dateKey); const lastSunday = addDays(lastDate, -lastDate.getUTCDay()); const firstSunday = addDays(lastSunday, -(weeks - 1) * 7); const pointsByDate = new Map(points.map((point) => [point.dateKey, point])); return Array.from({ length: weeks * 7 }, (_, index) => { const column = Math.floor(index / 7); const row = index % 7; const dateKey = dateKeyFromDate(addDays(firstSunday, column * 7 + row)); return { dateKey, point: pointsByDate.get(dateKey), column, row }; }); }
+
+/** Whole weeks, from Monday, that end in the one of the last point. */
+export function buildDailyCalendarGrid(points: DailyPoint[], weeks = WEEKS): DailyGridCell[] {
+  const lastPoint = points[points.length - 1];
+  if (!lastPoint || weeks < 1) return [];
+  const lastDate = parseDateKey(lastPoint.dateKey);
+  const lastMonday = addDays(lastDate, -((lastDate.getUTCDay() + 6) % 7));
+  const first = addDays(lastMonday, -(weeks - 1) * 7);
+  const pointsByDate = new Map(points.map((point) => [point.dateKey, point]));
+  return Array.from({ length: weeks * 7 }, (_, index) => {
+    const dateKey = dateKeyFromDate(addDays(first, index));
+    return { dateKey, point: pointsByDate.get(dateKey), column: Math.floor(index / 7), row: index % 7 };
+  });
+}
 
 export function nextDailyCount(count: number, target: number) { return count >= target ? 0 : count + 1; }
 
-type CompletionChartProps = { history?: TaskHistory; title: string; targetCount?: number; todayKey: string; onToggle: (dateKey: string, completed: boolean) => void; onAdjust?: (dateKey: string, count: number) => void };
-export function CompletionChart({ history, title, targetCount, todayKey, onToggle, onAdjust }: CompletionChartProps) {
+const format = (dateKey: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
+
+function describe({ point }: DailyGridCell, target: number) {
+  if (!point) return "sin datos";
+  if (point.completed) return target > 1 ? `${point.count} de ${target}, completada` : "completada";
+  if (point.count > 0) return `${point.count} de ${target}`;
+  return point.scheduled ? "pendiente" : "no tocaba";
+}
+const stateOf = ({ point }: DailyGridCell) => !point ? "none" : point.completed ? "done" : point.count > 0 ? "part" : point.scheduled ? "due" : "off";
+
+/** The last twelve weeks, one square per day. Pressing a square corrects that day. */
+export function CompletionChart({ history, title, targetCount = 1, todayKey, onCount }: {
+  history?: TaskHistory; title: string; targetCount?: number; todayKey: string; onCount: (dateKey: string, count: number) => void;
+}) {
   if (!history?.daily) return null;
-  return <DailyCompletionChart history={history.daily} title={title} targetCount={targetCount} todayKey={todayKey} onToggle={onToggle} onAdjust={onAdjust} />;
+  const grid = buildDailyCalendarGrid(history.daily.points);
+  // A new routine has no use for the weeks before it existed.
+  const first = grid.find((cell) => cell.point)?.column ?? 0;
+  const cells = grid.filter((cell) => cell.column >= first);
+  const columns = cells.filter((cell) => cell.row === 0);
+  return <div className="hg" style={{ "--weeks": columns.length } as CSSProperties} role="group" aria-label={`Últimas doce semanas de ${title}`}>
+    <span aria-hidden="true" />
+    {columns.map((cell, index) => {
+      const month = cell?.dateKey.slice(0, 7);
+      // Two labels in a row would run into each other.
+      const isNew = cell && month !== columns[index - 1]?.dateKey.slice(0, 7) && !(index === 0 && columns[1] && month !== columns[1].dateKey.slice(0, 7));
+      return <span key={index} className="hg-month" aria-hidden="true">{isNew ? format(cell.dateKey, { month: "short" }) : ""}</span>;
+    })}
+    {ROWS.map(([label, name], row) => [
+      <span key={name} className="hg-label" aria-hidden="true">{label}</span>,
+      ...cells.filter((cell) => cell.row === row).map((cell) => {
+        const count = cell.point?.count ?? 0;
+        const text = `${format(cell.dateKey, { weekday: "long", day: "numeric", month: "long" })}: ${describe(cell, targetCount)}`;
+        const props = { className: "hg-cell", "data-state": stateOf(cell), "data-today": cell.dateKey === todayKey };
+        return cell.point && cell.dateKey <= todayKey
+          ? <button key={cell.dateKey} type="button" {...props} title={text} aria-label={text} aria-pressed={cell.point.completed}
+            onClick={() => onCount(cell.dateKey, nextDailyCount(count, targetCount))}>{count > 0 && !cell.point.completed ? count : ""}</button>
+          : <span key={cell.dateKey} {...props} aria-hidden="true" />;
+      }),
+    ])}
+  </div>;
 }
 
-function DailyCompletionChart({ history, title, targetCount = 1, todayKey, onToggle, onAdjust }: { history: NonNullable<TaskHistory["daily"]>; title: string; targetCount?: number; todayKey: string; onToggle: (dateKey: string, completed: boolean) => void; onAdjust?: (dateKey: string, count: number) => void }) {
-  const cells = buildDailyCalendarGrid(history.points);
-  return <section className="completion-chart daily-chart" aria-label={`Historial de ${title}`}><div className="completion-chart-heading"><div><p className="chart-eyebrow">Últimas 12 semanas</p><h3 className="chart-title">Constancia</h3></div><span className="chart-range">{history.startDate} — {history.endDate}</span></div><div className="chart-scroll" data-lenis-prevent><div className="daily-grid-layout" data-lenis-prevent><div className="daily-day-labels" aria-hidden="true">{dayLabels.map((day) => <span key={day}>{day}</span>)}</div><div className="daily-grid" role="grid" aria-label={`Contribuciones de ${title}, semanas de domingo a sábado, de ${history.startDate} a ${history.endDate}`}>{cells.map((cell) => { const point = cell.point; const multi = targetCount > 1; const status = point ? point.scheduled ? multi ? `${point.count} de ${targetCount} repeticiones${point.completed ? ", completada" : ", pendiente"}` : point.completed ? "completada" : "programada, pendiente" : "no programada" : "fuera del rango disponible"; const editable = Boolean(point && cell.dateKey <= todayKey); const action = editable ? multi ? point && point.count >= targetCount ? ". Pulsar para reiniciar las repeticiones" : ". Pulsar para añadir una repetición" : ". Pulsar para cambiar el estado" : cell.dateKey > todayKey ? ". Fecha futura" : ""; const label = `${cell.dateKey}: ${status}${action}`; const content = point ? multi ? point.count > 0 || point.scheduled ? String(point.count) : "–" : point.completed ? "✓" : point.scheduled ? "•" : "–" : ""; const className = `daily-cell ${point?.completed ? "is-complete" : point?.scheduled ? "is-pending" : "is-unscheduled"}`; return point && cell.dateKey <= todayKey ? <button key={cell.dateKey} type="button" className={className} role="gridcell" aria-label={label} title={label} aria-pressed={multi ? undefined : point.completed} onClick={() => multi ? onAdjust?.(cell.dateKey, nextDailyCount(point.count, targetCount)) : onToggle(cell.dateKey, point.completed)}>{content}</button> : <span key={cell.dateKey} className={point ? className : "daily-cell is-unavailable"} role="gridcell" aria-label={label} title={label}>{content}</span>; })}</div></div></div><div className="chart-legend" aria-label="Leyenda del historial"><span><i className="legend-mark is-complete">✓</i> Completada</span><span><i className="legend-mark is-pending">•</i> Pendiente</span><span><i className="legend-mark is-unscheduled">–</i> No programada</span></div></section>;
+export function CompletionLegend() {
+  return <p className="hg-legend">
+    <span><i className="hg-cell" data-state="done" />Cumplida</span><span><i className="hg-cell" data-state="part" />A medias</span>
+    <span><i className="hg-cell" data-state="due" />Pendiente</span><span><i className="hg-cell" data-state="off" />No tocaba</span>
+    <span>Pulsa un día para corregirlo.</span>
+  </p>;
 }
