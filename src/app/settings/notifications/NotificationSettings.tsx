@@ -384,7 +384,7 @@ export default function NotificationSettings({
             <label htmlFor="max-per-day" className="ui-label">
               Máximo de avisos al día
               <input id="max-per-day" type="number" min={1} max={20} step={1} required className="ui-field mt-2" value={settings.maxPerDay} onChange={(event) => updateSettings({ maxPerDay: Number(event.target.value) })} />
-              <span className="mt-2 block text-xs font-normal normal-case tracking-normal text-[color:var(--text-muted)]">Los pagos y el resumen semanal no cuentan.</span>
+              <span className="mt-2 block text-xs font-normal normal-case tracking-normal text-[color:var(--text-muted)]">Los pagos, el resumen de las 20:00 y el semanal no cuentan.</span>
             </label>
             <label htmlFor="inactivity-days" className="ui-label">
               Días de inactividad

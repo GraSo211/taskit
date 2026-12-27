@@ -28,9 +28,9 @@ import {
 // Long enough to cover every notice that stays due for several days.
 const LOG_LOOKBACK_MS = 15 * 24 * 60 * 60 * 1000;
 
-// They have their own rhythm (a few a month, one a week): a day full of routine
-// reminders must not swallow them, nor the other way around.
-const OUTSIDE_DAILY_CAP: ReadonlySet<string> = new Set(["PAYMENT_DUE", "WEEKLY_SUMMARY"]);
+// They have their own rhythm (a few a month, one a week, one each evening): a day
+// full of routine reminders must not swallow them, nor the other way around.
+const OUTSIDE_DAILY_CAP: ReadonlySet<string> = new Set(["PAYMENT_DUE", "WEEKLY_SUMMARY", "OVERDUE_DIGEST"]);
 
 export type TickResult = {
   users: number;
