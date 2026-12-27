@@ -22,7 +22,7 @@ export function TaskTreeNode(props: Props) {
   const parents = parentOptions.filter((parent) => !branchIds.has(parent.id));
   return <li className="tt-node">
     {busyId === `edit-${node.id}` ? <SubtaskEditor initialTitle={node.title} label={`Nuevo nombre de ${node.title}`} onCancel={onCancel} onSave={(title) => onRename(node, title)} />
-      : <div className="tt-row" data-done={checked} aria-busy={busyId === node.id}>
+      : <div className="tt-row" data-find={node.id} data-done={checked} aria-busy={busyId === node.id}>
         <button type="button" className="tt-check" aria-pressed={checked} onClick={() => onToggle(node, !checked)}
           aria-label={`${checked ? "Desmarcar" : "Completar"} ${node.title}${isGroup ? `, ${leaves.length} tareas` : ""}`}>
           {checked ? <IconCheck className="size-4" /> : completed > 0 ? <i /> : null}</button>

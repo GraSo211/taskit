@@ -42,7 +42,7 @@ function DailyRoutine({ task, onCount, onEdit }: { task: DashboardTask; onCount:
   const rate = completionRate(task);
   const days = task.scheduledWeekdays.length ? [...task.scheduledWeekdays].sort((left, right) => (left + 6) % 7 - (right + 6) % 7).map((day) => WEEKDAYS[day]).join(", ") : "Todos los días";
   const set = (next: number) => onCount(task, selectedDateKey, next);
-  return <li className="rt" data-done={done} data-off={!task.scheduledOnSelectedDate}>
+  return <li className="rt" data-find={task.id} data-done={done} data-off={!task.scheduledOnSelectedDate}>
     <div className="rt-main">
       {targetCount > 1 ? <Stepper title={task.title} count={count} target={targetCount} disabled={disabled} onChange={set} />
         : <button type="button" className="rt-check" disabled={disabled} aria-pressed={done} onClick={() => set(done ? 0 : 1)}
@@ -79,7 +79,7 @@ export function WeeklyGoals({ tasks, onAdjust, onEdit }: { tasks: DashboardTask[
     {tasks.length === 0 ? <p className="rt-hint">Una meta se cumple varias veces por semana, en los días que quieras. Créala como rutina «por semana».</p>
       : <ul>{tasks.map((task) => {
         const count = task.completedInSelectedWeek;
-        return <li key={task.id} className="rt-goal" data-done={count >= task.targetCount}>
+        return <li key={task.id} className="rt-goal" data-find={task.id} data-done={count >= task.targetCount}>
           <div className="rt-text">
             <h3>{task.title}</h3>
             {task.description && <p>{task.description}</p>}

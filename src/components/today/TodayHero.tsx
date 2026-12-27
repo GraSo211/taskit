@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLook } from "@/components/appearance/look-store";
 import { IconFlame, IconStar } from "@/components/icons";
 import { Scene, sceneInk } from "@/components/scene/Scene";
@@ -25,8 +26,16 @@ export function TodayHero({ clock, dateKey, name, done, total, next, streak, com
   const phase = hour === null ? null : phaseOfHour(hour);
   const { level, missing } = levelFor(completions);
   const allDone = total > 0 && done === total;
+  // Celebrates only what was finished in front of the person, never a day already done on arrival.
+  const [wasDone, setWasDone] = useState(allDone);
+  const [party, setParty] = useState(0);
+  if (allDone !== wasDone) {
+    setWasDone(allDone);
+    setParty(allDone ? party + 1 : 0);
+  }
   return <section className="hy-hero" data-ink={phase ? sceneInk(scene, phase) : "light"} data-ready={phase !== null} aria-label="Resumen de hoy">
     {phase && <div className="hy-scene"><Scene scene={scene} phase={phase} done={done} total={total} /></div>}
+    {party > 0 && <Confetti />}
     <div className="hy-top">
       <div className="hy-hello">
         <h1>{hour === null ? "Hola" : greetingFor(hour)}, {name.split(" ")[0]}</h1>
@@ -44,4 +53,15 @@ export function TodayHero({ clock, dateKey, name, done, total, next, streak, com
       {switcher}
     </div>
   </section>;
+}
+
+const PIECES = 36;
+
+/** Paper falling once over the whole screen, since the last task may be far below the landscape.
+    Fixed numbers, so it needs no randomness while rendering. */
+function Confetti() {
+  return createPortal(<div className="hy-party" aria-hidden="true"><p>¡Día completo!</p>{Array.from({ length: PIECES }, (_, index) => <i key={index} style={{
+    "--x": `${(index * 61.8) % 100}%`, "--drift": `${((index * 37) % 120) - 60}px`, "--turn": `${360 + (index * 97) % 720}deg`,
+    "--wait": `${(index * 53) % 700}ms`, "--fall": `${1900 + (index * 71) % 1300}ms`,
+  } as CSSProperties} />)}</div>, document.body);
 }

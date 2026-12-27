@@ -9,7 +9,7 @@ export function EventCard({ event, onEdit, onDelete, onOutcome }: { event: Event
   const failed = event.days.filter((day) => day.status === "FAILED").length;
   const left = event.days.filter((day) => day.status === "PENDING" || day.status === "UPCOMING").length;
   const isComplete = completed === event.duration;
-  return <article className="ev" data-complete={isComplete}>
+  return <article className="ev" data-find={event.id} data-complete={isComplete}>
     <header>
       <div>
         <h3>{event.title}</h3>

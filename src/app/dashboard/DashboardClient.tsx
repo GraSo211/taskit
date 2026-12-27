@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useEffect, useOptimistic, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type MouseEvent } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createTask, setDailyCompletionCount, setWeeklyCompletionCount, updateTask } from "@/app/actions/tasks";
 import { setEventDayOutcome } from "@/app/actions/events";
@@ -11,6 +11,7 @@ import { signOut } from "@/lib/auth-client";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProgressWidget } from "@/components/board/ProgressWidget";
 import { IconCheck } from "@/components/icons";
+import { MoreMenu } from "@/components/MoreMenu";
 import { QuickTasksSection } from "@/components/QuickTasksSection";
 import { DailyRoutines, DayNav, WeeklyGoals } from "@/components/routines/RoutineLanes";
 import { TodayView, type NewQuickTask } from "@/components/today/TodayView";
@@ -31,9 +32,9 @@ type View = "today" | "overview" | "daily" | "weekly";
 const weekdays = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 type BoardStatus = "pending" | "active" | "done";
 type BoardItem =
-  | { key: string; id: string; title: string; type: "DAILY"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; task: DashboardTask }
-  | { key: string; id: string; title: string; type: "PROJECT"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: false; project: DashboardProject }
-  | { key: string; id: string; title: string; type: "QUICK"; status: BoardStatus; count: number; target: number; dateLabel: string; draggable: boolean; quickTask: QuickTask };
+  | { key: string; id: string; title: string; type: "DAILY"; status: BoardStatus; count: number; target: number; time: string | null; draggable: boolean; task: DashboardTask }
+  | { key: string; id: string; title: string; type: "PROJECT"; status: BoardStatus; count: number; target: number; time: string | null; draggable: false; project: DashboardProject }
+  | { key: string; id: string; title: string; type: "QUICK"; status: BoardStatus; count: number; target: number; time: string | null; draggable: boolean; quickTask: QuickTask };
 
 export default function DashboardClient({ data: serverData, view, week, extras }: { data: DashboardData; view: View; week?: WeekDay[]; extras?: TodayExtras }) {
   const router = useRouter();
@@ -158,7 +159,7 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
       return {
         key: `routine-${task.id}`, id: task.id, title: task.title, type: "DAILY",
         status: complete ? "done" : count > 0 ? "active" : "pending", count, target,
-        dateLabel: task.reminderTime ?? readableDate(task.startDate),
+        time: task.reminderTime,
         draggable: task.canCompleteSelectedDate,
         task,
       };
@@ -166,13 +167,13 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
     ...data.projects.map((project): BoardItem => ({
       key: `project-${project.id}`, id: project.id, title: project.title, type: "PROJECT",
       status: project.progress.percentage >= 100 ? "done" : project.progress.percentage === 0 ? "pending" : "active",
-      count: project.progress.completed, target: project.progress.target, dateLabel: readableDate(project.startDate),
+      count: project.progress.completed, target: project.progress.target, time: null,
       draggable: false, project,
     })),
     ...data.quickTasks.map((task): BoardItem => ({
       key: `quick-${task.id}`, id: task.id, title: task.title, type: "QUICK",
       status: task.completed ? "done" : "pending", count: task.completed ? 1 : 0, target: 1,
-      dateLabel: task.reminderTime ?? readableDate(task.dateKey), draggable: task.dateKey <= task.todayKey, quickTask: task,
+      time: task.reminderTime, draggable: task.dateKey <= task.todayKey, quickTask: task,
     })),
   ];
   const visibleItems = items.filter((item) => item.title.toLocaleLowerCase("es").includes(filter.trim().toLocaleLowerCase("es")));
@@ -197,9 +198,6 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
     if (destination === "active") return item.type !== "QUICK" && item.target > 1;
     return true;
   }
-  function closeMenu(event: MouseEvent<HTMLElement>) {
-    event.currentTarget.closest("details")?.removeAttribute("open");
-  }
 
   return <section className="kb-overview" aria-label="Resumen y tablero de tareas">
     <div className="kb-widgets">
@@ -209,24 +207,21 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
         <p className="ui-label">Próximo evento</p>
         {upcoming ? <>
           <strong className="kb-widget-title">{upcoming.title}</strong>
-          <p className="kb-widget-detail">{eventDate} · {eventDays === 0 ? "hoy" : `en ${eventDays} ${eventDays === 1 ? "día" : "días"}`}</p>
+          <p className="kb-widget-detail">{eventDays === 0 ? "Hoy" : eventDays === 1 ? "Mañana" : `En ${eventDays} días`}, {eventDate}</p>
         </> : <>
           <strong className="kb-widget-title">Sin eventos próximos</strong>
-          <a className="kb-widget-link" href="/events">Ver eventos →</a>
+          <Link className="kb-widget-link" href="/events">Ver eventos</Link>
         </>}
       </article>
       <article className="ui-card kb-widget">
         <p className="ui-label">Pagos del mes</p>
-        <strong className="kb-widget-title">{data.payments.pendingCount === 0 ? "Todo al día" : `${data.payments.pendingCount} pendientes`}</strong>
+        <strong className="kb-widget-title">{data.payments.pendingCount === 0 ? "Todo al día" : `${data.payments.pendingCount} ${data.payments.pendingCount === 1 ? "pendiente" : "pendientes"}`}</strong>
         <p className="kb-widget-detail">{formatARS(data.payments.pendingTotal)}</p>
-        <a className="kb-widget-link" href="/pagos">Ver pagos →</a>
+        <Link className="kb-widget-link" href="/pagos">Ver pagos</Link>
       </article>
     </div>
     <div className="kb-board-toolbar">
-      <div>
-        <p className="ui-label">Tu mapa</p>
-        <h2 className="kb-board-heading">Tareas</h2>
-      </div>
+      <h2 className="kb-board-heading">Tareas</h2>
       <label className="kb-filter-label">
         <span className="sr-only">Filtrar tareas</span>
         <input className="ui-field kb-filter" type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Buscar una tarea" />
@@ -263,38 +258,34 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
                 title={item.type === "PROJECT" ? "El progreso depende de sus tareas; no se puede mover desde aquí." : !item.draggable ? "Esta tarea no se puede editar en la fecha seleccionada." : undefined}
                 onDragStart={(event) => dragStart(event, item)}
                 onDragEnd={() => { setDraggingKey(null); setOverStatus(null); }}>
-                <div className="kb-card-top">
-                  <span className={`ui-chip ${item.status === "done" ? "ui-chip-success" : item.status === "active" ? "ui-chip-accent" : "ui-chip-warm"}`}>{item.type === "DAILY" ? "Diaria" : item.type === "PROJECT" ? "Proyecto" : "Rápida"}</span>
-                  <details className="kb-menu">
-                    <summary aria-label={`Acciones de ${item.title}`}>⋯</summary>
-                    <div className="kb-menu-panel">
-                      {item.draggable && statuses.filter((option) => canMoveTo(item, option.key)).map((option) => <button key={option.key} type="button" disabled={item.status === option.key} aria-label={`Mover ${item.title} a ${option.title}`} onClick={(event) => { closeMenu(event); onMove(item, option.key); }}>{option.title}</button>)}
-                      {item.type === "DAILY" ? <button type="button" onClick={(event) => { closeMenu(event); onEdit(item.task); }}>Editar</button> : item.type === "QUICK" ? <a href="/daily" title="Abre Diarias para editar esta tarea">Editar</a> : <a href={`/projects/${item.project.id}`} onClick={closeMenu}>Abrir proyecto</a>}
-                    </div>
-                  </details>
-                </div>
-                <div className="kb-card-body">
-                  {item.type === "DAILY" ?
-                    <button className="kb-card-title kb-card-title-button" type="button" onClick={() => onEdit(item.task)}>{item.title}</button> :
-                    <a className="kb-card-title" href={item.type === "PROJECT" ? `/projects/${item.project.id}` : "/daily"}>{item.title}</a>}
-                  {checkable ? <button type="button" className="ui-button-ghost kb-card-check" onClick={() => onMove(item, item.status === "done" ? "pending" : "done")} aria-label={item.status === "done" ? `Marcar ${item.title} como pendiente` : `Completar ${item.title}`}>{item.status === "done" ? "Deshacer" : <><IconCheck className="size-4" /> Completar</>}</button> : <><div className="kb-progress-copy">
-                    <span>Progreso</span>
-                    {item.type === "DAILY" && item.target > 1 ?
-                      <div className="kb-stepper" role="group" aria-label={`Repeticiones de ${item.title}`}>
-                        <button type="button" disabled={item.count <= 0} aria-label={`Restar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count - 1)}>−</button>
-                        <span className="kb-stepper-count" aria-live="polite">{item.count}/{item.target}</span>
-                        <button type="button" disabled={item.count >= item.target} aria-label={`Sumar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count + 1)}>+</button>
-                      </div> :
-                      <strong>{item.count}<span>/{item.target}</span></strong>}
+                <div className="kb-card-main">
+                  {checkable && <button type="button" className="kb-check" aria-pressed={item.status === "done"} onClick={() => onMove(item, item.status === "done" ? "pending" : "done")}
+                    aria-label={item.status === "done" ? `Marcar ${item.title} como pendiente` : `Completar ${item.title}`}>{item.status === "done" && <IconCheck className="size-4" />}</button>}
+                  <div className="kb-card-text">
+                    {item.type === "DAILY" ?
+                      <button className="kb-card-title kb-card-title-button" type="button" onClick={() => onEdit(item.task)}>{item.title}</button> :
+                      <Link className="kb-card-title" href={item.type === "PROJECT" ? `/projects/${item.project.id}` : "/daily"}>{item.title}</Link>}
+                    <p>{item.type === "DAILY" ? "Rutina" : item.type === "PROJECT" ? "Proyecto" : "Tarea"}{item.time && <>, <time dateTime={item.time}>{item.time}</time></>}</p>
                   </div>
+                  <MoreMenu label={`Acciones de ${item.title}`}>
+                    {item.draggable && statuses.filter((option) => canMoveTo(item, option.key) && option.key !== item.status).map((option) =>
+                      <button key={option.key} type="button" onClick={() => onMove(item, option.key)}>Pasar a «{option.title}»</button>)}
+                    {item.type === "DAILY" ? <button type="button" onClick={() => onEdit(item.task)}>Editar</button>
+                      : item.type === "QUICK" ? <Link href="/daily">Editar en Rutinas</Link> : <Link href={`/projects/${item.project.id}`}>Abrir el proyecto</Link>}
+                  </MoreMenu>
+                </div>
+                {!checkable && <div className="kb-progress">
                   <div className="kb-progress-track" role="progressbar" aria-label={`Progreso de ${item.title}`} aria-valuemin={0} aria-valuemax={Math.max(1, item.target)} aria-valuenow={Math.min(item.count, item.target)}>
                     <span style={{ width: `${item.target ? Math.min(100, (item.count / item.target) * 100) : 0}%` }} />
-                  </div></>}
-                  <div className="kb-card-foot">
-                    <span className={`kb-status-label kb-status-label-${item.status}`}>{item.status === "done" ? "✓ Hecha" : item.status === "active" ? "● En curso" : "○ Pendiente"}</span>
-                    {item.dateLabel && <time className="kb-date-pill" dateTime={item.dateLabel}>{item.dateLabel}</time>}
                   </div>
-                </div>
+                  {item.type === "DAILY" && item.target > 1 ?
+                    <div className="kb-stepper" role="group" aria-label={`Repeticiones de ${item.title}`}>
+                      <button type="button" disabled={item.count <= 0} aria-label={`Restar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count - 1)}>−</button>
+                      <span aria-live="polite">{item.count}/{item.target}</span>
+                      <button type="button" disabled={item.count >= item.target} aria-label={`Sumar una repetición a ${item.title}`} onClick={() => onAdjustDaily(item, item.count + 1)}>+</button>
+                    </div> :
+                    <span className="kb-progress-count">{item.count}/{item.target}</span>}
+                </div>}
               </article>;
             })}
           </div>
@@ -305,7 +296,6 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
 }
 
 function formatARS(amount: number) { return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount); }
-function readableDate(dateKey: string) { return new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${dateKey}T12:00:00`)); }
 function TaskEditor({ task, initialFrequency, onClose, onSaved }: { task?: DashboardTask; initialFrequency: "DAILY" | "WEEKLY"; onClose: () => void; onSaved: () => void }) {
   const [timezone] = useState(() => task?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [startDate] = useState(() => task?.startDate ?? localDateKey(new Date(), timezone));

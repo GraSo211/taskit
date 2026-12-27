@@ -67,8 +67,10 @@ const notificationTypes = [
 ] as const;
 
 export default function NotificationSettings({
+  userName,
   initialSettings,
 }: {
+  userName: string;
   initialSettings: NotificationSettingsView;
 }) {
   const router = useRouter();
@@ -217,16 +219,15 @@ export default function NotificationSettings({
   return (
     <DashboardShell
       greeting="Hola"
-      userName="tu espacio"
+      userName={userName}
       onSignOut={signOutAndReturn}
-      heading="Ajustes de notificaciones"
+      heading="Avisos"
       description="Elige qué avisos quieres recibir y cuándo te viene mejor."
     >
       <form onSubmit={(event) => void save(event)} className="ui-enter space-y-5">
         <section className="ui-card-flat p-5 sm:p-6" aria-labelledby="channels-heading">
           <div className="mb-5">
-            <p className="ui-label">01 · Entrega</p>
-            <h2 id="channels-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">Canales</h2>
+            <h2 id="channels-heading" className="display-type text-xl text-[color:var(--text-primary)]">Canales</h2>
           </div>
           <div className="divide-y divide-[color:var(--line)]">
             <div className="flex flex-col gap-4 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
@@ -314,8 +315,7 @@ export default function NotificationSettings({
 
         <section className="ui-card-flat p-5 sm:p-6" aria-labelledby="types-heading">
           <div className="mb-5">
-            <p className="ui-label">02 · Qué recibir</p>
-            <h2 id="types-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">Tipos de aviso</h2>
+            <h2 id="types-heading" className="display-type text-xl text-[color:var(--text-primary)]">Tipos de aviso</h2>
           </div>
           <div className="divide-y divide-[color:var(--line)]">
             {notificationTypes.map(({ key, label, description }) => (
@@ -336,8 +336,7 @@ export default function NotificationSettings({
 
         <section className="ui-card-flat p-5 sm:p-6" aria-labelledby="schedule-heading">
           <div className="mb-5">
-            <p className="ui-label">03 · Cuándo avisar</p>
-            <h2 id="schedule-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">Horarios y límites</h2>
+            <h2 id="schedule-heading" className="display-type text-xl text-[color:var(--text-primary)]">Horarios y límites</h2>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <label htmlFor="lead-minutes" className="ui-label">
@@ -401,8 +400,7 @@ export default function NotificationSettings({
       {initialSettings.history.length > 0 && (
         <section className="ui-card-flat mt-5 p-5 sm:p-6" aria-labelledby="history-heading">
           <div className="mb-5">
-            <p className="ui-label">04 · Enviados</p>
-            <h2 id="history-heading" className="display-type mt-2 text-xl text-[color:var(--text-primary)]">
+            <h2 id="history-heading" className="display-type text-xl text-[color:var(--text-primary)]">
               Últimos avisos
             </h2>
           </div>

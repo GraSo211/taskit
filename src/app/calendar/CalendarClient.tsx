@@ -177,7 +177,7 @@ function DayCell({ day, payments, todayKey, outside, selected, over, canDrop, on
       {isToday && <svg viewBox="0 0 60 48" aria-hidden="true"><path d="M44 8C32 1 10 4 5 19s8 26 27 25 27-14 24-25S36 1 20 6" /></svg>}</span>
     {routines.length > 0 && day.dateKey <= todayKey && <span className="cal-dots" aria-hidden="true">{routines.slice(0, 6).map((item) => <i key={item.key} data-done={item.done} />)}</span>}
     <span className="cal-stickies" aria-hidden="true">
-      {shown.map((item) => <span key={item.key} className="cal-sticky" data-kind={item.kind} data-done={item.done} draggable={item.canMove}
+      {shown.map((item) => <span key={item.key} data-find={item.id} className="cal-sticky" data-kind={item.kind} data-done={item.done} draggable={item.canMove}
         onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.key); onDrag(item.key); }}
         onDragEnd={() => { onDrag(null); onOver(false); }} onClick={onSelect}>{item.title}</span>)}
       {shownPayments.map((payment) => <span key={payment.id} className="cal-sticky" data-kind="PAYMENT" data-done={payment.paid} onClick={onSelect}>{payment.title}</span>)}

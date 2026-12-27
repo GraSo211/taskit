@@ -182,7 +182,7 @@ function TodayRow({ item, canFocus, onCount, onFocus, onPlanToday, onPostpone, o
     {item.note && <span className="td-note">{item.note}</span>}
   </>;
 
-  return <li className={`td-row ${item.done ? "is-done" : ""}`} aria-busy={saving}>
+  return <li data-find={item.id} className={`td-row ${item.done ? "is-done" : ""}`} aria-busy={saving}>
     <button type="button" className="td-check" disabled={saving} aria-label={tapLabel} aria-pressed={multi ? undefined : item.done}
       onClick={() => onCount(item, nextTapCount(item.count, item.target))}>
       <span>{item.done ? <IconCheck className="size-4" /> : multi ? <IconPlus className="size-4" /> : null}</span>

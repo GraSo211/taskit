@@ -114,3 +114,21 @@
   .hy-grid > .hy-side > .hy-three { order: 2; }
   .hy-hero .td-switch a { min-height: 38px; }
 }
+
+.hy-party { position: fixed; z-index: 80; display: grid; place-items: center; inset: 0; overflow: hidden; pointer-events: none; }
+.hy-party i { position: absolute; top: -16px; left: var(--x); width: 9px; height: 14px; border-radius: 2px; background: var(--note-yellow); opacity: 0; animation: hy-fall var(--fall) var(--wait) cubic-bezier(.3,.4,.6,1); }
+.hy-party p { margin: 0; border-radius: 4px; background: var(--note-yellow); padding: 1rem 2rem; box-shadow: 0 18px 40px rgb(0 0 0 / 35%); color: var(--note-ink); font-family: var(--font-hand); font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: 700; line-height: 1.1; opacity: 0; animation: hy-note 2600ms cubic-bezier(.2,.9,.3,1.2); }
+.hy-party i:nth-child(4n + 1) { background: var(--note-pink); }
+.hy-party i:nth-child(4n + 2) { background: var(--note-blue); }
+.hy-party i:nth-child(4n + 3) { width: 11px; height: 11px; border-radius: 50%; background: var(--note-green); }
+@keyframes hy-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) rotateY(0); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift), 108vh) rotate(var(--turn)) rotateY(var(--turn)); }
+}
+@keyframes hy-note {
+  0% { opacity: 0; transform: scale(.6) rotate(-9deg); }
+  14%, 78% { opacity: 1; transform: scale(1) rotate(-3deg); }
+  100% { opacity: 0; transform: translateY(-20px) rotate(-3deg); }
+}
+@media (prefers-reduced-motion: reduce) { .hy-party { display: none; } }

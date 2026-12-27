@@ -58,6 +58,8 @@ import { defineTool, type McpTool } from "@/lib/mcp-server";
 import { completeAllToday, createQuickTaskFor, getUserTimezone, listTodayTasks, setTodayTaskDone } from "@/lib/mcp-tasks";
 import { getNotificationSettings } from "@/lib/notification-preferences";
 import { currentMonthKey, isValidMonthKey } from "@/lib/payment-logic";
+import { getSearchIndex } from "@/lib/search-index";
+import { searchItems } from "@/lib/search-logic";
 import { getCheckins, getFocusSessions, getNotes } from "@/lib/personal-data";
 import { ENERGY_LABELS, FOCUS_MAX_MINUTES, MOOD_LABELS, NOTE_COLORS, NOTE_MAX_LENGTH } from "@/lib/personal-types";
 import { prisma } from "@/lib/prisma";
@@ -825,6 +827,17 @@ const noteText = z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe("Texto d
 const noteColor = z.enum(NOTE_COLORS).describe("Color del papel");
 const pinned = z.boolean().describe("true la fija arriba de todo");
 
+const searchTools = [
+  defineTool({
+    name: "buscar",
+    title: "Buscar en todo",
+    description: "Busca por palabras en tareas, rutinas, proyectos y sus subtareas, eventos, notas y pagos. Devuelve el id y el tipo de cada resultado, para seguir con la herramienta que corresponda.",
+    annotations: READ,
+    input: z.strictObject({ text: z.string().trim().min(1).max(200).describe("Palabras que deben aparecer todas, sin importar acentos ni mayúsculas") }),
+    run: async ({ text }) => searchItems(await getSearchIndex(), text, 30).map(({ id: itemId, kind, title, detail }) => ({ id: itemId, kind, title, detail })),
+  }),
+];
+
 const noteTools = [
   defineTool({
     name: "listar_notas",
@@ -931,6 +944,7 @@ const wellbeingTools = [
 ];
 
 export const MCP_TOOLS: readonly McpTool[] = [
+  ...searchTools,
   ...todayTools,
   ...planningTools,
   ...quickTaskTools,

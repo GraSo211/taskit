@@ -3,45 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
-import type { ComponentType, KeyboardEvent, SVGProps } from "react";
+import type { KeyboardEvent } from "react";
 import { AppearanceButton } from "./appearance/AppearancePanel";
 import { BrandMark, BrandSymbol } from "./BrandMark";
 import { FocusPill } from "./focus/FocusPill";
-import {
-  IconBook, IconCalendar, IconFlag, IconGrid, IconHistory, IconHome, IconMenu, IconNote, IconRepeat,
-  IconSettings, IconTarget, IconTimer, IconWallet,
-} from "./icons";
-
-type Place = { label: string; href: string; icon: ComponentType<SVGProps<SVGSVGElement>> };
-
-const today: Place = { label: "Hoy", href: "/", icon: IconHome };
-const calendar: Place = { label: "Calendario", href: "/calendar", icon: IconCalendar };
-const notes: Place = { label: "Notas", href: "/notas", icon: IconNote };
-const focus: Place = { label: "Enfoque", href: "/enfoque", icon: IconTimer };
-
-const groups: Array<{ label: string; places: Place[] }> = [
-  { label: "Planificar", places: [
-    today,
-    calendar,
-    { label: "Semana", href: "/weekly", icon: IconBook },
-    { label: "Rutinas", href: "/daily", icon: IconRepeat },
-  ] },
-  { label: "Tu espacio", places: [
-    notes,
-    focus,
-    { label: "Proyectos", href: "/projects", icon: IconTarget },
-    { label: "Eventos", href: "/events", icon: IconFlag },
-    { label: "Pagos", href: "/pagos", icon: IconWallet },
-  ] },
-  { label: "Mirar atrás", places: [
-    { label: "Año", href: "/year", icon: IconGrid },
-    { label: "Historial", href: "/history", icon: IconHistory },
-  ] },
-];
-const settings: Place = { label: "Avisos", href: "/settings/notifications", icon: IconSettings };
-
-/** The places used every day; the rest stays one tap further, under "Más". */
-const tabs = [today, calendar, notes, focus];
+import { IconMenu, IconSearch } from "./icons";
+import { PLACE_GROUPS, SETTINGS_PLACE, TAB_PLACES, type Place } from "./places";
+import { SearchPalette } from "./search/SearchPalette";
 
 const isCurrent = (pathname: string, href: string) => href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
@@ -50,6 +18,7 @@ type AppNavigationProps = { profile?: { name: string }; onSignOut?: () => void }
 export function AppNavigation({ profile, onSignOut }: AppNavigationProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
   const mobileNavRef = useRef<HTMLDetailsElement>(null);
 
   // Following a link to the current page does not remount this, so close by hand.
@@ -69,11 +38,16 @@ export function AppNavigation({ profile, onSignOut }: AppNavigationProps) {
     <>
       <aside className="app-sidebar hidden lg:flex">
         <div className="sidebar-brand"><BrandMark href="/" /></div>
+        <button type="button" className="nav-link sp-open" aria-haspopup="dialog" aria-keyshortcuts="/ Control+K Meta+K" onClick={() => setSearching(true)}>
+          <span className="nav-link-icon" aria-hidden="true"><IconSearch /></span>
+          <span className="nav-link-label">Buscar</span>
+          <kbd aria-hidden="true">/</kbd>
+        </button>
         <NavLinks pathname={pathname} />
         <div className="sidebar-foot">
           <FocusPill />
           <AppearanceButton label />
-          <NavLink place={settings} pathname={pathname} />
+          <NavLink place={SETTINGS_PLACE} pathname={pathname} />
           <div className="sidebar-profile">
             <span className="profile-avatar" aria-hidden="true">{profile?.name?.slice(0, 1).toUpperCase() || "T"}</span>
             <span className="profile-name">{profile?.name || "Tu espacio"}</span>
@@ -98,7 +72,7 @@ export function AppNavigation({ profile, onSignOut }: AppNavigationProps) {
           <div className="mobile-nav-drawer">
             <NavLinks pathname={pathname} onNavigate={closeDrawer} />
             <div className="mobile-nav-foot">
-              <NavLink place={settings} pathname={pathname} onNavigate={closeDrawer} />
+              <NavLink place={SETTINGS_PLACE} pathname={pathname} onNavigate={closeDrawer} />
               <button type="button" onClick={onSignOut} className="nav-link mobile-signout">
                 <span className="nav-link-icon" aria-hidden="true"><SignOutIcon /></span>
                 Cerrar sesión
@@ -107,11 +81,14 @@ export function AppNavigation({ profile, onSignOut }: AppNavigationProps) {
           </div>
         </details>
         <FocusPill />
+        <button type="button" className="ap-open-icon" aria-haspopup="dialog" aria-label="Buscar" onClick={() => { closeDrawer(); setSearching(true); }}>
+          <IconSearch aria-hidden="true" />
+        </button>
         <AppearanceButton />
       </div>
 
       <nav className="tab-bar lg:hidden" aria-label="Accesos rápidos">
-        {tabs.map(({ label, href, icon: Icon }) => (
+        {TAB_PLACES.map(({ label, href, icon: Icon }) => (
           <Link key={href} href={href} onClick={closeDrawer} aria-current={isCurrent(pathname, href) && !drawerOpen ? "page" : undefined}>
             <span aria-hidden="true"><Icon className="size-5" /></span>
             {label}
@@ -126,6 +103,7 @@ export function AppNavigation({ profile, onSignOut }: AppNavigationProps) {
           Más
         </button>
       </nav>
+      <SearchPalette open={searching} onOpenChange={setSearching} />
     </>
   );
 }
@@ -133,7 +111,7 @@ export function AppNavigation({ profile, onSignOut }: AppNavigationProps) {
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   return (
     <nav className="nav-links" aria-label="Navegación principal">
-      {groups.map((group) => (
+      {PLACE_GROUPS.map((group) => (
         <div key={group.label} className="nav-group">
           <p>{group.label}</p>
           {group.places.map((place) => <NavLink key={place.href} place={place} pathname={pathname} onNavigate={onNavigate} />)}

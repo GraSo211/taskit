@@ -25,6 +25,14 @@ export default function YearClient({ data }: { data: { user: { name: string }; s
   const offset = (weekdayOfDateKey(days[0].dateKey) + 6) % 7;
   const day = days[selected];
 
+  // The months before the first thing done, and those still to come, say nothing.
+  const firstMonth = months.find((month) => month.total > 0)?.month ?? 13;
+  const lastMonth = isCurrent ? Number(todayKey.slice(5, 7)) : 12;
+  const shownMonths = months.filter(({ month }) => month >= firstMonth && month <= lastMonth);
+  const best = Math.max(0, ...shownMonths.map((month) => month.total));
+  const winners = shownMonths.filter((month) => month.total === best);
+  const isBest = (total: number) => shownMonths.length > 1 && winners.length === 1 && total === best;
+
   // On a phone the year is wider than the screen: start where there is something to see.
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -75,16 +83,14 @@ export default function YearClient({ data }: { data: { user: { name: string }; s
         </div>
       </div>
 
-      <table className="yr-table">
-        <caption>Mes a mes</caption>
-        <thead><tr><th scope="col">Mes</th><th scope="col">Completadas</th><th scope="col">Días con algo hecho</th></tr></thead>
-        <tbody>
-          {months.filter(({ month }) => !isCurrent || month <= Number(todayKey.slice(5, 7))).map((month) => <tr key={month.month}>
-            <th scope="row">{capitalize(format(`${year}-${String(month.month).padStart(2, "0")}-01`, { month: "long" }))}</th>
-            <td>{month.total}</td><td>{month.activeDays}</td>
-          </tr>)}
-        </tbody>
-      </table>
+      {shownMonths.length > 0 && <section aria-labelledby="yr-months">
+        <h2 id="yr-months" className="yr-subtitle">Mes a mes</h2>
+        <ul className="yr-bars">{shownMonths.map((month) => <li key={month.month} data-best={isBest(month.total)}>
+          <h3>{capitalize(format(`${year}-${String(month.month).padStart(2, "0")}-01`, { month: "long" }))}</h3>
+          <i aria-hidden="true"><b style={{ width: `${best ? (month.total / best) * 100 : 0}%` }} /></i>
+          <p><strong>{month.total}</strong> en {month.activeDays} {month.activeDays === 1 ? "día" : "días"}{isBest(month.total) && <span>El mejor</span>}</p>
+        </li>)}</ul>
+      </section>}
       <p className="yr-note">Cuenta rutinas diarias, tareas rápidas y días de eventos marcados. Las metas semanales no tienen un día concreto, así que no aparecen.</p>
     </section>
   </DashboardShell>;

@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   completionUpsert: vi.fn(),
   userFindUnique: vi.fn(),
   logUpdateMany: vi.fn(),
+  noteFindMany: vi.fn(),
+  paymentFindMany: vi.fn(),
   focusCreate: vi.fn(),
   checkinUpsert: vi.fn(),
 }));
@@ -27,7 +29,8 @@ vi.mock("@/lib/prisma", () => ({
     task: { findFirst: mocks.taskFindFirst, create: mocks.taskCreate, update: mocks.taskUpdate, findMany: mocks.taskFindMany },
     taskCompletion: { findMany: vi.fn(async () => []), upsert: mocks.completionUpsert },
     user: { findUnique: mocks.userFindUnique },
-    payment: { findFirst: mocks.paymentFindFirst, update: mocks.paymentUpdate },
+    note: { findMany: mocks.noteFindMany },
+    payment: { findFirst: mocks.paymentFindFirst, findMany: mocks.paymentFindMany, update: mocks.paymentUpdate },
     paymentCategory: { findFirst: mocks.categoryFindFirst },
     notificationPreference: { findUnique: mocks.prefFindUnique, upsert: mocks.prefUpsert },
     notificationLog: { findMany: vi.fn(async () => []), updateMany: mocks.logUpdateMany },
@@ -203,4 +206,22 @@ it("saves the mood of today when no day is given", async () => {
   await call("registrar_animo", { mood: 4 });
   expect(mocks.checkinUpsert.mock.calls[0][0]).toMatchObject({ where: { userId_date: { userId: "u1", date: day("2026-12-22") } }, update: { mood: 4 } });
   vi.useRealTimers();
+});
+
+describe("buscar", () => {
+  it("looks through tasks, subtasks, notes and payments, only among what belongs to the user", async () => {
+    const base = { frequency: null, undated: false, startDate: day("2026-01-05"), timezone: TZ, subtasks: [] };
+    mocks.taskFindMany.mockResolvedValue([
+      { ...base, id: "t1", type: "ONE_OFF", title: "Pintar la reja", undated: true },
+      { ...base, id: "p1", type: "PROJECT", title: "Casa", subtasks: [{ id: "s1", title: "Pintar el baño" }] },
+    ]);
+    mocks.noteFindMany.mockResolvedValue([{ id: "n1", text: "Colores\n- pintar en verde", color: "yellow", pinned: false, createdAt: new Date(0) }]);
+    mocks.paymentFindMany.mockResolvedValue([{ id: "y1", title: "Pintor", category: { name: "Casa" } }]);
+
+    const found = JSON.parse((await call("buscar", { text: "PINT" })).content[0].text) as Array<{ id: string }>;
+    expect(found.map((item) => item.id)).toEqual(["t1", "s1", "y1", "n1"]);
+    for (const query of [mocks.taskFindMany, mocks.noteFindMany, mocks.paymentFindMany]) {
+      expect(query.mock.calls[0][0].where).toMatchObject({ userId: "u1" });
+    }
+  });
 });

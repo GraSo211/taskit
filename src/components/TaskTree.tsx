@@ -10,7 +10,6 @@ type Props = { taskId: string; taskTitle: string; subtasks: Subtask[]; onToggle:
 export function TaskTree({ taskTitle, subtasks, onToggle, onAdd, onRename, onDelete, onMove }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null); const [deleteNode, setDeleteNode] = useState<Subtask | null>(null); const [flatAdd, setFlatAdd] = useState(false); const flat = subtasks;
   async function act(key: string, callback: () => Promise<void>) { setBusyId(key); try { await callback(); } finally { setBusyId(null); } }
-  function leaves(node: Subtask): Subtask[] { return node.children.length ? node.children.flatMap(leaves) : [node]; }
   function toggle(node: Subtask, completed: boolean) { void act(node.id, () => onToggle(node.id, completed)); }
   function add(node: Subtask) { setBusyId(`add-${node.id}`); }
   function findSiblings(nodes: Subtask[], node: Subtask): Subtask[] { for (const current of nodes) { if (current.children.some((child) => child.id === node.id)) return current.children; const found = findSiblings(current.children, node); if (found.length) return found; } return flat; }
@@ -24,7 +23,7 @@ export function TaskTree({ taskTitle, subtasks, onToggle, onAdd, onRename, onDel
       onEdit={(target) => setBusyId(`edit-${target.id}`)} onCancel={() => setBusyId(null)} onDelete={setDeleteNode} onMove={move} onChangeParent={changeParent} />)}</ul>
     {flatAdd ? <SubtaskEditor label="Tarea nueva del proyecto" onCancel={() => setFlatAdd(false)} onSave={(title) => onAdd(null, title)} />
       : <button type="button" className="ui-button-ghost" onClick={() => setFlatAdd(true)}>+ Añadir tareas</button>}
-    {deleteNode && <DeleteBranchDialog title={deleteNode.title} count={leaves(deleteNode).length} onCancel={() => setDeleteNode(null)} onConfirm={() => { void act(deleteNode.id, async () => { await onDelete(deleteNode.id); setDeleteNode(null); }); }} />}
+    {deleteNode && <DeleteBranchDialog title={deleteNode.title} count={flatten(deleteNode).length - 1} onCancel={() => setDeleteNode(null)} onConfirm={() => { void act(deleteNode.id, async () => { await onDelete(deleteNode.id); setDeleteNode(null); }); }} />}
   </div>;
 }
 function flatten(node: Subtask): Subtask[] { return [node, ...node.children.flatMap(flatten)]; }

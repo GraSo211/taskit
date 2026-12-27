@@ -2,7 +2,7 @@
 
 ## Idea
 
-**Un paso cada día.** Taskit se parece a las cosas de papel que uno tiene a mano: un calendario en la pared, un corcho con notas, una agenda de espiral, un temporizador de cocina. Cada pantalla toma un objeto y lo usa de verdad. Hoy tiene un paisaje que cambia con la hora y crece con lo que se completa.
+**Un paso cada día.** Taskit se parece a las cosas de papel que uno tiene a mano: un calendario en la pared, un corcho con notas, una agenda de espiral, un temporizador de cocina, carpetas, una tarjeta de sellos, un recibo. Cada pantalla toma un objeto y lo usa de verdad. Hoy tiene un paisaje que cambia con la hora y crece con lo que se completa.
 
 Los objetos van donde aportan. Las listas, los formularios y los ajustes siguen siendo tarjetas sencillas.
 
@@ -47,7 +47,9 @@ Escala de 4 px. Radios: `--radius-sm` para controles, `--radius-md` para tarjeta
 
 ## Movimiento
 
-- Solo `transform` y `opacity`, y siempre como respuesta a algo: completar, arrancar la hoja, girar la perilla. Lo único continuo es el vaivén lento del paisaje.
+- Solo `transform` y `opacity`, y siempre como respuesta a algo: completar, arrancar la hoja, girar la perilla. El confeti cae una vez, al terminar el día.
+- Un contenedor de diálogos no conserva `transform` al terminar su animación: encerraría a los que usan `position: fixed`.
+- Lo único continuo es el vaivén lento del paisaje.
 - Con `prefers-reduced-motion: reduce` se muestra el estado final.
 - El contenido se ve aunque una animación no llegue a empezar.
 
@@ -67,6 +69,12 @@ Escala de 4 px. Radios: `--radius-sm` para controles, `--radius-md` para tarjeta
 | Hoy | `src/components/today/`, `hoy.css` |
 | Calendario, notas, enfoque | `src/app/calendar/`, `src/app/notas/`, `src/app/enfoque/` |
 | Semana | `src/components/week/` |
+| Rutinas (racha y doce semanas) | `src/components/routines/`, `src/components/CompletionCharts.tsx` |
+| Proyectos (carpetas) y su árbol de tareas | `src/app/projects/`, `src/components/TaskTree*.tsx` |
+| Eventos (tarjeta de sellos) | `src/components/EventCard.tsx`, `EventGrid.tsx`, `events.css` |
+| Pagos (recibo) | `src/app/pagos/` |
+| Buscador | `src/components/search/`, `src/lib/search-logic.ts` |
+| Menú «···» de una fila | `src/components/MoreMenu.tsx` |
 | Portada | `src/app/inicio/` |
 
-`globals.css` guarda la estructura común y las clases de Proyectos, Eventos, Pagos e Historial.
+`globals.css` guarda la estructura común y las clases compartidas; `views.css`, los diálogos y formularios de Proyectos, Eventos y Pagos.

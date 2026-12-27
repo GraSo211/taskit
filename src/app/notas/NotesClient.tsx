@@ -102,7 +102,7 @@ const paper = (color: NoteColor, id: string) => ({ "--note": `var(--note-${color
 
 function NoteCard({ note, onEdit, onPin, onToggle }: { note: BoardNote; onEdit: () => void; onPin: () => void; onToggle: (line: number) => void }) {
   const saving = note.id.startsWith("temp-");
-  return <article className="nt" style={paper(note.color, note.id)} data-pinned={note.pinned} aria-busy={saving}>
+  return <article className="nt" data-find={note.id} style={paper(note.color, note.id)} data-pinned={note.pinned} aria-busy={saving}>
     <button type="button" className="nt-pin" disabled={saving} aria-pressed={note.pinned} title={note.pinned ? "Soltar" : "Fijar arriba"}
       aria-label={note.pinned ? "Soltar la nota" : "Fijar la nota arriba"} onClick={onPin}><IconPin className="size-5" /></button>
     <button type="button" className="nt-open" disabled={saving} aria-label="Editar la nota" onClick={onEdit} />

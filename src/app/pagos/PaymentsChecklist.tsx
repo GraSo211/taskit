@@ -153,7 +153,7 @@ function PaymentList({ title, items, busyId, onToggle, onEdit, onReset }: { titl
     <ul className="pg-list">{items.map((item) => {
       const busy = busyId === item.id;
       const due = item.dueDateKey ? `${item.overdue && !item.paid ? "Venció" : "Vence"} el ${Number(item.dueDateKey.slice(8))}` : "Sin fecha";
-      return <li key={item.id} data-paid={item.paid}>
+      return <li key={item.id} data-find={item.id} data-paid={item.paid}>
         <button type="button" className="pg-check" disabled={busy} aria-pressed={item.paid} aria-label={`${item.paid ? "Marcar como pendiente" : "Marcar como pagado"}: ${item.title}`} onClick={() => onToggle(item)}>{item.paid && <IconCheck className="size-5" />}</button>
         <div className="pg-text">
           <h4>{item.title}</h4>
