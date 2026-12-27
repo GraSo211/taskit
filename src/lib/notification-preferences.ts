@@ -95,8 +95,11 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
       orderBy: { updatedAt: "desc" },
       select: { timezone: true },
     });
-    preference = await prisma.notificationPreference.create({
-      data: { userId: user.id, timezone: lastTask?.timezone ?? "UTC" },
+    // Two tabs may open the page for the first time at once: the second keeps the row of the first.
+    preference = await prisma.notificationPreference.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, timezone: lastTask?.timezone ?? "UTC" },
+      update: {},
     });
   }
 
