@@ -1,8 +1,8 @@
 name: notification tick
 
+# Manual only. GitHub delays scheduled runs for hours, so the real scheduler is
+# cron-job.org (see "Scheduler" in README.md). A run sends whatever is due.
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
