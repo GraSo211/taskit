@@ -10,6 +10,7 @@ import { IconCheck } from "@/components/icons";
 import { signOut } from "@/lib/auth-client";
 import type { PaymentMonthItem, PaymentsPageData } from "@/lib/payment-types";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
+import { formatARS } from "@/lib/payment-logic";
 import "@/app/views.css";
 import "./pagos.css";
 
@@ -184,9 +185,6 @@ function byDueDate(a: PaymentMonthItem, b: PaymentMonthItem) {
   return (a.dueDateKey ?? "9999-99-99").localeCompare(b.dueDateKey ?? "9999-99-99") || a.title.localeCompare(b.title, "es");
 }
 
-function formatARS(amount: number) {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount);
-}
 
 function capitalizeMonth(label: string) {
   return label ? label[0].toLocaleUpperCase("es-ES") + label.slice(1) : label;

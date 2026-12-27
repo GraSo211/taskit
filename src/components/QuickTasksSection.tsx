@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createQuickTask, deleteQuickTask, setQuickTaskCarryOver, updateQuickTask } from "@/app/actions/quick-tasks";
 import { IconCheck } from "@/components/icons";
 import type { QuickTask } from "@/lib/dashboard-types";
+import { longDate } from "@/lib/display-text";
 
 
 export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver, onToggle }: { tasks: QuickTask[]; selectedDateKey: string; todayKey: string; carryOver: boolean; onToggle: (task: QuickTask) => void }) {
@@ -18,7 +19,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
   const [addedConfirmation, setAddedConfirmation] = useState("");
   const carryEnabled = optimisticCarry !== null && optimisticCarry !== carryOver ? optimisticCarry : carryOver;
   const completedCount = tasks.filter((task) => task.completed).length;
-  const selectedDateLabel = selectedDateKey === todayKey ? "hoy" : `el ${new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedDateKey}T12:00:00`))}`;
+  const selectedDateLabel = selectedDateKey === todayKey ? "hoy" : `el ${longDate(selectedDateKey)}`;
 
   async function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +42,7 @@ export function QuickTasksSection({ tasks, selectedDateKey, todayKey, carryOver,
       setTitle("");
       setTime("");
       if (addedDateKey !== selectedDateKey) {
-        const readableDate = new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${addedDateKey}T12:00:00`));
+        const readableDate = longDate(addedDateKey);
         setAddedConfirmation(`Añadida para el ${readableDate}.`);
       }
       router.refresh();

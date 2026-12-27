@@ -4,6 +4,7 @@ import { startTransition, useOptimistic, useState } from "react";
 import { saveCheckin } from "@/app/actions/day";
 import { DAY_LINE_MAX_LENGTH, ENERGY_LABELS, MOOD_LABELS, type DayCheckin } from "@/lib/personal-types";
 import { addDays } from "@/lib/task-time";
+import { formatDay } from "@/lib/display-text";
 
 const mouths = ["M9 17.5q3-3 6 0", "M9 17q3-1.6 6 0", "M9 16.2h6", "M8.5 15.4q3.5 3 7 0", "M8 14.5h8q-.8 4.2-4 4.2T8 14.5Z"];
 
@@ -53,11 +54,8 @@ export function CheckinCard({ checkins, dateKey }: { checkins: DayCheckin[]; dat
     </label>
     {previous.some((day) => day.mood) && <ol className="ck-week" aria-label="Ánimo de los últimos días">{previous.map(({ key, mood }) => <li key={key}>
       {mood ? <Face mood={mood} /> : <i />}
-      <span aria-hidden="true">{weekday(key, "narrow")}</span><span className="sr-only">{weekday(key, "long")}: {mood ? MOOD_LABELS[mood - 1] : "sin anotar"}</span>
+      <span aria-hidden="true">{formatDay(key, { weekday: "narrow" })}</span><span className="sr-only">{formatDay(key, { weekday: "long" })}: {mood ? MOOD_LABELS[mood - 1] : "sin anotar"}</span>
     </li>)}</ol>}
     {failed && <p role="alert" className="hy-alert">No pudimos guardarlo. Inténtalo de nuevo.</p>}
   </section>;
 }
-
-const weekday = (dateKey: string, style: "narrow" | "long") =>
-  new Intl.DateTimeFormat("es", { weekday: style }).format(new Date(`${dateKey}T12:00:00`));

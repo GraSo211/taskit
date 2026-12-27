@@ -7,7 +7,7 @@ import { createPayment, createPaymentCategory, importOdsPayments, setPaymentActi
 import { DashboardShell } from "@/components/DashboardShell";
 import { useDialogKeyboard } from "@/components/useDialogKeyboard";
 import { signOut } from "@/lib/auth-client";
-import { isValidMonthKey, monthsElapsed } from "@/lib/payment-logic";
+import { isValidMonthKey, monthsElapsed, formatARS } from "@/lib/payment-logic";
 import type { PaymentAdminItem, PaymentAdminPageData, PaymentKind } from "@/lib/payment-types";
 import "@/app/views.css";
 
@@ -253,9 +253,6 @@ function readableMonth(monthKey: string) {
   return new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1));
 }
 
-function formatARS(amount: number) {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount);
-}
 
 function slug(value: string) {
   return value.toLocaleLowerCase("es").replace(/[^a-z0-9]+/g, "-");

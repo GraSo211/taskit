@@ -1,9 +1,8 @@
 import Link from "next/link";
 import type { DashboardData, DashboardTask } from "@/lib/dashboard-types";
 import { recentTotals } from "@/lib/today-logic";
-
-const format = (dateKey: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
+import { formatDay, longDate } from "@/lib/display-text";
+import { formatARS } from "@/lib/payment-logic";
 
 export function RhythmCard({ tasks }: { tasks: DashboardTask[] }) {
   const days = recentTotals(tasks);
@@ -12,10 +11,10 @@ export function RhythmCard({ tasks }: { tasks: DashboardTask[] }) {
   return <section className="bt" aria-labelledby="bt-rhythm">
     <header className="bt-head"><h2 id="bt-rhythm">Últimos 7 días</h2><Link href="/year">Ver el año</Link></header>
     <p className="bt-figure"><strong>{done}</strong> {done === 1 ? "rutina cumplida" : "rutinas cumplidas"}</p>
-    <ol className="bt-bars">{days.map((day) => <li key={day.dateKey} title={`${format(day.dateKey, { weekday: "long", day: "numeric" })}: ${day.done} de ${day.due}`}>
+    <ol className="bt-bars">{days.map((day) => <li key={day.dateKey} title={`${formatDay(day.dateKey, { weekday: "long", day: "numeric" })}: ${day.done} de ${day.due}`}>
       <span className="bt-bar" aria-hidden="true"><i style={{ height: `${day.due ? (day.done / day.due) * 100 : 0}%` }} /></span>
-      <span aria-hidden="true">{format(day.dateKey, { weekday: "narrow" })}</span>
-      <span className="sr-only">{format(day.dateKey, { weekday: "long" })}: {day.done} de {day.due}</span>
+      <span aria-hidden="true">{formatDay(day.dateKey, { weekday: "narrow" })}</span>
+      <span className="sr-only">{formatDay(day.dateKey, { weekday: "long" })}: {day.done} de {day.due}</span>
     </li>)}</ol>
   </section>;
 }
@@ -30,13 +29,13 @@ export function EventCard({ events, todayKey }: { events: DashboardData["events"
     <h2>Próximo evento</h2>
     {upcoming ? <>
       <strong>{upcoming.event.title}</strong>
-      <span>{upcoming.dateKey === todayKey ? `Hoy, día ${upcoming.event.days.findIndex((day) => day.dateKey === upcoming.dateKey) + 1} de ${upcoming.event.duration}` : format(upcoming.dateKey, { weekday: "long", day: "numeric", month: "long" })}</span>
+      <span>{upcoming.dateKey === todayKey ? `Hoy, día ${upcoming.event.days.findIndex((day) => day.dateKey === upcoming.dateKey) + 1} de ${upcoming.event.duration}` : longDate(upcoming.dateKey)}</span>
     </> : <span>Nada a la vista</span>}
   </Link>;
 }
 
 export function PaymentsCard({ payments }: { payments: DashboardData["payments"] }) {
-  const amount = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(payments.pendingTotal);
+  const amount = formatARS(payments.pendingTotal);
   return <Link className="bt bt-link" href="/pagos">
     <h2>Pagos del mes</h2>
     {payments.pendingCount > 0 ? <>

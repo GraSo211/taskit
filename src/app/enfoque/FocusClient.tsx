@@ -12,6 +12,7 @@ import type { FocusSessionItem } from "@/lib/personal-types";
 import { addDays } from "@/lib/task-time";
 import { Breathe } from "./Breathe";
 import { Dial } from "./Dial";
+import { formatDay, formatMinutes } from "@/lib/display-text";
 import "./focus.css";
 
 export type FocusOption = { label: string; items: Array<{ id: string; title: string }> };
@@ -80,8 +81,6 @@ export function FocusClient({ userName, options, sessions }: { userName: string;
   </DashboardShell>;
 }
 
-const format = (dateKey: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
-const duration = (minutes: number) => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 
 function Sessions({ sessions, today }: { sessions: FocusSessionItem[]; today: string }) {
   const totals = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
@@ -89,15 +88,15 @@ function Sessions({ sessions, today }: { sessions: FocusSessionItem[]; today: st
   const most = Math.max(60, ...totals.map((day) => day.minutes));
   const week = totals.reduce((sum, day) => sum + day.minutes, 0);
   return <section className="bt fo-sessions" aria-labelledby="fo-sessions">
-    <header className="bt-head"><h2 id="fo-sessions">Últimas sesiones</h2>{week > 0 && <p>{duration(week)} en 7 días</p>}</header>
-    <ol className="bt-bars">{totals.map((day) => <li key={day.dateKey} title={`${format(day.dateKey, { weekday: "long" })}: ${duration(day.minutes)}`}>
+    <header className="bt-head"><h2 id="fo-sessions">Últimas sesiones</h2>{week > 0 && <p>{formatMinutes(week)} en 7 días</p>}</header>
+    <ol className="bt-bars">{totals.map((day) => <li key={day.dateKey} title={`${formatDay(day.dateKey, { weekday: "long" })}: ${formatMinutes(day.minutes)}`}>
       <span className="bt-bar" aria-hidden="true"><i style={{ height: `${(day.minutes / most) * 100}%` }} /></span>
-      <span aria-hidden="true">{format(day.dateKey, { weekday: "narrow" })}</span>
-      <span className="sr-only">{format(day.dateKey, { weekday: "long" })}: {duration(day.minutes)}</span>
+      <span aria-hidden="true">{formatDay(day.dateKey, { weekday: "narrow" })}</span>
+      <span className="sr-only">{formatDay(day.dateKey, { weekday: "long" })}: {formatMinutes(day.minutes)}</span>
     </li>)}</ol>
     {sessions.length > 0 ? <ul className="fo-list">{sessions.slice(0, 6).map((session) => <li key={session.id}>
       <strong>{session.minutes} min</strong><span>{session.title || "Sin tarea concreta"}</span>
-      <time dateTime={session.startedAt}>{session.dateKey === today ? "hoy" : format(session.dateKey, { weekday: "short" })}, {new Date(session.startedAt).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</time>
+      <time dateTime={session.startedAt}>{session.dateKey === today ? "hoy" : formatDay(session.dateKey, { weekday: "short" })}, {new Date(session.startedAt).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</time>
     </li>)}</ul> : <p className="td-empty">Aquí verás en qué se fue tu tiempo de enfoque.</p>}
   </section>;
 }

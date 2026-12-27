@@ -25,3 +25,8 @@ describe("note text", () => {
     expect(continueList("Pan", 3)).toBeNull();
   });
 });
+
+it("ticks an indented entry without moving it", () => {
+  expect(toggleNoteLine("- a\n  - b", 1)).toBe("- a\n  - [x] b");
+  expect(toggleNoteLine("- a\n  - [x] b", 1)).toBe("- a\n  - b");
+});

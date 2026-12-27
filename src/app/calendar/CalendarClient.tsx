@@ -13,8 +13,9 @@ import type { Phase, SceneName } from "@/lib/appearance";
 import { signOut } from "@/lib/auth-client";
 import { playCompletionSound } from "@/lib/completion-sound";
 import type { MonthData } from "@/lib/dal";
-import { addMonths, monthLabel } from "@/lib/payment-logic";
+import { addMonths, monthLabel, formatARS } from "@/lib/payment-logic";
 import { applyWeekPatch, type WeekDay, type WeekItem, type WeekPatch } from "@/lib/week-logic";
+import { capitalize, formatDay, longDate } from "@/lib/display-text";
 import "./calendar.css";
 
 /** One landscape per month, following the seasons of the southern hemisphere. */
@@ -25,9 +26,6 @@ const MONTH_SCENES: Array<[SceneName, Phase]> = [
 const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const MAX_STICKIES = 3;
 
-const format = (dateKey: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
-const money = (amount: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount);
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Payment = MonthData["payments"][number];
 type AddPatch = { kind: "add"; item: WeekItem; dateKey: string };
 
@@ -106,7 +104,7 @@ export function CalendarClient({ data }: { data: MonthData }) {
   function move(item: WeekItem, dateKey: string) {
     if (!item.canMove || dateKey < todayKey || dateKey === item.tickKey) return;
     void mutate({ kind: "move", id: item.id, dateKey }, () => updateQuickTask({ taskId: item.id, title: item.title, reminderTime: item.time, dateKey }),
-      "No pudimos mover la tarea. Inténtalo de nuevo.", `${item.title} pasa al ${format(dateKey, { weekday: "long", day: "numeric", month: "long" })}.`);
+      "No pudimos mover la tarea. Inténtalo de nuevo.", `${item.title} pasa al ${longDate(dateKey)}.`);
   }
   function add(title: string, time: string | null, dateKey: string) {
     tempId.current += 1;
@@ -137,7 +135,7 @@ export function CalendarClient({ data }: { data: MonthData }) {
           <div ref={sheetRef} className="cal-sheet">
             <header className="cal-head">
               <Scene scene={scene} phase={phase} done={activeDays} total={inMonth.length} still />
-              <h1><span>{capitalize(format(`${monthKey}-01`, { month: "long" }))}</span> <small>{monthKey.slice(0, 4)}</small></h1>
+              <h1><span>{capitalize(formatDay(`${monthKey}-01`, { month: "long" }))}</span> <small>{monthKey.slice(0, 4)}</small></h1>
             </header>
             <div className="cal-weekdays" aria-hidden="true">{WEEKDAYS.map((name) => <span key={name}><b>{name}</b><i>{name.slice(0, 1)}</i></span>)}</div>
             <ol className="cal-days" aria-label="Días del mes. Usa las flechas para recorrerlos." onKeyDown={grid.onKeyDown}>{days.map((entry) => <DayCell key={entry.dateKey} day={entry} payments={payments.filter((payment) => payment.dateKey === entry.dateKey)}
@@ -167,7 +165,7 @@ function DayCell({ day, payments, todayKey, outside, selected, tabIndex, over, c
   const hidden = notes.length + payments.length - shown.length - shownPayments.length;
   const isToday = day.dateKey === todayKey;
   const label = [
-    format(day.dateKey, { weekday: "long", day: "numeric", month: "long" }), isToday && "hoy",
+    longDate(day.dateKey), isToday && "hoy",
     notes.length > 0 && `${notes.length} ${notes.length === 1 ? "tarea" : "tareas"}`, payments.length > 0 && `${payments.length} ${payments.length === 1 ? "pago" : "pagos"}`,
     routines.length > 0 && `${doneRoutines} de ${routines.length} rutinas`,
   ].filter(Boolean).join(", ");
@@ -207,8 +205,8 @@ function DayPanel({ day, todayKey, payments, message, onTick, onMove, onAdd }: {
 
   return <aside className="cal-panel" aria-labelledby="cal-panel">
     <header>
-      <h2 id="cal-panel">{isToday ? "Hoy" : capitalize(format(day.dateKey, { weekday: "long", day: "numeric" }))}</h2>
-      <p>{isToday ? format(day.dateKey, { weekday: "long", day: "numeric", month: "long" }) : format(day.dateKey, { month: "long", year: "numeric" })}</p>
+      <h2 id="cal-panel">{isToday ? "Hoy" : capitalize(formatDay(day.dateKey, { weekday: "long", day: "numeric" }))}</h2>
+      <p>{isToday ? longDate(day.dateKey) : formatDay(day.dateKey, { month: "long", year: "numeric" })}</p>
     </header>
     {day.items.length > 0 && <div className="cal-progress" role="img" aria-label={`${done} de ${day.items.length} hechas`}>
       <span><i style={{ width: `${(done / day.items.length) * 100}%` }} /></span><b>{done} de {day.items.length}</b></div>}
@@ -225,7 +223,7 @@ function DayPanel({ day, todayKey, payments, message, onTick, onMove, onAdd }: {
         {item.canMove && <MoveTo label={`Mover ${item.title} a otro día`} dateKey={day.dateKey} todayKey={todayKey} onMove={(dateKey) => onMove(item, dateKey)} />}
       </li>)}
       {payments.map((payment) => <li key={payment.id} data-done={payment.paid} data-kind="PAYMENT"><i className="cal-mark" aria-hidden="true" />
-        <span className="cal-item"><span>{payment.title}</span><small>{payment.paid ? "Pagado" : "Vence este día"}, {money(payment.amount)}</small></span><Link href="/pagos">Ver</Link></li>)}
+        <span className="cal-item"><span>{payment.title}</span><small>{payment.paid ? "Pagado" : "Vence este día"}, {formatARS(payment.amount)}</small></span><Link href="/pagos">Ver</Link></li>)}
     </ul> : <p className="cal-free">{day.dateKey < todayKey ? "Ese día no quedó nada anotado." : "Día libre."}</p>}
     {day.dateKey >= todayKey && <form onSubmit={submit}>
       <input className="ui-field" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Añadir a este día" aria-label="Tarea nueva para este día" autoComplete="off" enterKeyHint="done" />

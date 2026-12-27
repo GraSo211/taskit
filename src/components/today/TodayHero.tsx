@@ -5,7 +5,7 @@ import { IconFlame, IconStar } from "@/components/icons";
 import { Scene, sceneInk } from "@/components/scene/Scene";
 import { greetingFor, phaseOfHour } from "@/lib/appearance";
 import { levelFor } from "@/lib/today-logic";
-import { longDate } from "./capture-text";
+import { longDate } from "@/lib/display-text";
 
 type TodayHeroProps = {
   /** Null until the device says what time it is. */

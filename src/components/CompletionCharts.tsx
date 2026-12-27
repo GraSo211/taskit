@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { useDayGrid } from "./day-grid";
+import { formatDay } from "@/lib/display-text";
 
 type DailyPoint = { dateKey: string; completed: boolean; scheduled: boolean; count: number };
 export type DailyGridCell = { dateKey: string; point?: DailyPoint; column: number; row: number };
@@ -28,7 +29,6 @@ export function buildDailyCalendarGrid(points: DailyPoint[], weeks = WEEKS): Dai
 
 export function nextDailyCount(count: number, target: number) { return count >= target ? 0 : count + 1; }
 
-const format = (dateKey: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
 
 function describe({ point }: DailyGridCell, target: number) {
   if (!point) return "sin datos";
@@ -56,13 +56,13 @@ export function CompletionChart({ history, title, targetCount = 1, todayKey, onC
       const month = cell?.dateKey.slice(0, 7);
       // Two labels in a row would run into each other.
       const isNew = cell && month !== columns[index - 1]?.dateKey.slice(0, 7) && !(index === 0 && columns[1] && month !== columns[1].dateKey.slice(0, 7));
-      return <span key={index} className="hg-month" aria-hidden="true">{isNew ? format(cell.dateKey, { month: "short" }) : ""}</span>;
+      return <span key={index} className="hg-month" aria-hidden="true">{isNew ? formatDay(cell.dateKey, { month: "short" }) : ""}</span>;
     })}
     {ROWS.map(([label, name], row) => [
       <span key={name} className="hg-label" aria-hidden="true">{label}</span>,
       ...cells.filter((cell) => cell.row === row).map((cell) => {
         const count = cell.point?.count ?? 0;
-        const text = `${format(cell.dateKey, { weekday: "long", day: "numeric", month: "long" })}: ${describe(cell, targetCount)}`;
+        const text = `${formatDay(cell.dateKey, { weekday: "long", day: "numeric", month: "long" })}: ${describe(cell, targetCount)}`;
         const props = { className: "hg-cell", "data-state": stateOf(cell), "data-today": cell.dateKey === todayKey };
         return editable(cell)
           ? <button key={cell.dateKey} type="button" {...props} data-day={cell.dateKey} tabIndex={tabIndex(cell.dateKey)} title={text} aria-label={text} aria-pressed={cell.point?.completed}

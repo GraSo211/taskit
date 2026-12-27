@@ -16,7 +16,8 @@ export function toggleNoteLine(text: string, index: number): string {
   return text.split("\n").map((line, position) => {
     const item = position === index ? ITEM.exec(line) : null;
     if (!item) return line;
-    return (item[1] ?? " ").toLowerCase() === "x" ? `- ${item[2]}` : `- [x] ${item[2]}`;
+    const indent = line.slice(0, line.search(/\S/));
+    return `${indent}- ${(item[1] ?? " ").toLowerCase() === "x" ? "" : "[x] "}${item[2]}`;
   }).join("\n");
 }
 

@@ -25,6 +25,7 @@ import { aggregateProgress } from "@/lib/task-logic";
 import { localDateKey } from "@/lib/task-time";
 import type { TodayExtras } from "@/lib/personal-data";
 import { applyDashboardPatch, type DashboardPatch, type TodayItem } from "@/lib/today-logic";
+import { formatARS } from "@/lib/payment-logic";
 import "@/app/board.css";
 
 type View = "today" | "overview" | "daily" | "weekly";
@@ -294,7 +295,6 @@ function KanbanBoard({ data, onCreate, onEdit, onMove, onAdjustDaily }: { data: 
   </section>;
 }
 
-function formatARS(amount: number) { return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount); }
 function TaskEditor({ task, initialFrequency, onClose, onSaved }: { task?: DashboardTask; initialFrequency: "DAILY" | "WEEKLY"; onClose: () => void; onSaved: () => void }) {
   const [timezone] = useState(() => task?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [startDate] = useState(() => task?.startDate ?? localDateKey(new Date(), timezone));

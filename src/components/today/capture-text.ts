@@ -1,5 +1,6 @@
 import { parseCapture, type Captured } from "@/lib/quick-capture";
 import { addDays, localDateKey } from "@/lib/task-time";
+import { longDate } from "@/lib/display-text";
 
 const DAY_NAMES = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
@@ -14,10 +15,6 @@ export function deviceClock() {
 export function readCapture(text: string): Captured {
   const { today, time } = deviceClock();
   return parseCapture(text, today, time);
-}
-
-export function longDate(dateKey: string) {
-  return new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${dateKey}T12:00:00`));
 }
 
 /** "martes, 29 de diciembre, 16:00" or "se repite lun, mié, vie, 07:00". */

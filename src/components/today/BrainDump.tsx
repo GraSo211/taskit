@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { addDays } from "@/lib/task-time";
 import { splitLines, type Captured } from "@/lib/quick-capture";
 import { deviceClock, describeCapture, readCapture } from "./capture-text";
+import { capitalize } from "@/lib/display-text";
 
 type Choice = "auto" | "today" | "tomorrow" | "none";
 const MAX_LINES = 50;
@@ -74,5 +75,3 @@ export function BrainDump({ initialText, onSave, onClose }: {
     </div>
   </form>;
 }
-
-function capitalize(text: string) { return text.charAt(0).toUpperCase() + text.slice(1); }

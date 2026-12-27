@@ -8,12 +8,11 @@ import { signOut } from "@/lib/auth-client";
 import { MOOD_LABELS, type DayCheckin } from "@/lib/personal-types";
 import { weekdayOfDateKey } from "@/lib/task-time";
 import type { YearDay, YearSummary } from "@/lib/year-logic";
+import { capitalize, formatDay } from "@/lib/display-text";
 import "./year.css";
 
 const things = (count: number) => count === 0 ? "nada completado" : count === 1 ? "1 completada" : `${count} completadas`;
-const format = (dateKey: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
-const fullDay = (dateKey: string) => format(dateKey, { weekday: "long", day: "numeric", month: "long" });
+const fullDay = (dateKey: string) => formatDay(dateKey, { weekday: "long", day: "numeric", month: "long" });
 
 export default function YearClient({ data, checkins }: { data: { user: { name: string }; summary: YearSummary }; checkins: DayCheckin[] }) {
   const router = useRouter();
@@ -78,7 +77,7 @@ export default function YearClient({ data, checkins }: { data: { user: { name: s
           <div className="yr-months" aria-hidden="true">
             {months.map(({ month }) => {
               const first = days.findIndex((item) => Number(item.dateKey.slice(5, 7)) === month);
-              return <span key={month} style={{ gridColumnStart: Math.floor((first + offset) / 7) + 1 }}>{format(days[first].dateKey, { month: "short" })}</span>;
+              return <span key={month} style={{ gridColumnStart: Math.floor((first + offset) / 7) + 1 }}>{formatDay(days[first].dateKey, { month: "short" })}</span>;
             })}
           </div>
           <div className="yr-grid" ref={gridRef} role="group" aria-label={`Días de ${year}. Usa las flechas para recorrerlos.`} onKeyDown={onKeyDown}>
@@ -98,7 +97,7 @@ export default function YearClient({ data, checkins }: { data: { user: { name: s
       {shownMonths.length > 0 && <section aria-labelledby="yr-months">
         <h2 id="yr-months" className="yr-subtitle">Mes a mes</h2>
         <ul className="yr-bars">{shownMonths.map((month) => <li key={month.month} data-best={isBest(month.total)}>
-          <h3>{capitalize(format(`${year}-${String(month.month).padStart(2, "0")}-01`, { month: "long" }))}</h3>
+          <h3>{capitalize(formatDay(`${year}-${String(month.month).padStart(2, "0")}-01`, { month: "long" }))}</h3>
           <i aria-hidden="true"><b style={{ width: `${best ? (month.total / best) * 100 : 0}%` }} /></i>
           <p><strong>{month.total}</strong> en {month.activeDays} {month.activeDays === 1 ? "día" : "días"}{isBest(month.total) && <span>El mejor</span>}</p>
         </li>)}</ul>
@@ -115,5 +114,3 @@ function Cell({ day, mood, text, index, row, future, selected, onSelect }: {
   return <button type="button" data-level={mood === null ? day.level : 0} data-mood={mood ?? undefined} disabled={future} tabIndex={selected ? 0 : -1} aria-pressed={selected}
     aria-label={label} title={future ? undefined : label} style={row ? { gridRowStart: row } : undefined} onClick={() => onSelect(index)} />;
 }
-
-function capitalize(text: string) { return text.charAt(0).toUpperCase() + text.slice(1); }

@@ -11,11 +11,12 @@ import { buildToday, dayStreak, FOCUS_LIMIT, groupByMoment, nextTapCount, nextUp
 import type { TodayExtras } from "@/lib/personal-data";
 import { EventCard, PaymentsCard, RhythmCard } from "./BentoCards";
 import { BrainDump } from "./BrainDump";
-import { describeCapture, deviceClock, longDate, readCapture } from "./capture-text";
+import { describeCapture, deviceClock, readCapture } from "./capture-text";
 import { CheckinCard } from "./CheckinCard";
 import { FocusCard } from "./FocusCard";
 import { HabitTiles } from "./HabitTiles";
 import { TodayHero } from "./TodayHero";
+import { longDate } from "@/lib/display-text";
 import "./today.css";
 import "./bento.css";
 import "./hoy.css";

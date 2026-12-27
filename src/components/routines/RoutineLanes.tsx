@@ -3,21 +3,20 @@ import { IconCheck, IconFlame } from "@/components/icons";
 import type { DashboardTask } from "@/lib/dashboard-types";
 import { addDays } from "@/lib/task-time";
 import { completionRate, routineStreak } from "@/lib/today-logic";
+import { capitalize, longDate } from "@/lib/display-text";
 import "./routines.css";
 
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-const longDay = (dateKey: string) => new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${dateKey}T12:00:00`));
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function DayNav({ dateKey, todayKey, onGo }: { dateKey: string; todayKey: string; onGo: (dateKey: string | null) => void }) {
   const previous = addDays(dateKey, -1);
   const next = addDays(dateKey, 1);
   const isToday = dateKey === todayKey;
   return <div className="rt-nav" role="group" aria-label="Elegir día">
-    <h2 aria-live="polite">{isToday && <span>Hoy, </span>}{isToday ? longDay(dateKey) : capitalize(longDay(dateKey))}</h2>
+    <h2 aria-live="polite">{isToday && <span>Hoy, </span>}{isToday ? longDate(dateKey) : capitalize(longDate(dateKey))}</h2>
     {!isToday && <button type="button" className="ui-button-ghost" onClick={() => onGo(null)}>Volver a hoy</button>}
-    <button type="button" className="rt-arrow" onClick={() => onGo(previous)} aria-label={`Ver ${longDay(previous)}`}>‹</button>
-    <button type="button" className="rt-arrow" onClick={() => onGo(next)} disabled={next > todayKey} aria-label={`Ver ${longDay(next)}`}>›</button>
+    <button type="button" className="rt-arrow" onClick={() => onGo(previous)} aria-label={`Ver ${longDate(previous)}`}>‹</button>
+    <button type="button" className="rt-arrow" onClick={() => onGo(next)} disabled={next > todayKey} aria-label={`Ver ${longDate(next)}`}>›</button>
   </div>;
 }
 

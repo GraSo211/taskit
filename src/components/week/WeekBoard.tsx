@@ -13,15 +13,13 @@ import type { WeekData } from "@/lib/dal";
 import type { DayCheckin, FocusSessionItem } from "@/lib/personal-types";
 import { reviewWeek } from "@/lib/week-review";
 import { WeekReview } from "./WeekReview";
+import { capitalize, formatDay, longDate } from "@/lib/display-text";
 import "./week.css";
 
 const UNDATED = "undated";
 export type WeekExtras = WeekData & { checkins: DayCheckin[]; focusSessions: FocusSessionItem[] };
 type Board = { days: WeekDay[]; undated: WeekItem[] };
 
-const format = (dateKey: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("es", options).format(new Date(`${dateKey}T12:00:00`));
-const fullDay = (dateKey: string) => format(dateKey, { weekday: "long", day: "numeric", month: "long" });
 
 function applyBoardPatch(board: Board, patch: WeekPatch): Board {
   const days = applyWeekPatch(board.days, patch);
@@ -80,7 +78,7 @@ export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; 
       from === UNDATED && dateKey ? { kind: "schedule", item, dateKey } : { kind: "move", id: item.id, dateKey },
       () => updateQuickTask({ taskId: item.id, title: item.title, reminderTime: dateKey ? item.time : null, dateKey }),
       "No pudimos mover la tarea. Inténtalo de nuevo.",
-      dateKey ? `${item.title} pasa al ${fullDay(dateKey)}.` : `${item.title} queda sin fecha.`,
+      dateKey ? `${item.title} pasa al ${longDate(dateKey)}.` : `${item.title} queda sin fecha.`,
     );
   }
 
@@ -108,7 +106,7 @@ export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; 
     ...(todayKey > weekEnd ? [{ value: todayKey, label: "Hoy" }] : []),
     ...board.days.filter((day) => day.dateKey >= todayKey).map((day) => ({
       value: day.dateKey,
-      label: `${capitalize(format(day.dateKey, { weekday: "long", day: "numeric" }))}${day.dateKey === todayKey ? " (hoy)" : ""}`,
+      label: `${capitalize(formatDay(day.dateKey, { weekday: "long", day: "numeric" }))}${day.dateKey === todayKey ? " (hoy)" : ""}`,
     })),
     ...(nextMonday > todayKey ? [{ value: nextMonday, label: "Lunes siguiente" }] : []),
     { value: UNDATED, label: "Sin fecha" },
@@ -148,9 +146,9 @@ export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; 
   const dayPage = (day: WeekDay) => {
     const past = day.dateKey < todayKey;
     const routines = day.items.filter((item) => item.kind === "ROUTINE");
-    return <section key={day.dateKey} aria-label={fullDay(day.dateKey)}
+    return <section key={day.dateKey} aria-label={longDate(day.dateKey)}
     className={`wk-day ${day.dateKey === todayKey ? "is-today" : ""} ${past ? "is-past" : ""} ${over === day.dateKey ? "is-over" : ""}`} {...dropZone(day.dateKey)}>
-    <h3><strong>{Number(day.dateKey.slice(8))}</strong><span>{format(day.dateKey, { weekday: "long" })}</span>{day.dateKey === todayKey && <em>Hoy</em>}</h3>
+    <h3><strong>{Number(day.dateKey.slice(8))}</strong><span>{formatDay(day.dateKey, { weekday: "long" })}</span>{day.dateKey === todayKey && <em>Hoy</em>}</h3>
     {past && routines.length > 0 && <p className="wk-past">{routines.filter((item) => item.done).length} de {routines.length} rutinas</p>}
     {day.items.length > 0 ? <ul>{day.items.map((item) => card(item, day.dateKey))}</ul> : <p className="wk-empty">Libre</p>}
   </section>;
@@ -160,7 +158,7 @@ export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; 
     <header className="wk-header">
       <div className="wk-ring">
         <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" /><circle cx="32" cy="32" r="27" pathLength="100" strokeDasharray={`${share} 100`} /></svg>
-        <div><h2 id="wk-title">{format(weekStart, { day: "numeric", month: "short" })} – {format(weekEnd, { day: "numeric", month: "short", year: "numeric" })}</h2>
+        <div><h2 id="wk-title">{formatDay(weekStart, { day: "numeric", month: "short" })} – {formatDay(weekEnd, { day: "numeric", month: "short", year: "numeric" })}</h2>
           <p>{items.length ? `${done} de ${items.length} hechas, ${share}%` : "Nada planeado todavía"}</p></div>
       </div>
       <div className="wk-nav">
@@ -186,5 +184,3 @@ export function WeekBoard({ week, undatedTasks, todayKey }: { week: WeekExtras; 
     <WeekReview review={reviewWeek({ ...week, days: board.days, todayKey })} todayKey={todayKey} />
   </section>;
 }
-
-function capitalize(text: string) { return text.charAt(0).toUpperCase() + text.slice(1); }
