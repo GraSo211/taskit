@@ -2,7 +2,7 @@
 
 import { startTransition, useOptimistic, useState } from "react";
 import { saveCheckin } from "@/app/actions/day";
-import { ENERGY_LABELS, MOOD_LABELS, type DayCheckin } from "@/lib/personal-types";
+import { DAY_LINE_MAX_LENGTH, ENERGY_LABELS, MOOD_LABELS, type DayCheckin } from "@/lib/personal-types";
 import { addDays } from "@/lib/task-time";
 
 const mouths = ["M9 17.5q3-3 6 0", "M9 17q3-1.6 6 0", "M9 16.2h6", "M8.5 15.4q3.5 3 7 0", "M8 14.5h8q-.8 4.2-4 4.2T8 14.5Z"];
@@ -16,16 +16,21 @@ export function Face({ mood }: { mood: number }) {
 }
 
 export function CheckinCard({ checkins, dateKey }: { checkins: DayCheckin[]; dateKey: string }) {
-  const saved = checkins.find((day) => day.dateKey === dateKey) ?? { dateKey, mood: null, energy: null };
+  const saved = checkins.find((day) => day.dateKey === dateKey) ?? { dateKey, mood: null, energy: null, line: null };
   const [today, patch] = useOptimistic(saved, (day, change: Partial<DayCheckin>) => ({ ...day, ...change }));
   const [failed, setFailed] = useState(false);
+  const [kept, setKept] = useState(false);
 
-  function save(change: { mood?: number | null; energy?: number | null }) {
+  function save(change: { mood?: number | null; energy?: number | null; line?: string }) {
     setFailed(false);
     startTransition(async () => {
       patch(change);
-      try { await saveCheckin({ dateKey, ...change }); } catch { setFailed(true); }
+      try { await saveCheckin({ dateKey, ...change }); if (change.line) setKept(true); } catch { setFailed(true); }
     });
+  }
+  function saveLine(field: HTMLTextAreaElement) {
+    const line = field.value.replace(/\s+/g, " ").trim();
+    if (line !== (today.line ?? "")) save({ line });
   }
 
   const previous = Array.from({ length: 6 }, (_, index) => addDays(dateKey, index - 6))
@@ -40,6 +45,12 @@ export function CheckinCard({ checkins, dateKey }: { checkins: DayCheckin[]; dat
         aria-pressed={today.energy === index + 1} data-on={today.energy !== null && index < today.energy}
         onClick={() => save({ energy: today.energy === index + 1 ? null : index + 1 })} />)}</div>
     </div>
+    <label className="ck-line">
+      <span>Una línea sobre hoy{kept && <em role="status">Guardada</em>}</span>
+      <textarea key={dateKey} rows={2} maxLength={DAY_LINE_MAX_LENGTH} defaultValue={saved.line ?? ""} placeholder="Lo que quieras recordar" enterKeyHint="done"
+        onChange={() => setKept(false)} onBlur={(event) => saveLine(event.currentTarget)}
+        onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.blur(); } }} />
+    </label>
     {previous.some((day) => day.mood) && <ol className="ck-week" aria-label="Ánimo de los últimos días">{previous.map(({ key, mood }) => <li key={key}>
       {mood ? <Face mood={mood} /> : <i />}
       <span aria-hidden="true">{weekday(key, "narrow")}</span><span className="sr-only">{weekday(key, "long")}: {mood ? MOOD_LABELS[mood - 1] : "sin anotar"}</span>

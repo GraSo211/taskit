@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { FOCUS_MAX_MINUTES, NOTE_COLORS, NOTE_MAX_LENGTH } from "./personal-types";
+import { DAY_LINE_MAX_LENGTH, FOCUS_MAX_MINUTES, NOTE_COLORS, NOTE_MAX_LENGTH } from "./personal-types";
 import { quickTaskDateKeySchema, taskIdSchema } from "./task-validation";
 import { normalizeTimezone } from "./task-time";
 
@@ -32,5 +32,8 @@ export const focusSessionSchema = z.object({
 });
 
 const level = z.number().int().min(1).max(5).nullable().optional();
-export const checkinSchema = z.object({ dateKey: quickTaskDateKeySchema, mood: level, energy: level })
-  .refine((day) => day.mood !== undefined || day.energy !== undefined, "Nothing to save");
+export const checkinSchema = z.object({
+  dateKey: quickTaskDateKeySchema, mood: level, energy: level,
+  // An emptied line is a deleted one.
+  line: z.string().trim().max(DAY_LINE_MAX_LENGTH).nullable().optional().transform((line) => line === "" ? null : line),
+}).refine((day) => day.mood !== undefined || day.energy !== undefined || day.line !== undefined, "Nothing to save");

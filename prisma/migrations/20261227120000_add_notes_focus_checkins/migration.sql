@@ -31,6 +31,7 @@ CREATE TABLE "DayCheckin" (
     "date" DATE NOT NULL,
     "mood" INTEGER,
     "energy" INTEGER,
+    "line" TEXT,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "DayCheckin_pkey" PRIMARY KEY ("userId","date")

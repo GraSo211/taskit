@@ -85,7 +85,13 @@
 .ck-energy button:first-child::before { border-radius: 999px 5px 5px 999px; }
 .ck-energy button:last-child::before { border-radius: 5px 999px 999px 5px; }
 .ck-energy button[data-on="true"]::before { background: var(--accent); box-shadow: none; }
-.ck-week { display: flex; justify-content: space-between; margin: .5rem 0 0; border-top: 1px solid var(--line); padding: .8rem 0 0; list-style: none; }
+.ck-line { display: block; margin-top: .6rem; color: var(--text-secondary); font-size: 14px; }
+.ck-line > span { display: flex; justify-content: space-between; }
+.ck-line em { color: var(--accent-soft); font-style: normal; }
+/* Two ruled lines to write on. */
+.ck-line textarea { display: block; width: 100%; height: 64px; resize: none; border: 0; background: repeating-linear-gradient(transparent 0 30px, var(--line-strong) 30px 31px, transparent 31px 32px) local; padding: 0 .1rem; color: var(--text-primary); font-family: var(--font-hand); font-size: 24px; font-weight: 600; line-height: 32px; }
+.ck-line textarea::placeholder { color: var(--text-muted); font-weight: 500; opacity: 1; }
+.ck-week { display: flex; justify-content: space-between; margin: 1rem 0 0; padding: 0; list-style: none; }
 .ck-week li { display: grid; justify-items: center; gap: .25rem; color: var(--text-secondary); font-size: 12px; text-transform: uppercase; }
 .ck-week .ck-face { width: 22px; height: 22px; }
 .ck-week i { width: 22px; height: 22px; border: 1.5px dashed var(--line-strong); border-radius: 50%; }

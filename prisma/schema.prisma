@@ -230,6 +230,8 @@ model DayCheckin {
   date      DateTime @db.Date
   mood      Int?
   energy    Int?
+  /// A sentence about the day, like a one-line diary.
+  line      String?
   updatedAt DateTime @updatedAt
 
   @@id([userId, date])

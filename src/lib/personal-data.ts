@@ -46,7 +46,7 @@ export async function getCheckins(from: DateKey, to: DateKey): Promise<DayChecki
     where: { userId: user.id, date: { gte: dateKeyToDbDate(from), lte: dateKeyToDbDate(to) } },
     orderBy: { date: "asc" },
   }));
-  return rows.map(({ date, mood, energy }) => ({ dateKey: dbDateToDateKey(date), mood, energy }));
+  return rows.map(({ date, mood, energy, line }) => ({ dateKey: dbDateToDateKey(date), mood, energy, line }));
 }
 
 export type TodayExtras = { checkins: DayCheckin[]; focusSessions: FocusSessionItem[]; completions: number };

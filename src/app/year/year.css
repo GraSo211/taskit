@@ -46,6 +46,7 @@
 
 .yr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; margin-top: .75rem; color: var(--text-secondary); font-size: 14px; }
 .yr-foot p { margin: 0; }
+.yr-foot .yr-line { order: 1; width: 100%; margin: 0; color: var(--text-primary); font-family: var(--font-hand); font-size: 25px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 .yr-foot strong { color: var(--text-primary); font-weight: 600; }
 .yr-foot a { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-soft); }
 .yr-legend { display: flex; align-items: center; gap: 4px; font-size: 12px; }

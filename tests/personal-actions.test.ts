@@ -88,4 +88,11 @@ describe("check-ins", () => {
     await expect(saveCheckin({ dateKey: "2026-12-22" })).rejects.toThrow();
     await expect(saveCheckin({ dateKey: "2026-12-22", energy: 6 })).rejects.toThrow();
   });
+
+  it("keeps the line of the day, and deletes it once emptied", async () => {
+    await saveCheckin({ dateKey: "2026-12-22", line: "  Terminé el libro " });
+    expect(mocks.checkinUpsert.mock.lastCall?.[0].update).toEqual({ line: "Terminé el libro" });
+    await saveCheckin({ dateKey: "2026-12-22", line: "" });
+    expect(mocks.checkinUpsert.mock.lastCall?.[0].update).toEqual({ line: null });
+  });
 });

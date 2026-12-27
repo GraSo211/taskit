@@ -62,7 +62,7 @@ import { getSearchIndex } from "@/lib/search-index";
 import { searchItems } from "@/lib/search-logic";
 import { reviewWeek } from "@/lib/week-review";
 import { getCheckins, getFocusSessions, getNotes } from "@/lib/personal-data";
-import { ENERGY_LABELS, FOCUS_MAX_MINUTES, MOOD_LABELS, NOTE_COLORS, NOTE_MAX_LENGTH } from "@/lib/personal-types";
+import { DAY_LINE_MAX_LENGTH, ENERGY_LABELS, FOCUS_MAX_MINUTES, MOOD_LABELS, NOTE_COLORS, NOTE_MAX_LENGTH } from "@/lib/personal-types";
 import { prisma } from "@/lib/prisma";
 import { addDays, dbDateToDateKey, getMondayWeekWindow, isValidDateKey, localDateKey, normalizeTimezone } from "@/lib/task-time";
 import type { WeekDay } from "@/lib/week-logic";
@@ -921,8 +921,8 @@ const wellbeingTools = [
   }),
   defineTool({
     name: "ver_animo",
-    title: "Ver el ánimo y la energía",
-    description: `Devuelve el ánimo (${scale(MOOD_LABELS)}) y la energía (${scale(ENERGY_LABELS)}) de los días anotados.`,
+    title: "Ver el ánimo y el diario",
+    description: `Devuelve el ánimo (${scale(MOOD_LABELS)}), la energía (${scale(ENERGY_LABELS)}) y la línea de diario de los días anotados.`,
     annotations: READ,
     input: z.strictObject({ days: daysBack }),
     run: async ({ days }) => {
@@ -945,13 +945,14 @@ const wellbeingTools = [
   }),
   defineTool({
     name: "registrar_animo",
-    title: "Registrar el ánimo del día",
-    description: `Anota cómo va un día: ánimo (${scale(MOOD_LABELS)}) y energía (${scale(ENERGY_LABELS)}). Sin dateKey, hoy. Lo que se omite no cambia.`,
+    title: "Registrar el ánimo y el diario del día",
+    description: `Anota cómo va un día: ánimo (${scale(MOOD_LABELS)}), energía (${scale(ENERGY_LABELS)}) y una línea de diario. Sin dateKey, hoy. Lo que se omite no cambia.`,
     annotations: UPDATE,
     input: z.strictObject({
       dateKey: dateKey.optional(),
       mood: z.number().int().min(1).max(5).nullable().optional(),
       energy: z.number().int().min(1).max(5).nullable().optional(),
+      line: z.string().trim().max(DAY_LINE_MAX_LENGTH).nullable().optional().describe("Una línea de diario sobre ese día"),
     }),
     run: async (args) => saveCheckin({ ...args, dateKey: args.dateKey ?? (await recentSpan(1)).today }),
   }),

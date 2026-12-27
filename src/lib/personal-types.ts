@@ -12,4 +12,5 @@ export type FocusSessionItem = { id: string; taskId: string | null; title: strin
 /** Moods go from 1 (bad) to 5 (great), and energy from 1 (none) to 5 (full). */
 export const MOOD_LABELS = ["Mal", "Regular", "Normal", "Bien", "Genial"] as const;
 export const ENERGY_LABELS = ["Sin energía", "Poca", "Normal", "Bastante", "A tope"] as const;
-export type DayCheckin = { dateKey: string; mood: number | null; energy: number | null };
+export type DayCheckin = { dateKey: string; mood: number | null; energy: number | null; line: string | null };
+export const DAY_LINE_MAX_LENGTH = 160;

@@ -23,6 +23,7 @@ export default function YearClient({ data, checkins }: { data: { user: { name: s
   const [selected, setSelected] = useState(lastIndex);
   const [view, setView] = useState<"done" | "mood">("done");
   const moods = new Map(checkins.flatMap(({ dateKey, mood }) => mood ? [[dateKey, mood] as const] : []));
+  const line = checkins.find((checkin) => checkin.dateKey === days[selected].dateKey)?.line;
   const gridRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const offset = (weekdayOfDateKey(days[0].dateKey) + 6) % 7;
@@ -88,6 +89,7 @@ export default function YearClient({ data, checkins }: { data: { user: { name: s
         </div>
         <div className="yr-foot">
           <p aria-live="polite"><strong>{capitalize(fullDay(day.dateKey))}</strong>: {things(day.count)}{moods.has(day.dateKey) && `, ánimo ${moodText(day.dateKey)}`}. <Link href={`/daily?date=${day.dateKey}`}>Ver ese día</Link></p>
+          {line && <blockquote className="yr-line">{line}</blockquote>}
           {view === "mood" ? <p className="yr-legend yr-legend-mood">{MOOD_LABELS.map((label, index) => <span key={label}><i data-mood={index + 1} aria-hidden="true" />{label}</span>)}</p>
           : <p className="yr-legend"><span>Menos</span>{[0, 1, 2, 3, 4].map((level) => <i key={level} data-level={level} aria-hidden="true" />)}<span>Más</span></p>}
         </div>

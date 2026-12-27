@@ -37,7 +37,7 @@ describe("reviewWeek", () => {
   it("adds the mood and the focus of each day of the week only", () => {
     const review = reviewWeek({
       ...nothing, days, todayKey: "2026-12-23",
-      checkins: [{ dateKey: "2026-12-21", mood: 4, energy: null }, { dateKey: "2026-12-20", mood: 1, energy: null }],
+      checkins: [{ dateKey: "2026-12-21", mood: 4, energy: null, line: null }, { dateKey: "2026-12-20", mood: 1, energy: null, line: null }],
       focusSessions: [{ dateKey: "2026-12-21", minutes: 25 }, { dateKey: "2026-12-21", minutes: 15 }, { dateKey: "2026-12-20", minutes: 60 }],
     });
     expect(review.days[0]).toMatchObject({ mood: 4, minutes: 40, done: 1, total: 2 });
