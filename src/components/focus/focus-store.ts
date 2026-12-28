@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { saveFocusSession } from "@/app/actions/day";
 import { playAmbient } from "./ambient";
+import { countRound, readBreaks } from "./break-settings";
 import { playFocusBell } from "@/lib/completion-sound";
+import { breakAfter } from "@/lib/focus-breaks";
 import { minutesSpent, parseTimer, pauseTimer, resumeTimer, startTimer, timeLeft, type FocusTimer } from "@/lib/focus-timer";
 
 const TIMER_KEY = "taskit-focus";
@@ -11,7 +13,8 @@ type Session = Parameters<typeof saveFocusSession>[0];
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let timer: FocusTimer | null = null;
-let finished: { minutes: number; title: string; rest: boolean } | null = null;
+/** `round` is the place of a stretch of focus in its run, which decides the break it earns; 0 for a break. */
+let finished: { minutes: number; title: string; rest: boolean; round: number } | null = null;
 /** Stands in for the storage when the browser refuses it. */
 let unsaved: Session[] = [];
 let ticking: ReturnType<typeof setInterval> | null = null;
@@ -63,21 +66,27 @@ function tick() {
   if (current && current.endsAt !== null && timeLeft(current, Date.now()) === 0) {
     // Opening the app long after the end is no moment for a bell.
     const late = Date.now() - current.endsAt > 60_000;
-    finished = { minutes: current.minutes, title: current.title, rest: current.rest === true };
+    const round = current.rest ? 0 : countRound(Date.parse(current.startedAt), current.endsAt);
+    const plan = readBreaks();
+    const next = !current.rest && plan.auto && !late ? breakAfter(plan, round) : null;
     record(current, current.minutes);
-    write(null);
+    if (next) startBreak(next);
+    else {
+      finished = { minutes: current.minutes, title: current.title, rest: current.rest === true, round };
+      write(null);
+    }
     playAmbient("none");
-    if (!late) announce(current);
+    if (!late) announce(current, next?.minutes);
     return;
   }
   notify();
 }
 
-function announce({ minutes, title, rest }: FocusTimer) {
+function announce({ minutes, title, rest }: FocusTimer, breakMinutes?: number) {
   playFocusBell();
   navigator.vibrate?.([200, 100, 200]);
   if (!document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
-  try { new Notification(rest ? "Terminó el descanso" : "Terminó el enfoque", { body: `${minutes} min${title ? `: ${title}` : ""}`, icon: "/icons/icon-192.png" }); }
+  try { new Notification(rest ? "Terminó el descanso" : "Terminó el enfoque", { body: `${minutes} min${title ? `: ${title}` : ""}${breakMinutes ? `. Empieza un descanso de ${breakMinutes} min.` : ""}`, icon: "/icons/icon-192.png" }); }
   catch { /* Android only allows them from the service worker. */ }
 }
 
@@ -103,9 +112,9 @@ export function startFocus(plan: { minutes: number; taskId: string | null; title
   finished = null;
   write(startTimer({ id: crypto.randomUUID(), ...plan }, Date.now()));
 }
-export function startBreak(minutes: number) {
+export function startBreak({ minutes, long }: { minutes: number; long: boolean }) {
   finished = null;
-  write(startTimer({ id: crypto.randomUUID(), minutes, taskId: null, title: "Descanso", rest: true }, Date.now()));
+  write(startTimer({ id: crypto.randomUUID(), minutes, taskId: null, title: long ? "Descanso largo" : "Descanso", rest: true }, Date.now()));
 }
 export function toggleFocus() {
   const current = read();

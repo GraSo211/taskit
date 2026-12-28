@@ -39,6 +39,20 @@
 .fo-actions { display: grid; gap: .5rem; }
 .fo-actions .ui-button-ghost { min-height: 48px; font-size: 14px; }
 
+.fo-breaks { border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text-secondary); font-size: 14px; }
+.fo-breaks summary { display: flex; min-height: 50px; flex-wrap: wrap; align-items: center; gap: 0 .6rem; padding: .4rem .9rem; list-style: none; cursor: pointer; }
+.fo-breaks summary::-webkit-details-marker { display: none; }
+.fo-breaks summary::after { margin-left: auto; content: "›"; font-size: 17px; }
+.fo-breaks[open] summary::after { content: "⌄"; }
+.fo-breaks summary strong { color: var(--text-primary); font-weight: 600; }
+.fo-breaks-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem; padding: 0 .9rem .7rem; }
+.fo-breaks label { display: flex; min-height: 50px; align-items: center; justify-content: space-between; gap: 1rem; }
+.fo-breaks .ui-field { width: 8rem; flex: none; }
+.fo-auto input { position: relative; width: 48px; height: 28px; flex: none; margin: 0; border-radius: var(--radius-pill); background: var(--line-strong); appearance: none; cursor: pointer; transition: background-color 180ms ease-out; }
+.fo-auto input::before { position: absolute; inset: 4px auto auto 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); content: ""; transition: transform 180ms ease-out; }
+.fo-auto input:checked { background: var(--accent); }
+.fo-auto input:checked::before { background: var(--accent-ink); transform: translateX(20px); }
+
 .fo-sound { display: grid; gap: .4rem; color: var(--text-secondary); font-size: 14px; }
 .fo-sound div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: var(--radius-pill); background: var(--surface-raised); padding: 3px; }
 .fo-sound button { min-height: 42px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
