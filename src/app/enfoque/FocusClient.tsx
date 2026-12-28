@@ -4,12 +4,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { AMBIENTS, AMBIENT_LABELS, playAmbient, useAmbient } from "@/components/focus/ambient";
+import { useBreaks } from "@/components/focus/break-settings";
 import { dismissFinished, isFocusRunning, startBreak, startFocus, stopFocus, toggleFocus, useFinishedFocus, useFocusTimer, useSecondsLeft } from "@/components/focus/focus-store";
 import { IconPause, IconPlay } from "@/components/icons";
 import { deviceClock } from "@/components/today/capture-text";
 import { signOut } from "@/lib/auth-client";
+import { breakAfter } from "@/lib/focus-breaks";
 import type { FocusSessionItem } from "@/lib/personal-types";
 import { addDays } from "@/lib/task-time";
+import { BreakSettings } from "./BreakSettings";
 import { Breathe } from "./Breathe";
 import { Dial } from "./Dial";
 import { formatDay, formatMinutes } from "@/lib/display-text";
@@ -17,7 +20,6 @@ import "./focus.css";
 
 export type FocusOption = { label: string; items: Array<{ id: string; title: string }> };
 const PRESETS = [5, 15, 25, 45, 60];
-const BREAK_MINUTES = 5;
 
 const watchDay = (onChange: () => void) => { const timer = setInterval(onChange, 60_000); return () => clearInterval(timer); };
 
@@ -32,6 +34,7 @@ export function FocusClient({ userName, options, sessions }: { userName: string;
   const ambient = useAmbient();
   // Without a timer there is nothing on the other pages to turn the sound off with.
   useEffect(() => () => { if (!isFocusRunning()) playAmbient("none"); }, []);
+  const offered = breakAfter(useBreaks(), finished?.round ?? 0);
   const paused = timer !== null && timer.endsAt === null;
   const titleOf = (id: string) => options.flatMap((group) => group.items).find((item) => item.id === id)?.title ?? "";
   async function logout() { await signOut(); router.push("/inicio"); router.refresh(); }
@@ -45,7 +48,7 @@ export function FocusClient({ userName, options, sessions }: { userName: string;
             {finished.rest ? <><strong>Terminó el descanso.</strong> ¿Seguimos?</>
               : <><strong>Listo: {finished.minutes} min{finished.title && ` en ${finished.title}`}.</strong> Descansa un momento.</>}
             <span className="fo-after">
-              {!finished.rest && <button type="button" className="ui-button-ghost" onClick={() => startBreak(BREAK_MINUTES)}>Descansar {BREAK_MINUTES} min</button>}
+              {!finished.rest && <button type="button" className="ui-button-ghost" onClick={() => startBreak(offered)}>{offered.long ? "Descanso largo de" : "Descansar"} {offered.minutes} min</button>}
               <button type="button" className="ui-button-ghost" onClick={dismissFinished}>Entendido</button>
             </span>
           </> : null}</p>
@@ -69,6 +72,7 @@ export function FocusClient({ userName, options, sessions }: { userName: string;
             <button type="button" className="ui-button fo-main" onClick={() => startFocus({ minutes, taskId: taskId || null, title: titleOf(taskId) })}>
               <IconPlay className="size-5" />Empezar</button>
           </>}
+          <BreakSettings />
           <div className="fo-sound" role="group" aria-labelledby="fo-sound">
             <span id="fo-sound">Sonido de fondo</span>
             <div>{AMBIENTS.map((option) => <button key={option} type="button" aria-pressed={ambient === option} onClick={() => playAmbient(option)}>{AMBIENT_LABELS[option]}</button>)}</div>

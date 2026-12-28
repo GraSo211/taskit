@@ -13,7 +13,7 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 + PostgreSQL �
 - **Sin fecha**: tareas que esperan sin ocupar el día. **Las 3 de hoy**: hasta tres tareas destacadas; la elección caduca al cambiar de día.
 - **Calendario** (`/calendar`): el mes en una hoja de pared, con tareas, eventos y pagos en su día. Arrastra una tarea para cambiarla de fecha.
 - **Notas** (`/notas`): un corcho para ideas y listas; una nota puede pasar a tarea.
-- **Enfoque** (`/enfoque`): temporizador de perilla que suma los minutos a tu día, con descansos y sonido de fondo.
+- **Enfoque** (`/enfoque`): temporizador de perilla que suma los minutos a tu día, con sonido de fondo y descansos a tu medida: cuánto duran, cada cuántos enfoques toca uno largo y si empiezan solos.
 - **Buscador** (tecla `/` o `Ctrl+K`): encuentra tareas, proyectos, notas, eventos y pagos, va a cualquier pantalla y apunta sin salir de donde estás.
 - Registro de ánimo, energía y una línea de diario en Hoy, y temas de color en «Apariencia» (tecla `T` para cambiar).
 - **Semana** (`/weekly`): una agenda de siete días con rutinas, tareas y eventos; las tareas rápidas se cambian de día arrastrándolas o con «Mover a…». Debajo, el balance: cada día con su ánimo, el mejor, las rutinas sin fallar, la que más costó y la diferencia con la semana anterior.
