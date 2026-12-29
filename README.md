@@ -114,7 +114,7 @@ Las herramientas se definen en `src/lib/mcp-tools.ts` y llaman a las server acti
 Troko es un asistente de voz con pantalla (ESP32-S3). Lee la lista del día, anota tareas, rutinas y eventos, los marca como hechos y hace sonar los avisos.
 
 - **Vincularlo**: Troko crea un secreto propio y muestra un código de 8 caracteres derivado de él. Al escribirlo en *Ajustes → Notificaciones*, el siguiente pedido de Troko queda vinculado. El código vence a los 10 minutos, y en la base solo se guarda el hash del secreto. Hay un Troko por cuenta.
-- **`POST /api/troko`**: las órdenes de voz (`agenda`, `add` y `mark`) y las sesiones de su pomodoro (`focus`), en `src/lib/troko-commands.ts`. El texto que devuelve pasa por el servicio externo que maneja la conversación de Troko: no incluyas pagos, notas ni descripciones.
+- **`POST /api/troko`**: las órdenes de voz (`agenda`, `add`, `mark`, `move` y `mood`) y las sesiones de su pomodoro (`focus`), en `src/lib/troko-commands.ts`. El texto que devuelve pasa por el servicio externo que maneja la conversación de Troko: no incluyas pagos, notas ni descripciones.
 - **`GET /api/troko/avisos`**: los avisos en espera. Troko pregunta cada 2 minutos y confirma los que ya mostró con `?seen=`. Con `?today=1` recibe además la próxima tarea y cuántas quedan, para su pantalla de reposo. Es un canal más del worker, con los mismos horarios y límites, pero sin los avisos de pagos ni el resumen semanal. Si pasa 10 minutos sin preguntar se lo considera apagado.
 
 ## Notificaciones push y Telegram

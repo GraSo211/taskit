@@ -1,15 +1,16 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { saveFocusSession } from "@/app/actions/day";
+import { saveCheckin, saveFocusSession } from "@/app/actions/day";
 import { createEvent } from "@/app/actions/events";
+import { updateQuickTask } from "@/app/actions/quick-tasks";
 import { createTask } from "@/app/actions/tasks";
 import { getDashboardData, getWeekData, requireCurrentUser } from "@/lib/dal";
 import type { DashboardEvent } from "@/lib/dashboard-types";
 import { createQuickTaskFor, getUserTimezone } from "@/lib/mcp-tasks";
 import { getFocusSessions } from "@/lib/personal-data";
-import { FOCUS_MAX_MINUTES } from "@/lib/personal-types";
-import { isValidDateKey, localDateKey } from "@/lib/task-time";
+import { DAY_LINE_MAX_LENGTH, FOCUS_MAX_MINUTES, MOOD_LABELS } from "@/lib/personal-types";
+import { addDays, isValidDateKey, localDateKey } from "@/lib/task-time";
 import { setItemCount } from "@/lib/today-actions";
 import { buildToday, type TodayItem } from "@/lib/today-logic";
 
@@ -20,6 +21,9 @@ import { buildToday, type TodayItem } from "@/lib/today-logic";
 const MAX_ITEMS = 25;
 /** Troko keeps a session until it can send it, but one this old has a wrong clock. */
 const FOCUS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Stands for every pending task when moving them. */
+const ALL_TASKS = "*";
 
 const title = z.string().trim().min(1).max(120);
 // Troko sends every field; an empty one means it was not said.
@@ -41,6 +45,14 @@ const commandSchema = z.discriminatedUnion("action", [
     days: z.number().int().min(1).max(366).default(1),
   }),
   z.object({ action: z.literal("mark"), task: z.string().trim().min(1).max(120), done: z.boolean().default(true) }),
+  // Without a date, to tomorrow.
+  z.object({ action: z.literal("move"), task: z.string().trim().min(1).max(120), date: dateKey }),
+  z.object({
+    action: z.literal("mood"),
+    // 0 when it was not said, since Troko sends every field.
+    mood: z.number().int().min(0).max(5).default(0),
+    line: z.string().trim().max(DAY_LINE_MAX_LENGTH).default(""),
+  }).refine((day) => day.mood > 0 || day.line !== "", "Falta el ánimo o la frase del día"),
   z.object({
     action: z.literal("focus"),
     // Made by Troko, so that a retry never counts twice.
@@ -134,7 +146,7 @@ function findItem(items: readonly TodayItem[], wanted: string): TodayItem {
   const matches = matchItems(items, wanted);
   if (matches.length === 1) return matches[0];
   const options = (matches.length ? matches : items).slice(0, MAX_ITEMS).map(itemLine).join("\n");
-  if (!options) throw new Error("No hay nada para marcar hoy");
+  if (!options) throw new Error("No hay nada en la lista de hoy");
   throw new Error(`${matches.length ? "Hay varias parecidas" : "No está en la lista de hoy"}. Usá el id de una de estas:\n${options}`);
 }
 
@@ -146,6 +158,34 @@ async function mark(command: Extract<Command, { action: "mark" }>, now: Date): P
   const count = command.done ? item.count + 1 : Math.max(0, item.count - 1);
   await setItemCount(item, count);
   return `${item.title}: ${item.target > 1 ? `${count} de ${item.target}` : command.done ? "hecha" : "pendiente"}`;
+}
+
+async function move(command: Extract<Command, { action: "move" }>, now: Date): Promise<string> {
+  const user = await requireCurrentUser();
+  const todayKey = localDateKey(now, await getUserTimezone(user.id));
+  const date = command.date ?? addDays(todayKey, 1);
+  if (date < todayKey) throw new Error(`Esa fecha ya pasó: hoy es ${todayKey}`);
+  const { day, week, undated } = buildToday(await getDashboardData(now));
+  const all = command.task === ALL_TASKS;
+  // What has no day was left without one on purpose, so it only moves by name.
+  const items = all
+    ? day.filter((item) => item.kind === "QUICK" && !item.done)
+    : [findItem([...day, ...week, ...undated], command.task)];
+  if (!items.length) return "No quedan tareas pendientes para pasar";
+  for (const item of items) {
+    if (item.kind !== "QUICK") throw new Error(`${item.title} es una rutina o un evento: solo se mueven las tareas`);
+    if (item.done) throw new Error(`${item.title} ya está hecha`);
+    await updateQuickTask({ taskId: item.id, title: item.title, reminderTime: item.time, dateKey: date });
+  }
+  const when = date === todayKey ? "para hoy" : date === addDays(todayKey, 1) ? "para mañana" : `para el ${date}`;
+  return [`Pasadas ${when}:`, ...items.map((item) => `- ${item.title}`)].join("\n");
+}
+
+async function recordMood(command: Extract<Command, { action: "mood" }>, now: Date): Promise<string> {
+  const dateKey = localDateKey(now, await getUserTimezone((await requireCurrentUser()).id));
+  // What was not said keeps what the day already had.
+  await saveCheckin({ dateKey, ...(command.mood ? { mood: command.mood } : {}), ...(command.line ? { line: command.line } : {}) });
+  return `Anotado${command.mood ? `: ${MOOD_LABELS[command.mood - 1]}` : ""}`;
 }
 
 async function recordFocus(command: Extract<Command, { action: "focus" }>, now: Date): Promise<string> {
@@ -174,6 +214,8 @@ export async function runTrokoCommand(input: unknown, now = new Date()): Promise
       case "agenda": return { ok: true, text: await agenda(command.date, now) };
       case "add": return { ok: true, text: await add(command, now) };
       case "mark": return { ok: true, text: await mark(command, now) };
+      case "move": return { ok: true, text: await move(command, now) };
+      case "mood": return { ok: true, text: await recordMood(command, now) };
       case "focus": return { ok: true, text: await recordFocus(command, now) };
     }
   } catch (error) {
