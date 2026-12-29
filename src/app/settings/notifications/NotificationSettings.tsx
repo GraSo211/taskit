@@ -226,10 +226,10 @@ export default function NotificationSettings({
         updateSettings({ troko: "waiting" });
         setTrokoCode("");
       } else {
-        setError("Ese código no es válido. Son los 8 caracteres que muestra la pantalla de GraCe.");
+        setError("Ese código no es válido. Son los 8 caracteres que muestra la pantalla de GraCo.");
       }
     } catch {
-      setError("No se pudo conectar GraCe. Inténtalo de nuevo.");
+      setError("No se pudo conectar GraCo. Inténtalo de nuevo.");
     } finally {
       setChannelBusy(null);
     }
@@ -242,9 +242,9 @@ export default function NotificationSettings({
     try {
       await unlinkTroko();
       updateSettings({ troko: "none", calendarLinked: false });
-      setMessage("GraCe se ha desconectado.");
+      setMessage("GraCo se ha desconectado.");
     } catch {
-      setError("No se pudo desconectar GraCe. Inténtalo de nuevo.");
+      setError("No se pudo desconectar GraCo. Inténtalo de nuevo.");
     } finally {
       setChannelBusy(null);
     }
@@ -264,7 +264,7 @@ export default function NotificationSettings({
         setError({
           address: "Esa no es la dirección secreta en formato iCal. Empieza por https://calendar.google.com/calendar/ical/ y termina en .ics.",
           unreadable: "Google no dejó leer ese calendario. Copia la dirección otra vez e inténtalo de nuevo.",
-          unlinked: "Primero conecta GraCe.",
+          unlinked: "Primero conecta GraCo.",
         }[result.problem]);
       }
     } catch {
@@ -380,11 +380,11 @@ export default function NotificationSettings({
             </div>
             <div className="flex flex-col gap-4 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-[color:var(--text-primary)]">GraCe</p>
+                <p className="text-sm font-medium text-[color:var(--text-primary)]">GraCo</p>
                 <p id="troko-description" className="mt-1 text-xs leading-5 text-[color:var(--text-muted)]">
                   {settings.troko === "waiting"
-                    ? "Código guardado. GraCe confirmará la conexión en unos segundos."
-                    : "Tus tareas por voz y tus avisos en GraCe, salvo los de pagos. Dile «conectá Taskit» y escribe aquí el código que muestre."}
+                    ? "Código guardado. GraCo confirmará la conexión en unos segundos."
+                    : "Tus tareas por voz y tus avisos en GraCo, salvo los de pagos. Dile «conectá Taskit» y escribe aquí el código que muestre."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
@@ -409,7 +409,7 @@ export default function NotificationSettings({
                       autoComplete="off"
                       autoCapitalize="characters"
                       spellCheck={false}
-                      aria-label="Código de GraCe"
+                      aria-label="Código de GraCo"
                       aria-describedby="troko-description"
                     />
                     <button
@@ -418,7 +418,7 @@ export default function NotificationSettings({
                       onClick={() => void connectTroko()}
                       className="ui-button-ghost disabled:opacity-50"
                     >
-                      {channelBusy === "troko" ? "Conectando…" : "Conectar GraCe"}
+                      {channelBusy === "troko" ? "Conectando…" : "Conectar GraCo"}
                     </button>
                   </>
                 ) : (
@@ -441,9 +441,9 @@ export default function NotificationSettings({
             {settings.troko !== "none" && (
               <div className="flex flex-col gap-4 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[color:var(--text-primary)]">Google Calendar en GraCe</p>
+                  <p className="text-sm font-medium text-[color:var(--text-primary)]">Google Calendar en GraCo</p>
                   <p id="calendar-description" className="mt-1 text-xs leading-5 text-[color:var(--text-muted)]">
-                    GraCe cuenta tus eventos y avisa antes de cada uno. En Google Calendar, abre la configuración de tu calendario, «Integrar el calendario», y copia la «Dirección secreta en formato iCal». Solo permite leer.
+                    GraCo cuenta tus eventos y avisa antes de cada uno. En Google Calendar, abre la configuración de tu calendario, «Integrar el calendario», y copia la «Dirección secreta en formato iCal». Solo permite leer.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">

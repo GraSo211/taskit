@@ -109,14 +109,14 @@ Si el formulario muestra un error `DATABASE_URL`, `P1001`, `P2021` o `P2022`, Po
 
 Las herramientas se definen en `src/lib/mcp-tools.ts` y llaman a las server actions de `src/app/actions` mediante `runAsUser` (`src/lib/request-user.ts`), así que comparten validación y permisos. Al agregar una acción a la web, agrega también su herramienta. Los clientes ya conectados pueden necesitar actualizar el conector para ver herramientas nuevas.
 
-## GraCe
+## GraCo
 
-GraCe es la asistente de voz con pantalla (ESP32-S3) del proyecto GraCo. Antes se llamaba Troko, y ese nombre sigue en el código, la base y las rutas. Lee la lista del día, anota tareas, rutinas y eventos, los marca como hechos y hace sonar los avisos.
+GraCo es la asistente de voz con pantalla (ESP32-S3). Antes se llamaba Troko, y ese nombre sigue en el código, la base y las rutas. Lee la lista del día, anota tareas, rutinas y eventos, los marca como hechos y hace sonar los avisos.
 
-- **Vincularla**: GraCe crea un secreto propio y muestra un código de 8 caracteres derivado de él. Al escribirlo en *Ajustes → Notificaciones*, el siguiente pedido de GraCe queda vinculada. El código vence a los 10 minutos, y en la base solo se guarda el hash del secreto. Hay una sola por cuenta.
-- **`POST /api/troko`**: las órdenes de voz (`agenda`, `add`, `mark`, `move`, `mood`, `list` y `habits`) y las sesiones de su pomodoro (`focus`), en `src/lib/troko-commands.ts`. El texto que devuelve pasa por el servicio externo que maneja la conversación de GraCe: no incluyas pagos, notas ni descripciones.
+- **Vincularla**: GraCo crea un secreto propio y muestra un código de 8 caracteres derivado de él. Al escribirlo en *Ajustes → Notificaciones*, el siguiente pedido de GraCo queda vinculada. El código vence a los 10 minutos, y en la base solo se guarda el hash del secreto. Hay una sola por cuenta.
+- **`POST /api/troko`**: las órdenes de voz (`agenda`, `add`, `mark`, `move`, `mood`, `list` y `habits`) y las sesiones de su pomodoro (`focus`), en `src/lib/troko-commands.ts`. El texto que devuelve pasa por el servicio externo que maneja la conversación de GraCo: no incluyas pagos, notas ni descripciones.
 - **Google Calendar**: se lee con la dirección secreta en formato iCal del calendario, que se pega en *Ajustes → Notificaciones* y se guarda en `TrokoDevice.calendarUrl`. No usa OAuth ni variables de entorno. Quien tenga esa dirección puede leer el calendario: no la registres ni la mandes al navegador (`src/lib/google-calendar.ts`).
-- **`GET /api/troko/avisos`**: los avisos en espera. GraCe pregunta cada 2 minutos y confirma los que ya mostró con `?seen=`. Con `?today=1` recibe además la próxima tarea y cuántas quedan, para su pantalla de reposo, y los eventos de Google Calendar de las próximas tres horas, de los que avisa por su cuenta. Es un canal más del worker, con los mismos horarios y límites, pero sin los avisos de pagos ni el resumen semanal. Si pasa 10 minutos sin preguntar se la considera apagada.
+- **`GET /api/troko/avisos`**: los avisos en espera. GraCo pregunta cada 2 minutos y confirma los que ya mostró con `?seen=`. Con `?today=1` recibe además la próxima tarea y cuántas quedan, para su pantalla de reposo, y los eventos de Google Calendar de las próximas tres horas, de los que avisa por su cuenta. Es un canal más del worker, con los mismos horarios y límites, pero sin los avisos de pagos ni el resumen semanal. Si pasa 10 minutos sin preguntar se la considera apagada.
 
 ## Notificaciones push y Telegram
 
@@ -146,9 +146,9 @@ openssl rand -hex 24               # CRON_SECRET y TELEGRAM_WEBHOOK_SECRET
   | `dailyCap` | Se alcanzó el máximo diario de *Ajustes → Notificaciones*. |
   | `quietHours` | Cae en el horario silencioso. |
   | `concurrentTick` | Otra llamada simultánea lo tomó primero. |
-  | `noChannel` | Es de pagos o el resumen semanal, y el único canal vinculado es GraCe. |
+  | `noChannel` | Es de pagos o el resumen semanal, y el único canal vinculado es GraCo. |
 
-  `usersWithoutChannel` cuenta usuarios sin Telegram ni push vinculados y sin GraCe encendida. `errors` cuenta envíos o escrituras fallidos.
+  `usersWithoutChannel` cuenta usuarios sin Telegram ni push vinculados y sin GraCo encendida. `errors` cuenta envíos o escrituras fallidos.
 
 - **Pagos**: un aviso a las 10:00 (hora de Buenos Aires) el día antes, el mismo día y al vencer. Solo para pagos con día de vencimiento.
 - **Resumen semanal**: los domingos a las 19:00 en tu zona horaria. Ni los pagos ni el resumen cuentan para el máximo diario.

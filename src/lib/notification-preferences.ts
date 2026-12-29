@@ -28,7 +28,7 @@ export type NotificationSettingsView = {
     weeklySummary: boolean;
   };
   telegramLinked: boolean;
-  /** "waiting": the code was typed here and GraCe has not claimed it yet. */
+  /** "waiting": the code was typed here and GraCo has not claimed it yet. */
   troko: TrokoStatus;
   calendarLinked: boolean;
   pushSubscriptions: number;
