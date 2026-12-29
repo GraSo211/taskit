@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { runAsUser } from "@/lib/request-user";
 import { userForTroko } from "@/lib/troko-link";
+import { getTrokoNext } from "@/lib/troko-next";
 
 export const dynamic = "force-dynamic";
 
@@ -9,28 +11,38 @@ const MAX_NOTICES = 5;
 
 /**
  * Notices waiting for Troko. `?seen=id,id` confirms the ones from the last
- * answer, so a lost answer repeats them instead of losing them.
+ * answer, so a lost answer repeats them instead of losing them. `?today=1` adds
+ * what the resting screen shows.
  */
 export async function GET(request: Request) {
   const now = new Date();
   const user = await userForTroko(request, now);
   if (!user) return Response.json({ linked: false }, { status: 401 });
 
-  const seen = (new URL(request.url).searchParams.get("seen") ?? "").split(",").filter(Boolean).slice(0, 20);
+  const { searchParams } = new URL(request.url);
+  const seen = (searchParams.get("seen") ?? "").split(",").filter(Boolean).slice(0, 20);
   if (seen.length) {
     await prisma.notificationLog.updateMany({ where: { userId: user.id, id: { in: seen } }, data: { trokoPending: false } });
   }
-  const [notices] = await Promise.all([
+  const [notices, today] = await Promise.all([
     prisma.notificationLog.findMany({
       where: { userId: user.id, trokoPending: true, sentAt: { gte: new Date(now.getTime() - MAX_AGE_MS) } },
       orderBy: { sentAt: "asc" },
       take: MAX_NOTICES,
       select: { id: true, type: true, title: true, body: true },
     }),
+    // The notices matter more: they go out even if this fails.
+    searchParams.get("today") === "1"
+      ? runAsUser(user, () => getTrokoNext(user.id, now)).catch((error) => {
+          console.error("[troko] next task failed", error);
+          return null;
+        })
+      : null,
     prisma.trokoDevice.update({ where: { userId: user.id }, data: { lastSeenAt: now } }),
   ]);
   return Response.json({
     linked: true,
+    ...(today && { today }),
     // The title says it all, except in the digest, which lists the tasks in its body.
     notices: notices.map(({ id, type, title, body }) => ({ id, text: type === "OVERDUE_DIGEST" ? body : title })),
   });
