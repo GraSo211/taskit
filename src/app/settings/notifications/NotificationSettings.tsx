@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, useState, type FormEvent } from "react";
 import {
   createTelegramLink,
+  linkTroko,
   removePushSubscription,
   saveNotificationPreferences,
   savePushSubscription,
   unlinkTelegram,
+  unlinkTroko,
 } from "@/app/actions/notifications";
 import { DashboardShell } from "@/components/DashboardShell";
 import {  } from "@/components/icons";
@@ -25,7 +27,7 @@ const emptySubscribe = () => () => {};
 
 type Preferences = Omit<
   NotificationSettingsView,
-  "telegramLinked" | "pushSubscriptions" | "vapidPublicKey" | "history"
+  "telegramLinked" | "troko" | "pushSubscriptions" | "vapidPublicKey" | "history"
 >;
 
 const notificationTypes = [
@@ -76,11 +78,12 @@ export default function NotificationSettings({
   const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
-  const [channelBusy, setChannelBusy] = useState<"push" | "telegram" | null>(null);
+  const [channelBusy, setChannelBusy] = useState<"push" | "telegram" | "troko" | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [telegramUrl, setTelegramUrl] = useState("");
   const [waitingForTelegram, setWaitingForTelegram] = useState(false);
+  const [trokoCode, setTrokoCode] = useState("");
   const [syncedSettings, setSyncedSettings] = useState(initialSettings);
 
   // Adopt the fresh server snapshot after router.refresh(), keeping local edits
@@ -210,6 +213,40 @@ export default function NotificationSettings({
     }
   }
 
+  async function connectTroko() {
+    setChannelBusy("troko");
+    setMessage("");
+    setError("");
+    try {
+      const { ok } = await linkTroko({ code: trokoCode });
+      if (ok) {
+        updateSettings({ troko: "waiting" });
+        setTrokoCode("");
+      } else {
+        setError("Ese código no es válido. Son los 8 caracteres que muestra la pantalla de Troko.");
+      }
+    } catch {
+      setError("No se pudo conectar Troko. Inténtalo de nuevo.");
+    } finally {
+      setChannelBusy(null);
+    }
+  }
+
+  async function disconnectTroko() {
+    setChannelBusy("troko");
+    setMessage("");
+    setError("");
+    try {
+      await unlinkTroko();
+      updateSettings({ troko: "none" });
+      setMessage("Troko se ha desconectado.");
+    } catch {
+      setError("No se pudo desconectar Troko. Inténtalo de nuevo.");
+    } finally {
+      setChannelBusy(null);
+    }
+  }
+
   async function signOutAndReturn() {
     await signOut();
     router.push("/inicio");
@@ -296,6 +333,66 @@ export default function NotificationSettings({
                   >
                     {channelBusy === "telegram" ? "Preparando…" : "Conectar Telegram"}
                   </button>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col gap-4 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[color:var(--text-primary)]">Troko</p>
+                <p id="troko-description" className="mt-1 text-xs leading-5 text-[color:var(--text-muted)]">
+                  {settings.troko === "waiting"
+                    ? "Código guardado. Troko confirmará la conexión en unos segundos."
+                    : "Tus tareas por voz y tus avisos en Troko, salvo los de pagos. Dile «conectá Taskit» y escribe aquí el código que muestre."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                <span className={`ui-chip ${settings.troko === "linked" ? "ui-chip-success" : ""}`}>
+                  {settings.troko === "linked" ? "Conectado" : settings.troko === "waiting" ? "Esperando" : "No conectado"}
+                </span>
+                {settings.troko === "none" ? (
+                  <>
+                    <input
+                      type="text"
+                      className="ui-field w-36 uppercase"
+                      value={trokoCode}
+                      onChange={(event) => setTrokoCode(event.target.value)}
+                      // Enter would submit the whole preferences form.
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") return;
+                        event.preventDefault();
+                        if (trokoCode.trim() && channelBusy === null) void connectTroko();
+                      }}
+                      placeholder="XXXX-XXXX"
+                      maxLength={12}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      aria-label="Código de Troko"
+                      aria-describedby="troko-description"
+                    />
+                    <button
+                      type="button"
+                      disabled={channelBusy !== null || !trokoCode.trim()}
+                      onClick={() => void connectTroko()}
+                      className="ui-button-ghost disabled:opacity-50"
+                    >
+                      {channelBusy === "troko" ? "Conectando…" : "Conectar Troko"}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {settings.troko === "waiting" && (
+                      <button type="button" onClick={() => router.refresh()} className="ui-button-ghost">Actualizar estado</button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={channelBusy !== null}
+                      onClick={() => void disconnectTroko()}
+                      className="ui-button-ghost disabled:opacity-50"
+                    >
+                      {channelBusy === "troko" ? "Desconectando…" : settings.troko === "waiting" ? "Cancelar" : "Desconectar"}
+                    </button>
+                  </>
                 )}
               </div>
             </div>

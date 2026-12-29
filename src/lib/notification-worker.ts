@@ -17,6 +17,7 @@ import {
 } from "@/lib/notification-logic";
 import { toPreferences } from "@/lib/notification-preferences";
 import { sendTelegramMessage, type TelegramButton } from "@/lib/telegram";
+import { isTrokoOnline, TROKO_SKIPPED_TYPES } from "@/lib/troko-link";
 import {
   addDays,
   dateKeyToDbDate,
@@ -32,7 +33,7 @@ const LOG_LOOKBACK_MS = 15 * 24 * 60 * 60 * 1000;
 // full of routine reminders must not swallow them, nor the other way around.
 const OUTSIDE_DAILY_CAP: ReadonlySet<string> = new Set(["PAYMENT_DUE", "WEEKLY_SUMMARY", "OVERDUE_DIGEST"]);
 
-export type SkipReason = "alreadySent" | "snoozed" | "dailyCap" | "quietHours" | "concurrentTick";
+export type SkipReason = "alreadySent" | "snoozed" | "dailyCap" | "quietHours" | "concurrentTick" | "noChannel";
 
 export type TickResult = {
   users: number;
@@ -143,7 +144,7 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
     },
   });
 
-  const [telegramLink, subscriptions] = await Promise.all([
+  const [telegramLink, subscriptions, trokoOnline] = await Promise.all([
     preference.telegramEnabled
       ? prisma.telegramLink.findUnique({ where: { userId: preference.userId }, select: { chatId: true } })
       : Promise.resolve(null),
@@ -153,11 +154,13 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
           select: { endpoint: true, p256dh: true, auth: true },
         })
       : Promise.resolve([]),
+    isTrokoOnline(preference.userId, now),
   ]);
   const pushReady = subscriptions.length > 0 && configurePush();
-  const channels: ("TELEGRAM" | "PUSH")[] = [];
+  const channels: ("TELEGRAM" | "PUSH" | "TROKO")[] = [];
   if (telegramLink) channels.push("TELEGRAM");
   if (pushReady) channels.push("PUSH");
+  if (trokoOnline) channels.push("TROKO");
   if (!channels.length) {
     tick.usersWithoutChannel += 1;
     return;
@@ -246,6 +249,11 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
   let sentToday = logs.filter((log) => log.sentAt >= dayStart && !OUTSIDE_DAILY_CAP.has(log.type)).length;
 
   for (const candidate of candidates) {
+    const toTroko = channels.includes("TROKO") && !TROKO_SKIPPED_TYPES.has(candidate.type);
+    if (!toTroko && channels.every((channel) => channel === "TROKO")) {
+      skip(tick, candidate, "noChannel");
+      continue;
+    }
     const key = notificationSlotKey(candidate.type, candidate.taskId, candidate.slotKey);
     const existing = logsBySlot.get(key);
     if (existing && (!existing.snoozedUntil || existing.snoozedUntil > now)) {
@@ -311,6 +319,9 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
       if (ok) delivered.push("PUSH");
     }
 
+    // Troko has no address to send to: it comes for its notices within a couple of minutes.
+    if (toTroko) delivered.push("TROKO");
+
     if (!delivered.length) {
       await prisma.notificationLog.delete({ where: { id: logId } }).catch(() => undefined);
       tick.errors += 1;
@@ -319,7 +330,7 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
 
     await prisma.notificationLog.update({
       where: { id: logId },
-      data: { channels: delivered.join(",") },
+      data: { channels: delivered.join(","), trokoPending: toTroko },
     });
     if (capped) sentToday += 1;
     tick.sent += 1;
@@ -333,7 +344,7 @@ export async function runNotificationTick(now = new Date()): Promise<TickResult>
     candidates: 0,
     sent: 0,
     skipped: 0,
-    skippedBy: { alreadySent: 0, snoozed: 0, dailyCap: 0, quietHours: 0, concurrentTick: 0 },
+    skippedBy: { alreadySent: 0, snoozed: 0, dailyCap: 0, quietHours: 0, concurrentTick: 0, noChannel: 0 },
     errors: 0,
   };
   const preferences = await prisma.notificationPreference.findMany();

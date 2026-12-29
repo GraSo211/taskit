@@ -35,6 +35,7 @@ vi.mock("@/lib/prisma", () => ({
     notificationPreference: { findUnique: mocks.prefFindUnique, upsert: mocks.prefUpsert },
     notificationLog: { findMany: vi.fn(async () => []), updateMany: mocks.logUpdateMany },
     telegramLink: { findUnique: vi.fn(async () => null) },
+    trokoDevice: { findUnique: vi.fn(async () => null) },
     focusSession: { createMany: mocks.focusCreate },
     dayCheckin: { upsert: mocks.checkinUpsert },
     pushSubscription: { count: vi.fn(async () => 0) },

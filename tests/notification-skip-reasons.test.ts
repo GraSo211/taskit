@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  preferences: vi.fn(), tasks: vi.fn(), link: vi.fn(), logs: vi.fn(),
-  logCreate: vi.fn(), logUpdate: vi.fn(), logDelete: vi.fn(), send: vi.fn(),
+  preferences: vi.fn(), tasks: vi.fn(), link: vi.fn(), troko: vi.fn(), logs: vi.fn(),
+  logCreate: vi.fn(), logUpdate: vi.fn(), logDelete: vi.fn(), send: vi.fn(), payments: vi.fn(),
 }));
 
 vi.mock("@/lib/telegram", () => ({ sendTelegramMessage: mocks.send }));
@@ -11,10 +11,11 @@ vi.mock("@/lib/prisma", () => ({
     notificationPreference: { findMany: mocks.preferences },
     task: { findMany: mocks.tasks },
     telegramLink: { findUnique: mocks.link },
+    trokoDevice: { findUnique: mocks.troko },
     taskCompletion: { findMany: async () => [] },
     weeklyTaskProgress: { findMany: async () => [] },
     eventDayMark: { findMany: async () => [] },
-    payment: { findMany: async () => [] },
+    payment: { findMany: mocks.payments },
     notificationLog: {
       findMany: mocks.logs, create: mocks.logCreate, update: mocks.logUpdate, delete: mocks.logDelete,
     },
@@ -41,7 +42,7 @@ const sentLog = {
   id: "l1", type: "DAILY_DUE", taskId: "t1", slotKey: "2026-12-23", snoozedUntil: null as Date | null,
   sentAt: new Date("2026-12-23T08:00:00Z"),
 };
-const NONE = { alreadySent: 0, snoozed: 0, dailyCap: 0, quietHours: 0, concurrentTick: 0 };
+const NONE = { alreadySent: 0, snoozed: 0, dailyCap: 0, quietHours: 0, concurrentTick: 0, noChannel: 0 };
 
 let info: ReturnType<typeof vi.spyOn>;
 
@@ -52,10 +53,12 @@ beforeEach(() => {
   mocks.preferences.mockReset().mockResolvedValue([preference]);
   mocks.tasks.mockReset().mockResolvedValue([task]);
   mocks.link.mockReset().mockResolvedValue({ chatId: "7" });
+  mocks.troko.mockReset().mockResolvedValue(null);
   mocks.logs.mockReset().mockResolvedValue([]);
   mocks.logCreate.mockReset().mockResolvedValue({ id: "l1" });
   mocks.logUpdate.mockReset().mockResolvedValue({ id: "l1" });
   mocks.logDelete.mockReset().mockResolvedValue({});
+  mocks.payments.mockReset().mockResolvedValue([]);
   mocks.send.mockReset().mockResolvedValue(true);
 });
 
@@ -92,6 +95,34 @@ describe("runNotificationTick", () => {
   it("counts users without a linked channel", async () => {
     mocks.link.mockResolvedValue(null);
     expect(await runNotificationTick(NOW)).toMatchObject({ users: 1, usersWithoutChannel: 1, candidates: 0 });
+  });
+
+  describe("with Troko as the only channel", () => {
+    const seen = (minutes: number, now = NOW) => ({ tokenHash: "h", lastSeenAt: new Date(now.getTime() - minutes * 60_000) });
+    beforeEach(() => mocks.link.mockResolvedValue(null));
+
+    it("leaves the notice waiting for Troko", async () => {
+      mocks.troko.mockResolvedValue(seen(3));
+      expect(await runNotificationTick(NOW)).toMatchObject({ sent: 1, errors: 0 });
+      expect(mocks.logUpdate).toHaveBeenCalledWith({ where: { id: "l1" }, data: { channels: "TROKO", trokoPending: true } });
+    });
+
+    it("keeps the notice due while Troko is off", async () => {
+      mocks.troko.mockResolvedValue(seen(30));
+      expect(await runNotificationTick(NOW)).toMatchObject({ usersWithoutChannel: 1, sent: 0 });
+      expect(mocks.logCreate).not.toHaveBeenCalled();
+    });
+
+    it("never sends it payments", async () => {
+      const later = new Date("2026-12-23T15:00:00Z");
+      mocks.troko.mockResolvedValue(seen(3, later));
+      mocks.tasks.mockResolvedValue([]);
+      mocks.payments.mockResolvedValue([{
+        id: "p1", title: "Luz", kind: "MONTHLY", amount: 100, dueDay: 23, startMonth: "2026-01", installmentsTotal: null, months: [],
+      }]);
+      expect(await runNotificationTick(later)).toMatchObject({ candidates: 1, sent: 0, skippedBy: { ...NONE, noChannel: 1 }, errors: 0 });
+      expect(mocks.logCreate).not.toHaveBeenCalled();
+    });
   });
 });
 

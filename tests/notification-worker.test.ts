@@ -20,6 +20,7 @@ vi.mock("@/lib/prisma", () => {
       notificationPreference: { findMany: mocks.preferences },
       task: { findMany: mocks.tasks },
       telegramLink: { findUnique: async () => ({ chatId: "7" }) },
+      trokoDevice: { findUnique: async () => null },
       taskCompletion: empty,
       weeklyTaskProgress: empty,
       eventDayMark: empty,

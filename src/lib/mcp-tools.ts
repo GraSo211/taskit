@@ -8,9 +8,11 @@ import { createEvent, deleteEvent, setEventDayOutcome, updateEvent } from "@/app
 import { createNote, deleteNote, noteToTask, updateNote } from "@/app/actions/notes";
 import {
   createTelegramLink,
+  linkTroko,
   removePushSubscriptions,
   saveNotificationPreferences,
   unlinkTelegram,
+  unlinkTroko,
 } from "@/app/actions/notifications";
 import {
   createPayment,
@@ -814,6 +816,22 @@ const notificationTools = [
     annotations: DELETE,
     input: none,
     run: unlinkTelegram,
+  }),
+  defineTool({
+    name: "vincular_troko",
+    title: "Vincular Troko",
+    description: "Vincula el asistente de voz Troko con el código de 8 caracteres que muestra en su pantalla. Troko lo confirma en unos segundos y reemplaza al anterior.",
+    annotations: UPDATE,
+    input: z.strictObject({ code: z.string().trim().min(8).max(40).describe("Código de la pantalla de Troko") }),
+    run: linkTroko,
+  }),
+  defineTool({
+    name: "desvincular_troko",
+    title: "Desvincular Troko",
+    description: "Le quita a Troko el acceso a la cuenta y los avisos. Para volver a usarlo hay que vincularlo de nuevo.",
+    annotations: DELETE,
+    input: none,
+    run: unlinkTroko,
   }),
   defineTool({
     name: "eliminar_suscripciones_push",
