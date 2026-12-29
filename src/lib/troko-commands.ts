@@ -13,6 +13,7 @@ import { DAY_LINE_MAX_LENGTH, FOCUS_MAX_MINUTES, MOOD_LABELS } from "@/lib/perso
 import { addDays, isValidDateKey, localDateKey } from "@/lib/task-time";
 import { setItemCount } from "@/lib/today-actions";
 import { buildToday, type TodayItem } from "@/lib/today-logic";
+import { runListCommand } from "@/lib/troko-lists";
 
 // What Troko can do with Taskit. The answers are short texts for its language
 // model, which runs on an external service: only titles, hours and progress go
@@ -53,6 +54,14 @@ const commandSchema = z.discriminatedUnion("action", [
     mood: z.number().int().min(0).max(5).default(0),
     line: z.string().trim().max(DAY_LINE_MAX_LENGTH).default(""),
   }).refine((day) => day.mood > 0 || day.line !== "", "Falta el ánimo o la frase del día"),
+  z.object({
+    action: z.literal("list"),
+    op: z.enum(["read", "add", "done", "undo"]),
+    list: z.string().trim().max(120).default(""),
+    // Separated by ";", since "1,5 kg" has a comma.
+    items: z.string().max(1000).default("").transform((text) => text.split(";").map((item) => item.trim()).filter(Boolean))
+      .pipe(z.array(title).max(30)),
+  }),
   z.object({
     action: z.literal("focus"),
     // Made by Troko, so that a retry never counts twice.
@@ -188,6 +197,11 @@ async function recordMood(command: Extract<Command, { action: "mood" }>, now: Da
   return `Anotado${command.mood ? `: ${MOOD_LABELS[command.mood - 1]}` : ""}`;
 }
 
+async function listCommand(command: Extract<Command, { action: "list" }>, now: Date): Promise<string> {
+  const timezone = await getUserTimezone((await requireCurrentUser()).id);
+  return runListCommand(command, { startDate: localDateKey(now, timezone), timezone });
+}
+
 async function recordFocus(command: Extract<Command, { action: "focus" }>, now: Date): Promise<string> {
   const startedAt = command.startedAt * 1000;
   if (startedAt > now.getTime() || startedAt < now.getTime() - FOCUS_MAX_AGE_MS) throw new Error("La hora de inicio no es válida");
@@ -216,6 +230,7 @@ export async function runTrokoCommand(input: unknown, now = new Date()): Promise
       case "mark": return { ok: true, text: await mark(command, now) };
       case "move": return { ok: true, text: await move(command, now) };
       case "mood": return { ok: true, text: await recordMood(command, now) };
+      case "list": return { ok: true, text: await listCommand(command, now) };
       case "focus": return { ok: true, text: await recordFocus(command, now) };
     }
   } catch (error) {

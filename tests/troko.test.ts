@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(), updateMany: vi.fn(), upsert: vi.fn(),
   dashboard: vi.fn(), week: vi.fn(), createQuickTaskFor: vi.fn(), createTask: vi.fn(), createEvent: vi.fn(), setItemCount: vi.fn(),
-  saveFocusSession: vi.fn(), focusSessions: vi.fn(), saveCheckin: vi.fn(), updateQuickTask: vi.fn(),
+  saveFocusSession: vi.fn(), focusSessions: vi.fn(), saveCheckin: vi.fn(), updateQuickTask: vi.fn(), runListCommand: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -18,6 +18,7 @@ vi.mock("@/lib/today-actions", () => ({ setItemCount: mocks.setItemCount }));
 vi.mock("@/app/actions/day", () => ({ saveFocusSession: mocks.saveFocusSession, saveCheckin: mocks.saveCheckin }));
 vi.mock("@/app/actions/quick-tasks", () => ({ updateQuickTask: mocks.updateQuickTask }));
 vi.mock("@/lib/personal-data", () => ({ getFocusSessions: mocks.focusSessions }));
+vi.mock("@/lib/troko-lists", () => ({ runListCommand: mocks.runListCommand }));
 vi.mock("@/app/actions/tasks", () => ({ createTask: mocks.createTask }));
 vi.mock("@/app/actions/events", () => ({ createEvent: mocks.createEvent }));
 
@@ -179,6 +180,15 @@ describe("commands", () => {
     expect(mocks.saveCheckin).toHaveBeenLastCalledWith({ dateKey: "2026-12-28", line: "Salí a correr" });
     expect(await runTrokoCommand({ action: "mood" }, NOW)).toMatchObject({ ok: false });
     expect(mocks.saveCheckin).toHaveBeenCalledTimes(2);
+  });
+
+  it("splits the things of a list", async () => {
+    mocks.runListCommand.mockResolvedValue("listo");
+    expect(await runTrokoCommand({ action: "list", op: "add", list: "", items: "leche; queso 1,5 kg;" }, NOW)).toEqual({ ok: true, text: "listo" });
+    expect(mocks.runListCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ op: "add", list: "", items: ["leche", "queso 1,5 kg"] }),
+      { startDate: "2026-12-28", timezone: "America/Argentina/Buenos_Aires" },
+    );
   });
 
   it("hides internal errors", async () => {
