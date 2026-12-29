@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(), updateMany: vi.fn(), upsert: vi.fn(),
   dashboard: vi.fn(), week: vi.fn(), createQuickTaskFor: vi.fn(), createTask: vi.fn(), createEvent: vi.fn(), setItemCount: vi.fn(),
+  saveFocusSession: vi.fn(), focusSessions: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -14,6 +15,8 @@ vi.mock("@/lib/dal", () => ({
 }));
 vi.mock("@/lib/mcp-tasks", () => ({ createQuickTaskFor: mocks.createQuickTaskFor, getUserTimezone: async () => "America/Argentina/Buenos_Aires" }));
 vi.mock("@/lib/today-actions", () => ({ setItemCount: mocks.setItemCount }));
+vi.mock("@/app/actions/day", () => ({ saveFocusSession: mocks.saveFocusSession }));
+vi.mock("@/lib/personal-data", () => ({ getFocusSessions: mocks.focusSessions }));
 vi.mock("@/app/actions/tasks", () => ({ createTask: mocks.createTask }));
 vi.mock("@/app/actions/events", () => ({ createEvent: mocks.createEvent }));
 
@@ -36,6 +39,7 @@ const daily = (id: string, title: string, count: number, target: number) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.focusSessions.mockResolvedValue([{ minutes: 25 }, { minutes: 20 }]);
   mocks.dashboard.mockResolvedValue({
     quickTasks: [quick("q1", "Comprar pan"), quick("q2", "Comprar café")],
     tasks: [daily("r1", "Tomar agua", 1, 3)],
@@ -87,6 +91,7 @@ describe("commands", () => {
     expect(ok).toBe(true);
     expect(text).toContain("Hoy es 2026-12-28");
     expect(text).toContain("- [pendiente] 08:00 Tomar agua (1 de 3) {id r1}");
+    expect(text).toContain("Enfoque de hoy: 45 min");
     expect(text).not.toMatch(/privada|987654|pago/i);
   });
 
@@ -121,6 +126,31 @@ describe("commands", () => {
     expect(text).toContain("{id q1}");
     expect(text).toContain("{id q2}");
     expect(mocks.setItemCount).not.toHaveBeenCalled();
+  });
+
+  const focus = {
+    action: "focus", id: "3f2b8c1e-5a4d-4c6b-9e7f-0123456789ab", minutes: 25, startedAt: NOW.getTime() / 1000 - 1500,
+  };
+
+  it("records focus on the task that was named", async () => {
+    expect(await runTrokoCommand({ ...focus, task: "cafe" }, NOW)).toEqual({ ok: true, text: "Enfoque registrado: 25 min en Comprar café" });
+    expect(mocks.saveFocusSession).toHaveBeenCalledWith({
+      id: focus.id, minutes: 25, startedAt: "2026-12-29T00:35:00.000Z", timezone: "America/Argentina/Buenos_Aires", taskId: "q2", title: "Comprar café",
+    });
+  });
+
+  it("keeps what was said when it is not a single task", async () => {
+    await runTrokoCommand({ ...focus, task: "comprar" }, NOW);
+    expect(mocks.saveFocusSession).toHaveBeenLastCalledWith(expect.objectContaining({ taskId: null, title: "comprar" }));
+    await runTrokoCommand(focus, NOW);
+    expect(mocks.saveFocusSession).toHaveBeenLastCalledWith(expect.objectContaining({ taskId: null, title: "" }));
+  });
+
+  it("refuses focus with a wrong clock, and asks to retry after an internal error", async () => {
+    expect(await runTrokoCommand({ ...focus, startedAt: 1000 }, NOW)).toEqual({ ok: false, text: "La hora de inicio no es válida" });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.saveFocusSession.mockRejectedValue(Object.assign(new Error("x"), { name: "PrismaClientInitializationError" }));
+    expect(await runTrokoCommand(focus, NOW)).toMatchObject({ ok: false, retry: true });
   });
 
   it("hides internal errors", async () => {
