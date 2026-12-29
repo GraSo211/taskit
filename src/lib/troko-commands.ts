@@ -1,11 +1,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { saveFocusSession } from "@/app/actions/day";
 import { createEvent } from "@/app/actions/events";
 import { createTask } from "@/app/actions/tasks";
 import { getDashboardData, getWeekData, requireCurrentUser } from "@/lib/dal";
 import type { DashboardEvent } from "@/lib/dashboard-types";
 import { createQuickTaskFor, getUserTimezone } from "@/lib/mcp-tasks";
+import { getFocusSessions } from "@/lib/personal-data";
+import { FOCUS_MAX_MINUTES } from "@/lib/personal-types";
 import { isValidDateKey, localDateKey } from "@/lib/task-time";
 import { setItemCount } from "@/lib/today-actions";
 import { buildToday, type TodayItem } from "@/lib/today-logic";
@@ -15,6 +18,8 @@ import { buildToday, type TodayItem } from "@/lib/today-logic";
 // out. Payments, notes and descriptions never do.
 
 const MAX_ITEMS = 25;
+/** Troko keeps a session until it can send it, but one this old has a wrong clock. */
+const FOCUS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const title = z.string().trim().min(1).max(120);
 // Troko sends every field; an empty one means it was not said.
@@ -36,6 +41,15 @@ const commandSchema = z.discriminatedUnion("action", [
     days: z.number().int().min(1).max(366).default(1),
   }),
   z.object({ action: z.literal("mark"), task: z.string().trim().min(1).max(120), done: z.boolean().default(true) }),
+  z.object({
+    action: z.literal("focus"),
+    // Made by Troko, so that a retry never counts twice.
+    id: z.uuid(),
+    minutes: z.number().int().min(1).max(FOCUS_MAX_MINUTES),
+    // Seconds since the epoch.
+    startedAt: z.number().int().positive(),
+    task: z.string().trim().max(120).default(""),
+  }),
 ]);
 
 type Command = z.output<typeof commandSchema>;
@@ -70,15 +84,16 @@ async function agenda(date: string | undefined, now: Date): Promise<string> {
     return [`Día ${date} (hoy es ${todayKey})`, ...(items.length ? list("Planeado:", items.map((item) => itemLine({ ...item, id: undefined }))) : ["No hay nada planeado."])].join("\n");
   }
 
-  const data = await getDashboardData(now);
+  const [data, focus] = await Promise.all([getDashboardData(now), getFocusSessions(todayKey, todayKey)]);
   const { day, week, undated } = buildToday(data);
+  const focusMinutes = focus.reduce((sum, session) => sum + session.minutes, 0);
   const sections = [
     ...list("Para hoy:", day.map(itemLine)),
     ...list("Rutinas de esta semana:", week.map(itemLine)),
     ...list("Eventos en curso:", automaticEventLines(data.events)),
     ...list("Sin fecha:", undated.map(itemLine)),
   ];
-  return [`Hoy es ${todayKey}`, ...(sections.length ? sections : ["No hay nada para hoy."])].join("\n");
+  return [`Hoy es ${todayKey}`, ...(sections.length ? sections : ["No hay nada para hoy."]), ...(focusMinutes ? [`Enfoque de hoy: ${focusMinutes} min`] : [])].join("\n");
 }
 
 async function add(command: Extract<Command, { action: "add" }>, now: Date): Promise<string> {
@@ -106,13 +121,17 @@ async function add(command: Extract<Command, { action: "add" }>, now: Date): Pro
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-/** Finds an item by id or, since a voice assistant may not have read the list, by its title. */
-function findItem(items: readonly TodayItem[], wanted: string): TodayItem {
+/** Items with that id or, since a voice assistant may not have read the list, with that title. */
+function matchItems(items: readonly TodayItem[], wanted: string): TodayItem[] {
   const byId = items.find((item) => item.id === wanted);
-  if (byId) return byId;
+  if (byId) return [byId];
   const name = plain(wanted);
   const exact = items.filter((item) => plain(item.title) === name);
-  const matches = exact.length ? exact : items.filter((item) => plain(item.title).includes(name));
+  return exact.length ? exact : items.filter((item) => plain(item.title).includes(name));
+}
+
+function findItem(items: readonly TodayItem[], wanted: string): TodayItem {
+  const matches = matchItems(items, wanted);
   if (matches.length === 1) return matches[0];
   const options = (matches.length ? matches : items).slice(0, MAX_ITEMS).map(itemLine).join("\n");
   if (!options) throw new Error("No hay nada para marcar hoy");
@@ -129,21 +148,40 @@ async function mark(command: Extract<Command, { action: "mark" }>, now: Date): P
   return `${item.title}: ${item.target > 1 ? `${count} de ${item.target}` : command.done ? "hecha" : "pendiente"}`;
 }
 
+async function recordFocus(command: Extract<Command, { action: "focus" }>, now: Date): Promise<string> {
+  const startedAt = command.startedAt * 1000;
+  if (startedAt > now.getTime() || startedAt < now.getTime() - FOCUS_MAX_AGE_MS) throw new Error("La hora de inicio no es válida");
+  const timezone = await getUserTimezone((await requireCurrentUser()).id);
+  // Whatever was said is kept as the title when it does not name a single task.
+  let matches: TodayItem[] = [];
+  if (command.task) {
+    const { day, week, undated } = buildToday(await getDashboardData(now));
+    matches = matchItems([...day, ...week, ...undated], command.task);
+  }
+  const item = matches.length === 1 ? matches[0] : null;
+  await saveFocusSession({
+    id: command.id, minutes: command.minutes, startedAt: new Date(startedAt).toISOString(), timezone,
+    taskId: item?.id ?? null, title: item?.title ?? command.task,
+  });
+  return `Enfoque registrado: ${command.minutes} min${item ? ` en ${item.title}` : ""}`;
+}
+
 /** Runs one command as the user set by runAsUser() and says what happened. */
-export async function runTrokoCommand(input: unknown, now = new Date()): Promise<{ ok: boolean; text: string }> {
+export async function runTrokoCommand(input: unknown, now = new Date()): Promise<{ ok: boolean; text: string; retry?: true }> {
   try {
     const command = commandSchema.parse(input);
     switch (command.action) {
       case "agenda": return { ok: true, text: await agenda(command.date, now) };
       case "add": return { ok: true, text: await add(command, now) };
       case "mark": return { ok: true, text: await mark(command, now) };
+      case "focus": return { ok: true, text: await recordFocus(command, now) };
     }
   } catch (error) {
     if (error instanceof z.ZodError) return { ok: false, text: `Datos inválidos: ${error.issues[0]?.message ?? ""}` };
     // Prisma errors carry query internals that are no use to Troko.
     if (!(error instanceof Error) || error.name.startsWith("PrismaClient")) {
       console.error("[troko] command failed", error);
-      return { ok: false, text: "Taskit no pudo hacerlo. Probá de nuevo" };
+      return { ok: false, text: "Taskit no pudo hacerlo. Probá de nuevo", retry: true };
     }
     return { ok: false, text: error.message };
   }
