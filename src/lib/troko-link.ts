@@ -4,15 +4,15 @@ import { isAllowedApplicationEmail } from "@/lib/allowlist";
 import { prisma } from "@/lib/prisma";
 import type { RequestUser } from "@/lib/request-user";
 
-// Linking: Troko makes a random secret and shows a short code derived from it.
+// Linking: GraCo makes a random secret and shows a short code derived from it.
 // The user types that code while signed in, and the next request that carries
 // the matching secret claims it. Nothing is stored for unknown devices.
 
 const CODE_LIFETIME_MS = 10 * 60 * 1000;
-/** Troko asks for its notices every 2 minutes; after this long without asking it is off. */
+/** GraCo asks for its notices every 2 minutes; after this long without asking it is off. */
 const ONLINE_WINDOW_MS = 10 * 60 * 1000;
 
-/** Money stays out of Troko; the weekly summary lists payments too. */
+/** Money stays out of GraCo; the weekly summary lists payments too. */
 export const TROKO_SKIPPED_TYPES: ReadonlySet<string> = new Set(["PAYMENT_DUE", "WEEKLY_SUMMARY"]);
 
 export type TrokoStatus = "none" | "waiting" | "linked";
@@ -37,7 +37,7 @@ export async function saveTrokoCode(userId: string, input: string, now = new Dat
   const code = normalizeCode(input);
   if (!code) return { ok: false };
   const pending = { code, codeExpiresAt: new Date(now.getTime() + CODE_LIFETIME_MS) };
-  // A Troko that is already linked keeps working until the new one claims the code.
+  // A GraCo that is already linked keeps working until the new one claims the code.
   await prisma.trokoDevice.upsert({ where: { userId }, create: { userId, ...pending }, update: pending });
   return { ok: true };
 }
@@ -53,7 +53,7 @@ export async function isTrokoOnline(userId: string, now = new Date()): Promise<b
   return Boolean(device?.tokenHash && device.lastSeenAt && now.getTime() - device.lastSeenAt.getTime() < ONLINE_WINDOW_MS);
 }
 
-/** The user behind a request from Troko, or null when it is not linked. */
+/** The user behind a request from GraCo, or null when it is not linked. */
 export async function userForTroko(request: Request, now = new Date()): Promise<RequestUser | null> {
   const token = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!token) return null;

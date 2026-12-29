@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, useState, type FormEvent } from "react";
 import {
   createTelegramLink,
+  linkCalendar,
   linkTroko,
   removePushSubscription,
   saveNotificationPreferences,
   savePushSubscription,
+  unlinkCalendar,
   unlinkTelegram,
   unlinkTroko,
 } from "@/app/actions/notifications";
@@ -27,7 +29,7 @@ const emptySubscribe = () => () => {};
 
 type Preferences = Omit<
   NotificationSettingsView,
-  "telegramLinked" | "troko" | "pushSubscriptions" | "vapidPublicKey" | "history"
+  "telegramLinked" | "troko" | "calendarLinked" | "pushSubscriptions" | "vapidPublicKey" | "history"
 >;
 
 const notificationTypes = [
@@ -78,12 +80,13 @@ export default function NotificationSettings({
   const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
-  const [channelBusy, setChannelBusy] = useState<"push" | "telegram" | "troko" | null>(null);
+  const [channelBusy, setChannelBusy] = useState<"push" | "telegram" | "troko" | "calendar" | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [telegramUrl, setTelegramUrl] = useState("");
   const [waitingForTelegram, setWaitingForTelegram] = useState(false);
   const [trokoCode, setTrokoCode] = useState("");
+  const [calendarUrl, setCalendarUrl] = useState("");
   const [syncedSettings, setSyncedSettings] = useState(initialSettings);
 
   // Adopt the fresh server snapshot after router.refresh(), keeping local edits
@@ -223,10 +226,10 @@ export default function NotificationSettings({
         updateSettings({ troko: "waiting" });
         setTrokoCode("");
       } else {
-        setError("Ese código no es válido. Son los 8 caracteres que muestra la pantalla de Troko.");
+        setError("Ese código no es válido. Son los 8 caracteres que muestra la pantalla de GraCo.");
       }
     } catch {
-      setError("No se pudo conectar Troko. Inténtalo de nuevo.");
+      setError("No se pudo conectar GraCo. Inténtalo de nuevo.");
     } finally {
       setChannelBusy(null);
     }
@@ -238,10 +241,49 @@ export default function NotificationSettings({
     setError("");
     try {
       await unlinkTroko();
-      updateSettings({ troko: "none" });
-      setMessage("Troko se ha desconectado.");
+      updateSettings({ troko: "none", calendarLinked: false });
+      setMessage("GraCo se ha desconectado.");
     } catch {
-      setError("No se pudo desconectar Troko. Inténtalo de nuevo.");
+      setError("No se pudo desconectar GraCo. Inténtalo de nuevo.");
+    } finally {
+      setChannelBusy(null);
+    }
+  }
+
+  async function connectCalendar() {
+    setChannelBusy("calendar");
+    setMessage("");
+    setError("");
+    try {
+      const result = await linkCalendar({ url: calendarUrl });
+      if (result.ok) {
+        updateSettings({ calendarLinked: true });
+        setCalendarUrl("");
+        setMessage("Google Calendar se ha conectado.");
+      } else {
+        setError({
+          address: "Esa no es la dirección secreta en formato iCal. Empieza por https://calendar.google.com/calendar/ical/ y termina en .ics.",
+          unreadable: "Google no dejó leer ese calendario. Copia la dirección otra vez e inténtalo de nuevo.",
+          unlinked: "Primero conecta GraCo.",
+        }[result.problem]);
+      }
+    } catch {
+      setError("No se pudo conectar Google Calendar. Inténtalo de nuevo.");
+    } finally {
+      setChannelBusy(null);
+    }
+  }
+
+  async function disconnectCalendar() {
+    setChannelBusy("calendar");
+    setMessage("");
+    setError("");
+    try {
+      await unlinkCalendar();
+      updateSettings({ calendarLinked: false });
+      setMessage("Google Calendar se ha desconectado.");
+    } catch {
+      setError("No se pudo desconectar Google Calendar. Inténtalo de nuevo.");
     } finally {
       setChannelBusy(null);
     }
@@ -338,11 +380,11 @@ export default function NotificationSettings({
             </div>
             <div className="flex flex-col gap-4 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-[color:var(--text-primary)]">Troko</p>
+                <p className="text-sm font-medium text-[color:var(--text-primary)]">GraCo</p>
                 <p id="troko-description" className="mt-1 text-xs leading-5 text-[color:var(--text-muted)]">
                   {settings.troko === "waiting"
-                    ? "Código guardado. Troko confirmará la conexión en unos segundos."
-                    : "Tus tareas por voz y tus avisos en Troko, salvo los de pagos. Dile «conectá Taskit» y escribe aquí el código que muestre."}
+                    ? "Código guardado. GraCo confirmará la conexión en unos segundos."
+                    : "Tus tareas por voz y tus avisos en GraCo, salvo los de pagos. Dile «conectá Taskit» y escribe aquí el código que muestre."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
@@ -367,7 +409,7 @@ export default function NotificationSettings({
                       autoComplete="off"
                       autoCapitalize="characters"
                       spellCheck={false}
-                      aria-label="Código de Troko"
+                      aria-label="Código de GraCo"
                       aria-describedby="troko-description"
                     />
                     <button
@@ -376,7 +418,7 @@ export default function NotificationSettings({
                       onClick={() => void connectTroko()}
                       className="ui-button-ghost disabled:opacity-50"
                     >
-                      {channelBusy === "troko" ? "Conectando…" : "Conectar Troko"}
+                      {channelBusy === "troko" ? "Conectando…" : "Conectar GraCo"}
                     </button>
                   </>
                 ) : (
@@ -396,6 +438,49 @@ export default function NotificationSettings({
                 )}
               </div>
             </div>
+            {settings.troko !== "none" && (
+              <div className="flex flex-col gap-4 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[color:var(--text-primary)]">Google Calendar en GraCo</p>
+                  <p id="calendar-description" className="mt-1 text-xs leading-5 text-[color:var(--text-muted)]">
+                    GraCo cuenta tus eventos y avisa antes de cada uno. En Google Calendar, abre la configuración de tu calendario, «Integrar el calendario», y copia la «Dirección secreta en formato iCal». Solo permite leer.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                  <span className={`ui-chip ${settings.calendarLinked ? "ui-chip-success" : ""}`}>
+                    {settings.calendarLinked ? "Conectado" : "No conectado"}
+                  </span>
+                  {settings.calendarLinked ? (
+                    <button type="button" disabled={channelBusy !== null} onClick={() => void disconnectCalendar()} className="ui-button-ghost disabled:opacity-50">
+                      {channelBusy === "calendar" ? "Desconectando…" : "Desconectar"}
+                    </button>
+                  ) : (
+                    <>
+                      <input
+                        // Hidden like a password, since whoever has it can read the calendar.
+                        type="password"
+                        className="ui-field w-36"
+                        value={calendarUrl}
+                        onChange={(event) => setCalendarUrl(event.target.value)}
+                        // Enter would submit the whole preferences form.
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter") return;
+                          event.preventDefault();
+                          if (calendarUrl.trim() && channelBusy === null) void connectCalendar();
+                        }}
+                        placeholder="https://…"
+                        autoComplete="off"
+                        aria-label="Dirección secreta en formato iCal"
+                        aria-describedby="calendar-description"
+                      />
+                      <button type="button" disabled={channelBusy !== null || !calendarUrl.trim()} onClick={() => void connectCalendar()} className="ui-button-ghost disabled:opacity-50">
+                        {channelBusy === "calendar" ? "Conectando…" : "Conectar"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
           {waitingForTelegram && !initialSettings.telegramLinked && (
             <div className="mt-4 rounded-[var(--radius-sm)] border border-[color:var(--line)] bg-[color:var(--canvas-raised)] p-4">

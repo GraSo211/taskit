@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { requireCurrentUser } from "@/lib/dal";
+import { removeCalendar, saveCalendar } from "@/lib/google-calendar";
 import { normalizeTimezone } from "@/lib/task-time";
 import { saveTrokoCode } from "@/lib/troko-link";
 
@@ -96,6 +97,18 @@ export async function unlinkTroko() {
     prisma.trokoDevice.deleteMany({ where: { userId: user.id } }),
     prisma.notificationLog.updateMany({ where: { userId: user.id, trokoPending: true }, data: { trokoPending: false } }),
   ]);
+  return { ok: true as const };
+}
+
+export async function linkCalendar(input: unknown) {
+  const { url } = z.object({ url: z.string().max(1000) }).parse(input);
+  const user = await requireCurrentUser();
+  return saveCalendar(user.id, url);
+}
+
+export async function unlinkCalendar() {
+  const user = await requireCurrentUser();
+  await removeCalendar(user.id);
   return { ok: true as const };
 }
 
