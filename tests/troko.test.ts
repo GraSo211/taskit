@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  findUnique: vi.fn(), updateMany: vi.fn(), upsert: vi.fn(),
+  dashboard: vi.fn(), week: vi.fn(), createQuickTaskFor: vi.fn(), createTask: vi.fn(), createEvent: vi.fn(), setItemCount: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { trokoDevice: { findUnique: mocks.findUnique, updateMany: mocks.updateMany, upsert: mocks.upsert } },
+}));
+vi.mock("@/lib/dal", () => ({
+  getDashboardData: mocks.dashboard, getWeekData: mocks.week, requireCurrentUser: async () => ({ id: "u1" }),
+}));
+vi.mock("@/lib/mcp-tasks", () => ({ createQuickTaskFor: mocks.createQuickTaskFor, getUserTimezone: async () => "America/Argentina/Buenos_Aires" }));
+vi.mock("@/lib/today-actions", () => ({ setItemCount: mocks.setItemCount }));
+vi.mock("@/app/actions/tasks", () => ({ createTask: mocks.createTask }));
+vi.mock("@/app/actions/events", () => ({ createEvent: mocks.createEvent }));
+
+const { codeForToken, normalizeCode, saveTrokoCode, userForTroko } = await import("@/lib/troko-link");
+const { runTrokoCommand } = await import("@/lib/troko-commands");
+const { ALLOWED_APPLICATION_EMAIL } = await import("@/lib/allowlist");
+
+const NOW = new Date("2026-12-29T01:00:00Z"); // Still the 28th in Buenos Aires.
+const TOKEN = "ab".repeat(32);
+const request = (token = TOKEN) => new Request("http://localhost/api/troko", { headers: { authorization: `Bearer ${token}` } });
+const owner = { user: { id: "u1", name: "U", email: ALLOWED_APPLICATION_EMAIL, image: null } };
+
+const quick = (id: string, title: string, extra = {}) => ({
+  id, title, reminderTime: null, completed: false, carried: false, dateKey: "2026-12-28", todayKey: "2026-12-28", ...extra,
+});
+const daily = (id: string, title: string, count: number, target: number) => ({
+  id, title, description: "privada", frequency: "DAILY", reminderTime: "08:00", targetCount: target, todayKey: "2026-12-28",
+  scheduledOnSelectedDate: true, completedCountOnSelectedDate: count,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.dashboard.mockResolvedValue({
+    quickTasks: [quick("q1", "Comprar pan"), quick("q2", "Comprar café")],
+    tasks: [daily("r1", "Tomar agua", 1, 3)],
+    events: [], undatedTasks: [quick("q3", "Ordenar", { undated: true })],
+    payments: { pendingCount: 2, pendingTotal: 987654 },
+  });
+});
+
+describe("linking", () => {
+  // The firmware computes the same code: keep this value in both tests.
+  it("derives the code that Troko shows", () => {
+    expect(codeForToken(TOKEN)).toMatchInlineSnapshot(`"K771C49C"`);
+  });
+
+  it("reads a code as people type it", () => {
+    expect(normalizeCode(" abcd-1o1l ")).toBe("ABCD1011");
+    expect(normalizeCode("ABC")).toBeNull();
+    expect(normalizeCode("ABCDEFG!")).toBeNull();
+  });
+
+  it("keeps the code for ten minutes", async () => {
+    expect(await saveTrokoCode("u1", "abcd-1234", NOW)).toEqual({ ok: true });
+    expect(mocks.upsert.mock.calls[0][0].update).toEqual({ code: "ABCD1234", codeExpiresAt: new Date("2026-12-29T01:10:00Z") });
+    expect(await saveTrokoCode("u1", "nope", NOW)).toEqual({ ok: false });
+  });
+
+  it("links the device whose code was typed, storing only a hash", async () => {
+    mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(owner);
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+    expect(await userForTroko(request(), NOW)).toEqual(owner.user);
+    const { where, data } = mocks.updateMany.mock.calls[0][0];
+    expect(where).toEqual({ code: codeForToken(TOKEN), codeExpiresAt: { gt: NOW } });
+    expect(JSON.stringify(data)).not.toContain(TOKEN);
+  });
+
+  it("refuses unknown devices, malformed secrets and other accounts", async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+    expect(await userForTroko(request(), NOW)).toBeNull();
+    expect(await userForTroko(request("short"), NOW)).toBeNull();
+    mocks.findUnique.mockResolvedValue({ user: { ...owner.user, email: "otra@example.com" } });
+    expect(await userForTroko(request(), NOW)).toBeNull();
+  });
+});
+
+describe("commands", () => {
+  it("reads today without payments or descriptions", async () => {
+    const { ok, text } = await runTrokoCommand({ action: "agenda", date: "" }, NOW);
+    expect(ok).toBe(true);
+    expect(text).toContain("Hoy es 2026-12-28");
+    expect(text).toContain("- [pendiente] 08:00 Tomar agua (1 de 3) {id r1}");
+    expect(text).not.toMatch(/privada|987654|pago/i);
+  });
+
+  it("adds a task for today when no day is said", async () => {
+    expect(await runTrokoCommand({ action: "add", kind: "task", title: "Pan", date: "", time: "18:00" }, NOW)).toMatchObject({ ok: true });
+    expect(mocks.createQuickTaskFor).toHaveBeenCalledWith("u1", { title: "Pan", dateKey: "2026-12-28", reminderTime: "18:00" }, NOW);
+  });
+
+  it("adds routines and events", async () => {
+    await runTrokoCommand({ action: "add", kind: "routine", title: "Correr", weekdays: "1,3" }, NOW);
+    expect(mocks.createTask.mock.calls[0][0]).toMatchObject({ type: "ROUTINE", frequency: "DAILY", scheduledWeekdays: [1, 3], startDate: "2026-12-28" });
+    await runTrokoCommand({ action: "add", kind: "event", title: "Viaje", date: "2027-01-02", days: 5 }, NOW);
+    expect(mocks.createEvent.mock.calls[0][0]).toMatchObject({ duration: 5, startDate: "2027-01-02", mode: "MANUAL" });
+  });
+
+  it("refuses days that are over or do not exist", async () => {
+    expect(await runTrokoCommand({ action: "add", title: "Pan", date: "2026-12-27" }, NOW)).toMatchObject({ ok: false });
+    expect(await runTrokoCommand({ action: "add", title: "Pan", date: "2026-02-31" }, NOW)).toMatchObject({ ok: false });
+    expect(mocks.createQuickTaskFor).not.toHaveBeenCalled();
+  });
+
+  it("marks by id or by a title without accents, one repetition at a time", async () => {
+    expect(await runTrokoCommand({ action: "mark", task: "r1" }, NOW)).toEqual({ ok: true, text: "Tomar agua: 2 de 3" });
+    expect(mocks.setItemCount).toHaveBeenLastCalledWith(expect.objectContaining({ id: "r1" }), 2);
+    expect(await runTrokoCommand({ action: "mark", task: "cafe" }, NOW)).toEqual({ ok: true, text: "Comprar café: hecha" });
+    expect(mocks.setItemCount).toHaveBeenLastCalledWith(expect.objectContaining({ id: "q2" }), 1);
+  });
+
+  it("asks which one when the title is ambiguous", async () => {
+    const { ok, text } = await runTrokoCommand({ action: "mark", task: "comprar" }, NOW);
+    expect(ok).toBe(false);
+    expect(text).toContain("{id q1}");
+    expect(text).toContain("{id q2}");
+    expect(mocks.setItemCount).not.toHaveBeenCalled();
+  });
+
+  it("hides internal errors", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.dashboard.mockRejectedValue(Object.assign(new Error("SELECT secreto"), { name: "PrismaClientKnownRequestError" }));
+    expect((await runTrokoCommand({ action: "agenda" }, NOW)).text).not.toContain("SELECT");
+  });
+});

@@ -1,0 +1,150 @@
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { createEvent } from "@/app/actions/events";
+import { createTask } from "@/app/actions/tasks";
+import { getDashboardData, getWeekData, requireCurrentUser } from "@/lib/dal";
+import type { DashboardEvent } from "@/lib/dashboard-types";
+import { createQuickTaskFor, getUserTimezone } from "@/lib/mcp-tasks";
+import { isValidDateKey, localDateKey } from "@/lib/task-time";
+import { setItemCount } from "@/lib/today-actions";
+import { buildToday, type TodayItem } from "@/lib/today-logic";
+
+// What Troko can do with Taskit. The answers are short texts for its language
+// model, which runs on an external service: only titles, hours and progress go
+// out. Payments, notes and descriptions never do.
+
+const MAX_ITEMS = 25;
+
+const title = z.string().trim().min(1).max(120);
+// Troko sends every field; an empty one means it was not said.
+const blank = (value: unknown) => (value === "" ? undefined : value);
+const dateKey = z.preprocess(blank, z.string().refine(isValidDateKey, "La fecha va como YYYY-MM-DD").optional());
+const time = z.preprocess(blank, z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "La hora va como HH:MM").optional());
+
+const commandSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("agenda"), date: dateKey }),
+  z.object({
+    action: z.literal("add"),
+    kind: z.enum(["task", "routine", "event"]).default("task"),
+    title,
+    date: dateKey,
+    time,
+    // Weekdays of a routine, as "1,3,5" with 0 for Sunday; empty is every day.
+    weekdays: z.string().regex(/^(?:[0-6](?:,[0-6])*)?$/, "Los días van como 1,3,5, con 0 para el domingo").default(""),
+    // How long an event lasts.
+    days: z.number().int().min(1).max(366).default(1),
+  }),
+  z.object({ action: z.literal("mark"), task: z.string().trim().min(1).max(120), done: z.boolean().default(true) }),
+]);
+
+type Command = z.output<typeof commandSchema>;
+
+function list(heading: string, lines: readonly string[]): string[] {
+  if (!lines.length) return [];
+  const rest = lines.length - MAX_ITEMS;
+  return [heading, ...lines.slice(0, MAX_ITEMS), ...(rest > 0 ? [`(y ${rest} más)`] : [])];
+}
+
+const itemLine = (item: { id?: string; title: string; time: string | null; done: boolean; count: number; target: number }) =>
+  `- ${item.done ? "[hecha]" : "[pendiente]"} ${item.time ? `${item.time} ` : ""}${item.title}` +
+  `${item.target > 1 ? ` (${item.count} de ${item.target})` : ""}${item.id ? ` {id ${item.id}}` : ""}`;
+
+/** Events that advance by themselves are not in today's list, since there is nothing to tick. */
+function automaticEventLines(events: readonly DashboardEvent[]): string[] {
+  return events.flatMap((event) => {
+    if (event.mode !== "AUTOMATIC") return [];
+    const index = event.days.findIndex((day) => day.dateKey === event.todayKey);
+    if (index < 0 || event.days[index].status === "BLOCKED") return [];
+    return [`- ${event.title} (día ${index + 1} de ${event.duration})`];
+  });
+}
+
+async function agenda(date: string | undefined, now: Date): Promise<string> {
+  const user = await requireCurrentUser();
+  const todayKey = localDateKey(now, await getUserTimezone(user.id));
+  if (date !== undefined && date !== todayKey) {
+    const { days } = await getWeekData(now, date);
+    const items = days.find((day) => day.dateKey === date)?.items ?? [];
+    // Only today's items can be marked, so these go without an id.
+    return [`Día ${date} (hoy es ${todayKey})`, ...(items.length ? list("Planeado:", items.map((item) => itemLine({ ...item, id: undefined }))) : ["No hay nada planeado."])].join("\n");
+  }
+
+  const data = await getDashboardData(now);
+  const { day, week, undated } = buildToday(data);
+  const sections = [
+    ...list("Para hoy:", day.map(itemLine)),
+    ...list("Rutinas de esta semana:", week.map(itemLine)),
+    ...list("Eventos en curso:", automaticEventLines(data.events)),
+    ...list("Sin fecha:", undated.map(itemLine)),
+  ];
+  return [`Hoy es ${todayKey}`, ...(sections.length ? sections : ["No hay nada para hoy."])].join("\n");
+}
+
+async function add(command: Extract<Command, { action: "add" }>, now: Date): Promise<string> {
+  const user = await requireCurrentUser();
+  const timezone = await getUserTimezone(user.id);
+  const todayKey = localDateKey(now, timezone);
+  const startDate = command.date ?? todayKey;
+  if (startDate < todayKey) throw new Error(`Esa fecha ya pasó: hoy es ${todayKey}`);
+  const reminderTime = command.time ?? null;
+  const when = `${startDate === todayKey ? "hoy" : `el ${startDate}`}${reminderTime ? ` a las ${reminderTime}` : ""}`;
+
+  if (command.kind === "event") {
+    await createEvent({ title: command.title, startDate, reminderTime, timezone, duration: command.days, mode: "MANUAL", failurePolicy: "CONTINUE" });
+    return `Evento creado: ${command.title}, desde ${when}, ${command.days} ${command.days === 1 ? "día" : "días"}`;
+  }
+  if (command.kind === "routine") {
+    const scheduledWeekdays = command.weekdays ? command.weekdays.split(",").map(Number) : [];
+    await createTask({ type: "ROUTINE", frequency: "DAILY", targetCount: 1, scheduledWeekdays, title: command.title, startDate, reminderTime, timezone });
+    return `Rutina creada: ${command.title}, desde ${when}`;
+  }
+  await createQuickTaskFor(user.id, { title: command.title, dateKey: startDate, reminderTime }, now);
+  for (const path of ["/", "/daily", "/dashboard"]) revalidatePath(path);
+  return `Tarea anotada: ${command.title}, ${when}`;
+}
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+/** Finds an item by id or, since a voice assistant may not have read the list, by its title. */
+function findItem(items: readonly TodayItem[], wanted: string): TodayItem {
+  const byId = items.find((item) => item.id === wanted);
+  if (byId) return byId;
+  const name = plain(wanted);
+  const exact = items.filter((item) => plain(item.title) === name);
+  const matches = exact.length ? exact : items.filter((item) => plain(item.title).includes(name));
+  if (matches.length === 1) return matches[0];
+  const options = (matches.length ? matches : items).slice(0, MAX_ITEMS).map(itemLine).join("\n");
+  if (!options) throw new Error("No hay nada para marcar hoy");
+  throw new Error(`${matches.length ? "Hay varias parecidas" : "No está en la lista de hoy"}. Usá el id de una de estas:\n${options}`);
+}
+
+async function mark(command: Extract<Command, { action: "mark" }>, now: Date): Promise<string> {
+  const { day, week, undated } = buildToday(await getDashboardData(now));
+  const item = findItem([...day, ...week, ...undated], command.task);
+  if (item.done === command.done) return `${item.title} ya estaba ${command.done ? "hecha" : "pendiente"}`;
+  // Something done several times a day or a week advances one at a time.
+  const count = command.done ? item.count + 1 : Math.max(0, item.count - 1);
+  await setItemCount(item, count);
+  return `${item.title}: ${item.target > 1 ? `${count} de ${item.target}` : command.done ? "hecha" : "pendiente"}`;
+}
+
+/** Runs one command as the user set by runAsUser() and says what happened. */
+export async function runTrokoCommand(input: unknown, now = new Date()): Promise<{ ok: boolean; text: string }> {
+  try {
+    const command = commandSchema.parse(input);
+    switch (command.action) {
+      case "agenda": return { ok: true, text: await agenda(command.date, now) };
+      case "add": return { ok: true, text: await add(command, now) };
+      case "mark": return { ok: true, text: await mark(command, now) };
+    }
+  } catch (error) {
+    if (error instanceof z.ZodError) return { ok: false, text: `Datos inválidos: ${error.issues[0]?.message ?? ""}` };
+    // Prisma errors carry query internals that are no use to Troko.
+    if (!(error instanceof Error) || error.name.startsWith("PrismaClient")) {
+      console.error("[troko] command failed", error);
+      return { ok: false, text: "Taskit no pudo hacerlo. Probá de nuevo" };
+    }
+    return { ok: false, text: error.message };
+  }
+}

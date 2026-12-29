@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/dal";
+import { getTrokoStatus, type TrokoStatus } from "@/lib/troko-link";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationPreferences,
@@ -26,6 +27,8 @@ export type NotificationSettingsView = {
     weeklySummary: boolean;
   };
   telegramLinked: boolean;
+  /** "waiting": the code was typed here and Troko has not claimed it yet. */
+  troko: TrokoStatus;
   pushSubscriptions: number;
   vapidPublicKey: string | null;
   history: {
@@ -103,7 +106,7 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
     });
   }
 
-  const [telegramLink, pushSubscriptions, history] = await Promise.all([
+  const [telegramLink, pushSubscriptions, history, troko] = await Promise.all([
     prisma.telegramLink.findUnique({ where: { userId: user.id } }),
     prisma.pushSubscription.count({ where: { userId: user.id } }),
     prisma.notificationLog.findMany({
@@ -112,6 +115,7 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
       take: 10,
       select: { id: true, type: true, title: true, body: true, channels: true, sentAt: true },
     }),
+    getTrokoStatus(user.id),
   ]);
 
   return {
@@ -128,6 +132,7 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
       weeklySummary: preference.weeklySummary,
     },
     telegramLinked: Boolean(telegramLink),
+    troko,
     pushSubscriptions,
     vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null,
     history: history.map((entry) => ({

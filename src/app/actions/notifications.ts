@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireCurrentUser } from "@/lib/dal";
 import { normalizeTimezone } from "@/lib/task-time";
+import { saveTrokoCode } from "@/lib/troko-link";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida");
 
@@ -80,6 +81,21 @@ export async function createTelegramLink() {
 export async function unlinkTelegram() {
   const user = await requireCurrentUser();
   await prisma.telegramLink.deleteMany({ where: { userId: user.id } });
+  return { ok: true as const };
+}
+
+export async function linkTroko(input: unknown) {
+  const { code } = z.object({ code: z.string().max(40) }).parse(input);
+  const user = await requireCurrentUser();
+  return saveTrokoCode(user.id, code);
+}
+
+export async function unlinkTroko() {
+  const user = await requireCurrentUser();
+  await prisma.$transaction([
+    prisma.trokoDevice.deleteMany({ where: { userId: user.id } }),
+    prisma.notificationLog.updateMany({ where: { userId: user.id, trokoPending: true }, data: { trokoPending: false } }),
+  ]);
   return { ok: true as const };
 }
 

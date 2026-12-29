@@ -1,7 +1,7 @@
 import { setEventDayOutcome } from "@/app/actions/events";
 import { setPaymentMonth } from "@/app/actions/payments";
-import { deleteQuickTask, setQuickTaskCompletion } from "@/app/actions/quick-tasks";
-import { setDailyCompletionCount, setWeeklyCompletionCount } from "@/app/actions/tasks";
+import { deleteQuickTask } from "@/app/actions/quick-tasks";
+import { setWeeklyCompletionCount } from "@/app/actions/tasks";
 import { getDashboardData } from "@/lib/dal";
 import { createQuickTaskFor, getUserTimezone } from "@/lib/mcp-tasks";
 import { paymentNoticeMonth } from "@/lib/notification-digests";
@@ -12,6 +12,7 @@ import { parseQuickCapture } from "@/lib/quick-capture";
 import { runAsUser, type RequestUser } from "@/lib/request-user";
 import { addDays, dateKeyToDbDate, dbDateToDateKey, getMondayWeekWindow, localDateKey, type DateKey } from "@/lib/task-time";
 import { answerCallbackQuery, editTelegramMessage, sendTelegramMessage, type TelegramButton } from "@/lib/telegram";
+import { setItemCount } from "@/lib/today-actions";
 import { buildToday, type TodayItem } from "@/lib/today-logic";
 
 export type TelegramUpdate = {
@@ -127,19 +128,6 @@ async function renderToday(user: RequestUser, now: Date): Promise<{ text: string
   return { text: text.length > 4000 ? `${text.slice(0, 4000)}…` : text, rows };
 }
 
-async function tickItem(item: TodayItem) {
-  const count = item.count + 1;
-  if (item.kind === "QUICK") {
-    await setQuickTaskCompletion({ taskId: item.id, dateKey: item.quickTask.dateKey, completed: true });
-  } else if (item.kind === "DAILY") {
-    await setDailyCompletionCount({ taskId: item.id, dateKey: item.task.todayKey, count });
-  } else if (item.kind === "WEEKLY") {
-    await setWeeklyCompletionCount({ taskId: item.id, weekStart: item.task.selectedWeekStart, count });
-  } else {
-    await setEventDayOutcome({ taskId: item.id, dateKey: item.dateKey, outcome: "COMPLETED" });
-  }
-}
-
 async function handleTick(user: RequestUser, chatId: string, message: CallbackMessage, args: string[], now: Date) {
   const [kind, dateKey, taskId] = args;
   const todayKey = localDateKey(now, await getUserTimezone(user.id));
@@ -150,7 +138,7 @@ async function handleTick(user: RequestUser, chatId: string, message: CallbackMe
     const { day, week } = await loadToday(now);
     const item = [...day, ...week].find((entry) => entry.kind === kind && entry.id === taskId);
     if (!item) answer = "Esa tarea ya no está en la lista";
-    else if (!item.done) await tickItem(item);
+    else if (!item.done) await setItemCount(item, item.count + 1);
   }
   const { text, rows } = await renderToday(user, now);
   await editTelegramMessage(chatId, message.message_id, text, rows);
