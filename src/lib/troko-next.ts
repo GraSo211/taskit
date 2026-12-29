@@ -5,7 +5,7 @@ import { buildToday, nextUp } from "@/lib/today-logic";
 
 export type TrokoNext = { pending: number; next: { title: string; time: string | null } | null };
 
-/** What Troko's resting screen shows: the next thing with an hour or, without one, the first still pending. */
+/** What GraCe's resting screen shows: the next thing with an hour or, without one, the first still pending. */
 export async function getTrokoNext(userId: string, now = new Date()): Promise<TrokoNext> {
   const [data, timezone] = await Promise.all([getDashboardData(now), getUserTimezone(userId)]);
   const { day } = buildToday(data);

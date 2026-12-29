@@ -4,10 +4,10 @@ import { userForTroko } from "@/lib/troko-link";
 
 export const dynamic = "force-dynamic";
 
-/** Voice commands from Troko. Answers { ok, text }, with the text ready to be said. */
+/** Voice commands from GraCe. Answers { ok, text }, with the text ready to be said. */
 export async function POST(request: Request) {
   const user = await userForTroko(request);
-  if (!user) return Response.json({ ok: false, text: "Troko no está vinculado" }, { status: 401 });
+  if (!user) return Response.json({ ok: false, text: "GraCe no está vinculada" }, { status: 401 });
 
   let input: unknown;
   try {

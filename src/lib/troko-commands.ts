@@ -17,19 +17,19 @@ import { buildToday, type TodayItem } from "@/lib/today-logic";
 import { habitsText } from "@/lib/troko-habits";
 import { runListCommand } from "@/lib/troko-lists";
 
-// What Troko can do with Taskit. The answers are short texts for its language
+// What GraCe can do with Taskit. The answers are short texts for its language
 // model, which runs on an external service: only titles, hours and progress go
 // out, also from Google Calendar. Payments, notes and descriptions never do.
 
 const MAX_ITEMS = 25;
-/** Troko keeps a session until it can send it, but one this old has a wrong clock. */
+/** GraCe keeps a session until it can send it, but one this old has a wrong clock. */
 const FOCUS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Stands for every pending task when moving them. */
 const ALL_TASKS = "*";
 
 const title = z.string().trim().min(1).max(120);
-// Troko sends every field; an empty one means it was not said.
+// GraCe sends every field; an empty one means it was not said.
 const blank = (value: unknown) => (value === "" ? undefined : value);
 const dateKey = z.preprocess(blank, z.string().refine(isValidDateKey, "La fecha va como YYYY-MM-DD").optional());
 const time = z.preprocess(blank, z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "La hora va como HH:MM").optional());
@@ -52,7 +52,7 @@ const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("move"), task: z.string().trim().min(1).max(120), date: dateKey }),
   z.object({
     action: z.literal("mood"),
-    // 0 when it was not said, since Troko sends every field.
+    // 0 when it was not said, since GraCe sends every field.
     mood: z.number().int().min(0).max(5).default(0),
     line: z.string().trim().max(DAY_LINE_MAX_LENGTH).default(""),
   }).refine((day) => day.mood > 0 || day.line !== "", "Falta el ánimo o la frase del día"),
@@ -68,7 +68,7 @@ const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("habits"), task: z.string().trim().max(120).default("") }),
   z.object({
     action: z.literal("focus"),
-    // Made by Troko, so that a retry never counts twice.
+    // Made by GraCe, so that a retry never counts twice.
     id: z.uuid(),
     minutes: z.number().int().min(1).max(FOCUS_MAX_MINUTES),
     // Seconds since the epoch.
@@ -267,7 +267,7 @@ export async function runTrokoCommand(input: unknown, now = new Date()): Promise
     }
   } catch (error) {
     if (error instanceof z.ZodError) return { ok: false, text: `Datos inválidos: ${error.issues[0]?.message ?? ""}` };
-    // Prisma errors carry query internals that are no use to Troko.
+    // Prisma errors carry query internals that are no use to GraCe.
     if (!(error instanceof Error) || error.name.startsWith("PrismaClient")) {
       console.error("[troko] command failed", error);
       return { ok: false, text: "Taskit no pudo hacerlo. Probá de nuevo", retry: true };

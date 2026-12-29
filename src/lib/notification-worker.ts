@@ -319,7 +319,7 @@ async function runForUser(preference: PreferenceRow, now: Date, tick: TickResult
       if (ok) delivered.push("PUSH");
     }
 
-    // Troko has no address to send to: it comes for its notices within a couple of minutes.
+    // GraCe has no address to send to: it comes for its notices within a couple of minutes.
     if (toTroko) delivered.push("TROKO");
 
     if (!delivered.length) {
