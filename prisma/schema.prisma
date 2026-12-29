@@ -352,6 +352,8 @@ model TrokoDevice {
   code          String?   @unique
   codeExpiresAt DateTime?
   lastSeenAt    DateTime?
+  /// Secret iCal address of a Google calendar; whoever has it can read the calendar.
+  calendarUrl   String?
   createdAt     DateTime  @default(now())
 }
 

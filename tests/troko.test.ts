@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(), updateMany: vi.fn(), upsert: vi.fn(),
   dashboard: vi.fn(), week: vi.fn(), createQuickTaskFor: vi.fn(), createTask: vi.fn(), createEvent: vi.fn(), setItemCount: vi.fn(),
   saveFocusSession: vi.fn(), focusSessions: vi.fn(), saveCheckin: vi.fn(), updateQuickTask: vi.fn(), runListCommand: vi.fn(),
+  calendarEvents: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -14,6 +15,7 @@ vi.mock("@/lib/dal", () => ({
   getDashboardData: mocks.dashboard, getWeekData: mocks.week, requireCurrentUser: async () => ({ id: "u1" }),
 }));
 vi.mock("@/lib/mcp-tasks", () => ({ createQuickTaskFor: mocks.createQuickTaskFor, getUserTimezone: async () => "America/Argentina/Buenos_Aires" }));
+vi.mock("@/lib/google-calendar", async (original) => ({ ...await original<typeof import("@/lib/google-calendar")>(), calendarEvents: mocks.calendarEvents }));
 vi.mock("@/lib/today-actions", () => ({ setItemCount: mocks.setItemCount }));
 vi.mock("@/app/actions/day", () => ({ saveFocusSession: mocks.saveFocusSession, saveCheckin: mocks.saveCheckin }));
 vi.mock("@/app/actions/quick-tasks", () => ({ updateQuickTask: mocks.updateQuickTask }));
@@ -41,6 +43,7 @@ const daily = (id: string, title: string, count: number, target: number) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.calendarEvents.mockResolvedValue(null);
   mocks.focusSessions.mockResolvedValue([{ minutes: 25 }, { minutes: 20 }]);
   mocks.dashboard.mockResolvedValue({
     quickTasks: [quick("q1", "Comprar pan"), quick("q2", "Comprar café")],
@@ -95,6 +98,32 @@ describe("commands", () => {
     expect(text).toContain("- [pendiente] 08:00 Tomar agua (1 de 3) {id r1}");
     expect(text).toContain("Enfoque de hoy: 45 min");
     expect(text).not.toMatch(/privada|987654|pago/i);
+  });
+
+  it("adds Google Calendar to the day, and goes on without it", async () => {
+    const startsAt = new Date("2026-12-28T20:00:00Z");
+    mocks.calendarEvents.mockResolvedValue([{ id: "e", title: "Dentista", startsAt, endsAt: startsAt, firstDay: "2026-12-28", lastDay: "2026-12-28" }]);
+    expect((await runTrokoCommand({ action: "agenda", date: "" }, NOW)).text).toContain("Google Calendar:\n- 17:00 Dentista");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.calendarEvents.mockRejectedValue(new Error("down"));
+    const { ok, text } = await runTrokoCommand({ action: "agenda", date: "" }, NOW);
+    expect(ok).toBe(true);
+    expect(text).toContain("Google Calendar no respondió");
+    expect(text).toContain("Tomar agua");
+  });
+
+  it("tells how the routines are going", async () => {
+    const points = ["21", "22", "23", "24", "25", "26", "27", "28"].map((day, index) => ({
+      dateKey: `2026-12-${day}`, scheduled: day !== "26", completed: index > 3 && day !== "26" && day !== "28", count: 0,
+    }));
+    const gym = { ...daily("r1", "Gimnasio", 0, 1), history: { daily: { points } } };
+    const read = { ...daily("r2", "Leer", 0, 3), frequency: "WEEKLY", completedInSelectedWeek: 2 };
+    mocks.dashboard.mockResolvedValue({ tasks: [gym, read], earlierDayStreak: 0 });
+    // The 24th was missed, the 26th it was not due and the 28th is not over.
+    const line = "- Gimnasio: racha de 2 días, 2 de 5 en la última semana, 33% desde que empezó o en los últimos tres meses, hoy falta";
+    expect(await runTrokoCommand({ action: "habits", task: "gim" }, NOW)).toEqual({ ok: true, text: line });
+    expect((await runTrokoCommand({ action: "habits" }, NOW)).text).toBe(`Días seguidos con alguna rutina cumplida: 2\n${line}\n- Leer: 2 de 3 esta semana`);
+    expect(await runTrokoCommand({ action: "habits", task: "nadar" }, NOW)).toMatchObject({ ok: false, text: expect.stringContaining("Gimnasio, Leer") });
   });
 
   it("adds a task for today when no day is said", async () => {

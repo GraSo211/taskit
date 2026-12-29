@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/dal";
+import { hasCalendar } from "@/lib/google-calendar";
 import { getTrokoStatus, type TrokoStatus } from "@/lib/troko-link";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -29,6 +30,7 @@ export type NotificationSettingsView = {
   telegramLinked: boolean;
   /** "waiting": the code was typed here and Troko has not claimed it yet. */
   troko: TrokoStatus;
+  calendarLinked: boolean;
   pushSubscriptions: number;
   vapidPublicKey: string | null;
   history: {
@@ -106,7 +108,7 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
     });
   }
 
-  const [telegramLink, pushSubscriptions, history, troko] = await Promise.all([
+  const [telegramLink, pushSubscriptions, history, troko, calendarLinked] = await Promise.all([
     prisma.telegramLink.findUnique({ where: { userId: user.id } }),
     prisma.pushSubscription.count({ where: { userId: user.id } }),
     prisma.notificationLog.findMany({
@@ -116,6 +118,7 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
       select: { id: true, type: true, title: true, body: true, channels: true, sentAt: true },
     }),
     getTrokoStatus(user.id),
+    hasCalendar(user.id),
   ]);
 
   return {
@@ -133,6 +136,7 @@ export async function getNotificationSettings(): Promise<NotificationSettingsVie
     },
     telegramLinked: Boolean(telegramLink),
     troko,
+    calendarLinked,
     pushSubscriptions,
     vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null,
     history: history.map((entry) => ({

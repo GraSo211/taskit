@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { upcomingEvents } from "@/lib/google-calendar";
+import { getUserTimezone } from "@/lib/mcp-tasks";
 import { runAsUser } from "@/lib/request-user";
 import { userForTroko } from "@/lib/troko-link";
 import { getTrokoNext } from "@/lib/troko-next";
@@ -12,7 +14,7 @@ const MAX_NOTICES = 5;
 /**
  * Notices waiting for Troko. `?seen=id,id` confirms the ones from the last
  * answer, so a lost answer repeats them instead of losing them. `?today=1` adds
- * what the resting screen shows.
+ * what the resting screen shows and the next events of Google Calendar.
  */
 export async function GET(request: Request) {
   const now = new Date();
@@ -24,7 +26,8 @@ export async function GET(request: Request) {
   if (seen.length) {
     await prisma.notificationLog.updateMany({ where: { userId: user.id, id: { in: seen } }, data: { trokoPending: false } });
   }
-  const [notices, today] = await Promise.all([
+  const withToday = searchParams.get("today") === "1";
+  const [notices, today, events] = await Promise.all([
     prisma.notificationLog.findMany({
       where: { userId: user.id, trokoPending: true, sentAt: { gte: new Date(now.getTime() - MAX_AGE_MS) } },
       orderBy: { sentAt: "asc" },
@@ -32,9 +35,15 @@ export async function GET(request: Request) {
       select: { id: true, type: true, title: true, body: true },
     }),
     // The notices matter more: they go out even if this fails.
-    searchParams.get("today") === "1"
+    withToday
       ? runAsUser(user, () => getTrokoNext(user.id, now)).catch((error) => {
           console.error("[troko] next task failed", error);
+          return null;
+        })
+      : null,
+    withToday
+      ? getUserTimezone(user.id).then((timezone) => upcomingEvents(user.id, timezone, now)).catch((error) => {
+          console.error("[troko] calendar failed", error);
           return null;
         })
       : null,
@@ -43,6 +52,8 @@ export async function GET(request: Request) {
   return Response.json({
     linked: true,
     ...(today && { today }),
+    // Missing when there is no calendar or it failed, so Troko keeps the ones it had.
+    ...(events && { events }),
     // The title says it all, except in the digest, which lists the tasks in its body.
     notices: notices.map(({ id, type, title, body }) => ({ id, text: type === "OVERDUE_DIGEST" ? body : title })),
   });

@@ -7,17 +7,19 @@ import { updateQuickTask } from "@/app/actions/quick-tasks";
 import { createTask } from "@/app/actions/tasks";
 import { getDashboardData, getWeekData, requireCurrentUser } from "@/lib/dal";
 import type { DashboardEvent } from "@/lib/dashboard-types";
+import { calendarEvents, calendarLines } from "@/lib/google-calendar";
 import { createQuickTaskFor, getUserTimezone } from "@/lib/mcp-tasks";
 import { getFocusSessions } from "@/lib/personal-data";
 import { DAY_LINE_MAX_LENGTH, FOCUS_MAX_MINUTES, MOOD_LABELS } from "@/lib/personal-types";
 import { addDays, isValidDateKey, localDateKey } from "@/lib/task-time";
 import { setItemCount } from "@/lib/today-actions";
 import { buildToday, type TodayItem } from "@/lib/today-logic";
+import { habitsText } from "@/lib/troko-habits";
 import { runListCommand } from "@/lib/troko-lists";
 
 // What Troko can do with Taskit. The answers are short texts for its language
 // model, which runs on an external service: only titles, hours and progress go
-// out. Payments, notes and descriptions never do.
+// out, also from Google Calendar. Payments, notes and descriptions never do.
 
 const MAX_ITEMS = 25;
 /** Troko keeps a session until it can send it, but one this old has a wrong clock. */
@@ -62,6 +64,8 @@ const commandSchema = z.discriminatedUnion("action", [
     items: z.string().max(1000).default("").transform((text) => text.split(";").map((item) => item.trim()).filter(Boolean))
       .pipe(z.array(title).max(30)),
   }),
+  // Without a name, all the routines.
+  z.object({ action: z.literal("habits"), task: z.string().trim().max(120).default("") }),
   z.object({
     action: z.literal("focus"),
     // Made by Troko, so that a retry never counts twice.
@@ -95,23 +99,39 @@ function automaticEventLines(events: readonly DashboardEvent[]): string[] {
   });
 }
 
+/** Google may be down, and the tasks matter more. */
+async function calendarSection(userId: string, dateKey: string, timezone: string): Promise<string[]> {
+  try {
+    const events = await calendarEvents(userId, dateKey, dateKey, timezone);
+    return events ? list("Google Calendar:", calendarLines(events, dateKey, timezone)) : [];
+  } catch (error) {
+    console.error("[troko] calendar failed", error);
+    return ["Google Calendar no respondió: puede haber eventos que no están acá."];
+  }
+}
+
 async function agenda(date: string | undefined, now: Date): Promise<string> {
   const user = await requireCurrentUser();
-  const todayKey = localDateKey(now, await getUserTimezone(user.id));
+  const timezone = await getUserTimezone(user.id);
+  const todayKey = localDateKey(now, timezone);
   if (date !== undefined && date !== todayKey) {
-    const { days } = await getWeekData(now, date);
+    const [{ days }, calendar] = await Promise.all([getWeekData(now, date), calendarSection(user.id, date, timezone)]);
     const items = days.find((day) => day.dateKey === date)?.items ?? [];
     // Only today's items can be marked, so these go without an id.
-    return [`Día ${date} (hoy es ${todayKey})`, ...(items.length ? list("Planeado:", items.map((item) => itemLine({ ...item, id: undefined }))) : ["No hay nada planeado."])].join("\n");
+    const planned = [...list("Planeado:", items.map((item) => itemLine({ ...item, id: undefined }))), ...calendar];
+    return [`Día ${date} (hoy es ${todayKey})`, ...(planned.length ? planned : ["No hay nada planeado."])].join("\n");
   }
 
-  const [data, focus] = await Promise.all([getDashboardData(now), getFocusSessions(todayKey, todayKey)]);
+  const [data, focus, calendar] = await Promise.all([
+    getDashboardData(now), getFocusSessions(todayKey, todayKey), calendarSection(user.id, todayKey, timezone),
+  ]);
   const { day, week, undated } = buildToday(data);
   const focusMinutes = focus.reduce((sum, session) => sum + session.minutes, 0);
   const sections = [
     ...list("Para hoy:", day.map(itemLine)),
     ...list("Rutinas de esta semana:", week.map(itemLine)),
     ...list("Eventos en curso:", automaticEventLines(data.events)),
+    ...calendar,
     ...list("Sin fecha:", undated.map(itemLine)),
   ];
   return [`Hoy es ${todayKey}`, ...(sections.length ? sections : ["No hay nada para hoy."]), ...(focusMinutes ? [`Enfoque de hoy: ${focusMinutes} min`] : [])].join("\n");
@@ -197,6 +217,17 @@ async function recordMood(command: Extract<Command, { action: "mood" }>, now: Da
   return `Anotado${command.mood ? `: ${MOOD_LABELS[command.mood - 1]}` : ""}`;
 }
 
+async function habits(command: Extract<Command, { action: "habits" }>, now: Date): Promise<string> {
+  const { tasks, earlierDayStreak } = await getDashboardData(now);
+  const name = plain(command.task);
+  const exact = tasks.filter((task) => plain(task.title) === name);
+  const wanted = exact.length ? exact : tasks.filter((task) => plain(task.title).includes(name));
+  if (!wanted.length && tasks.length) {
+    throw new Error(`No hay una rutina con ese nombre. Están: ${tasks.slice(0, MAX_ITEMS).map((task) => task.title).join(", ")}`);
+  }
+  return habitsText(tasks, wanted.slice(0, MAX_ITEMS), earlierDayStreak);
+}
+
 async function listCommand(command: Extract<Command, { action: "list" }>, now: Date): Promise<string> {
   const timezone = await getUserTimezone((await requireCurrentUser()).id);
   return runListCommand(command, { startDate: localDateKey(now, timezone), timezone });
@@ -230,6 +261,7 @@ export async function runTrokoCommand(input: unknown, now = new Date()): Promise
       case "mark": return { ok: true, text: await mark(command, now) };
       case "move": return { ok: true, text: await move(command, now) };
       case "mood": return { ok: true, text: await recordMood(command, now) };
+      case "habits": return { ok: true, text: await habits(command, now) };
       case "list": return { ok: true, text: await listCommand(command, now) };
       case "focus": return { ok: true, text: await recordFocus(command, now) };
     }
