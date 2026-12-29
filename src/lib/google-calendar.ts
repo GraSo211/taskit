@@ -155,7 +155,7 @@ export function calendarLines(events: readonly CalendarEvent[], dateKey: DateKey
 
 export type UpcomingEvent = { id: string; title: string; startsAt: number };
 
-/** What GraCo warns about by itself, since it asks too seldom to be told on time. */
+/** What Vix warns about by itself, since it asks too seldom to be told on time. */
 export async function upcomingEvents(userId: string, timezone: string, now = new Date(), hours = 3): Promise<UpcomingEvent[] | null> {
   const until = new Date(now.getTime() + hours * 60 * 60 * 1000);
   const events = await calendarEvents(userId, localDateKey(now, timezone), localDateKey(until, timezone), timezone);

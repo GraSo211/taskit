@@ -7,12 +7,12 @@ import { getTrokoNext } from "@/lib/troko-next";
 
 export const dynamic = "force-dynamic";
 
-/** An older notice no longer matters: GraCo was off, or could not connect. */
+/** An older notice no longer matters: Vix was off, or could not connect. */
 const MAX_AGE_MS = 30 * 60 * 1000;
 const MAX_NOTICES = 5;
 
 /**
- * Notices waiting for GraCo. `?seen=id,id` confirms the ones from the last
+ * Notices waiting for Vix. `?seen=id,id` confirms the ones from the last
  * answer, so a lost answer repeats them instead of losing them. `?today=1` adds
  * what the resting screen shows and the next events of Google Calendar.
  */
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
   return Response.json({
     linked: true,
     ...(today && { today }),
-    // Missing when there is no calendar or it failed, so GraCo keeps the ones it had.
+    // Missing when there is no calendar or it failed, so Vix keeps the ones it had.
     ...(events && { events }),
     // The title says it all, except in the digest, which lists the tasks in its body.
     notices: notices.map(({ id, type, title, body }) => ({ id, text: type === "OVERDUE_DIGEST" ? body : title })),
