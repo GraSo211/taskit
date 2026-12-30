@@ -3,7 +3,7 @@ import { completionRate, dayStreak, recentDays, routineStreak } from "@/lib/toda
 
 const days = (count: number) => `${count} ${count === 1 ? "día" : "días"}`;
 
-/** How a routine is going, in one line that GraCo can read. */
+/** How a routine is going, in one line that Vix can read. */
 export function habitLine(task: DashboardTask): string {
   if (task.frequency === "WEEKLY") return `- ${task.title}: ${task.completedInSelectedWeek} de ${task.targetCount} esta semana`;
   const week = recentDays(task);
